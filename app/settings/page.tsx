@@ -13,7 +13,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Building2, Phone, Settings as SettingsIcon, Users, UserPlus, 
   Shield, ShieldCheck, KeyRound, Edit2, Trash2, CheckCircle2, 
-  Lock, Eye, EyeOff, User, Camera, Upload, Mail, Sparkles, Image as ImageIcon, ShieldAlert
+  Lock, Eye, EyeOff, User, Camera, Upload, Mail, Sparkles, Image as ImageIcon, ShieldAlert, MessageSquare
 } from 'lucide-react';
 import { api, UserData, PartyData } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
@@ -34,6 +34,74 @@ export default function SettingsPage() {
     receipt_footer?: string;
   }>({});
   const [isSavingShop, setIsSavingShop] = useState(false);
+
+  // 0.2 Auto-SMS Settings State
+  const [smsDraft, setSmsDraft] = useState<{
+    sms_enabled?: boolean;
+    sms_provider?: string;
+    sms_api_key?: string;
+    sms_sender_id?: string;
+    sms_custom_url?: string;
+    sms_template?: string;
+  }>({});
+  const [isSavingSms, setIsSavingSms] = useState(false);
+  const [testSmsPhone, setTestSmsPhone] = useState('');
+  const [isTestingSms, setIsTestingSms] = useState(false);
+
+  const smsEnabled = smsDraft.sms_enabled ?? shopSettings?.sms_enabled ?? false;
+  const smsProvider = smsDraft.sms_provider ?? shopSettings?.sms_provider ?? 'bulksmsbd';
+  const smsApiKey = smsDraft.sms_api_key ?? shopSettings?.sms_api_key ?? '';
+  const smsSenderId = smsDraft.sms_sender_id ?? shopSettings?.sms_sender_id ?? '';
+  const smsCustomUrl = smsDraft.sms_custom_url ?? shopSettings?.sms_custom_url ?? '';
+  const smsTemplate =
+    smsDraft.sms_template ??
+    shopSettings?.sms_template ??
+    'প্রিয় {customer_name}, {shop_name}-এ আপনার ইনভয়েস #{invoice_no} তৈরি হয়েছে। পণ্য: {items}। বিল: {total} টাকা, জমা: {paid} টাকা, বাকি: {due} টাকা, মোট বাকি: {total_due} টাকা। ধন্যবাদ!';
+
+  const handleSaveSmsSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsSavingSms(true);
+      await updateSettings({
+        sms_enabled: smsEnabled,
+        sms_provider: smsProvider,
+        sms_api_key: smsApiKey.trim(),
+        sms_sender_id: smsSenderId.trim(),
+        sms_custom_url: smsCustomUrl.trim(),
+        sms_template: smsTemplate.trim(),
+      });
+      setSmsDraft({});
+      toast.success('অটো SMS সেটিংস সফলভাবে সংরক্ষণ করা হয়েছে!');
+    } catch (err: any) {
+      toast.error(err?.message || 'SMS সেটিংস সংরক্ষণ করা যায়নি');
+    } finally {
+      setIsSavingSms(false);
+    }
+  };
+
+  const handleSendTestSms = async () => {
+    if (!testSmsPhone.trim()) {
+      toast.error('টেস্ট SMS পাঠাতে একটি মোবাইল নম্বর দিন।');
+      return;
+    }
+    try {
+      setIsTestingSms(true);
+      await updateSettings({
+        sms_enabled: smsEnabled,
+        sms_provider: smsProvider,
+        sms_api_key: smsApiKey.trim(),
+        sms_sender_id: smsSenderId.trim(),
+        sms_custom_url: smsCustomUrl.trim(),
+        sms_template: smsTemplate.trim(),
+      });
+      const res = await api.settings.testSms(testSmsPhone.trim());
+      toast.success(res.detail || 'টেস্ট SMS পাঠানো হয়েছে!');
+    } catch (err: any) {
+      toast.error(err?.message || 'টেস্ট SMS পাঠানো যায়নি। API Key ও নম্বর যাচাই করুন।');
+    } finally {
+      setIsTestingSms(false);
+    }
+  };
 
   const shopBusinessName = shopDraft.business_name ?? shopSettings?.business_name ?? '';
   const shopPhone = shopDraft.phone ?? shopSettings?.phone ?? '';
@@ -852,6 +920,129 @@ export default function SettingsPage() {
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>{isSavingShop ? 'সংরক্ষণ হচ্ছে...' : 'দোকানের তথ্য সেভ করুন'}</span>
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* 1.2 AUTO CUSTOMER SMS SETTINGS CARD */}
+        {isAdmin && (
+          <Card className="border-slate-200 shadow-sm rounded-3xl overflow-hidden bg-white">
+            <CardHeader className="bg-sky-50/70 border-b border-sky-100 py-4 px-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2 text-base font-black text-slate-900">
+                  <MessageSquare className="w-5 h-5 text-sky-600" />
+                  অটো কাস্টমার SMS সেটিংস (ইনভয়েস হলেই মেসেজ)
+                </CardTitle>
+                <button
+                  type="button"
+                  onClick={() => setSmsDraft(prev => ({ ...prev, sms_enabled: !smsEnabled }))}
+                  className={cn(
+                    "px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer border self-start sm:self-auto",
+                    smsEnabled
+                      ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
+                      : "bg-slate-100 text-slate-600 border-slate-300"
+                  )}
+                >
+                  {smsEnabled ? '✓ অটো SMS চালু আছে' : 'অটো SMS বন্ধ'}
+                </button>
+              </div>
+              <CardDescription className="text-xs text-slate-500 font-semibold mt-0.5">
+                নতুন বিক্রয় ইনভয়েস বা পেমেন্ট গ্রহণ (বাকি আদায়) হলেই কাস্টমারের সেভ করা মোবাইল নম্বরে অটোমেটিক SMS চলে যাবে।
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-6">
+              <form onSubmit={handleSaveSmsSettings} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="font-bold text-xs text-slate-700">SMS গেটওয়ে প্রোভাইডার</Label>
+                    <select
+                      value={smsProvider}
+                      onChange={(e) => setSmsDraft(prev => ({ ...prev, sms_provider: e.target.value }))}
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/60 text-xs font-bold text-slate-900 outline-none focus:border-sky-500"
+                    >
+                      <option value="bulksmsbd">BulkSMSBD (bulksmsbd.net)</option>
+                      <option value="greenweb">GreenWeb BD (bdbulksms.net)</option>
+                      <option value="alphasms">Alpha SMS (sms.net.bd)</option>
+                      <option value="custom_webhook">Custom Webhook URL</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="font-bold text-xs text-slate-700">API Key / Token</Label>
+                    <Input
+                      value={smsApiKey}
+                      onChange={(e) => setSmsDraft(prev => ({ ...prev, sms_api_key: e.target.value }))}
+                      placeholder="আপনার SMS API Key লিখুন..."
+                      className="font-mono text-xs rounded-xl bg-slate-50/60"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="font-bold text-xs text-slate-700">Sender ID (ঐচ্ছিক)</Label>
+                    <Input
+                      value={smsSenderId}
+                      onChange={(e) => setSmsDraft(prev => ({ ...prev, sms_sender_id: e.target.value }))}
+                      placeholder="যেমন: 8809617613541 বা HTS GHOR"
+                      className="font-mono text-xs rounded-xl bg-slate-50/60"
+                    />
+                  </div>
+                </div>
+
+                {smsProvider === 'custom_webhook' && (
+                  <div className="space-y-1.5">
+                    <Label className="font-bold text-xs text-slate-700">
+                      Custom Webhook URL (প্লেসহোল্ডার: {'{phone}'}, {'{message}'}, {'{api_key}'}, {'{sender_id}'})
+                    </Label>
+                    <Input
+                      value={smsCustomUrl}
+                      onChange={(e) => setSmsDraft(prev => ({ ...prev, sms_custom_url: e.target.value }))}
+                      placeholder="https://example.com/api/send?to={phone}&msg={message}&key={api_key}"
+                      className="font-mono text-xs rounded-xl bg-slate-50/60"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label className="font-bold text-xs text-slate-700">
+                    ইনভয়েস মেসেজ টেমপ্লেট (প্লেসহোল্ডার: {'{customer_name}'}, {'{shop_name}'}, {'{invoice_no}'}, {'{items}'}, {'{total}'}, {'{paid}'}, {'{due}'}, {'{total_due}'})
+                  </Label>
+                  <textarea
+                    rows={3}
+                    value={smsTemplate}
+                    onChange={(e) => setSmsDraft(prev => ({ ...prev, sms_template: e.target.value }))}
+                    className="w-full p-3 rounded-xl border border-slate-200 bg-slate-50/60 text-xs font-medium text-slate-900 outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-2 flex-1 max-w-sm">
+                    <Input
+                      value={testSmsPhone}
+                      onChange={(e) => setTestSmsPhone(e.target.value)}
+                      placeholder="টেস্ট নম্বর (যেমন: 017XXXXXXXX)"
+                      className="font-mono text-xs rounded-xl bg-slate-50/60 h-9"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isTestingSms}
+                      onClick={handleSendTestSms}
+                      className="h-9 px-3 rounded-xl text-xs font-bold border-sky-300 text-sky-800 hover:bg-sky-50 shrink-0 cursor-pointer"
+                    >
+                      {isTestingSms ? 'পাঠানো হচ্ছে...' : 'টেস্ট SMS'}
+                    </Button>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={isSavingSms}
+                    className="bg-sky-600 hover:bg-sky-700 text-white font-bold px-6 h-10 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{isSavingSms ? 'সংরক্ষণ হচ্ছে...' : 'SMS সেটিংস সেভ করুন'}</span>
                   </Button>
                 </div>
               </form>

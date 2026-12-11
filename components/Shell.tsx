@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { bn } from 'date-fns/locale';
 import { BengaliDatePicker } from './ui/BengaliDatePicker';
+import { ErpAssistantWidget } from './ErpAssistantWidget';
 
 export const toBnDigits = (val: string | number | undefined | null): string => {
   if (val === undefined || val === null || val === '') return '';
@@ -2659,6 +2660,9 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Floating ERP Help Assistant Chatbot */}
+      <ErpAssistantWidget />
     </div>
   );
 }

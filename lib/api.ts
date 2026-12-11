@@ -17,6 +17,12 @@ export interface ShopSettingsData {
   logo_url?: string;
   receipt_footer?: string;
   commission_pin?: string;
+  sms_enabled?: boolean;
+  sms_provider?: string;
+  sms_api_key?: string;
+  sms_sender_id?: string;
+  sms_custom_url?: string;
+  sms_template?: string;
 }
 
 export interface CustomerSiteData {
@@ -338,6 +344,12 @@ export const api = {
       return request<ShopSettingsData>(`/settings/${id}/`, {
         method: 'PATCH',
         body: JSON.stringify(data),
+      });
+    },
+    testSms: async (phone: string, message?: string): Promise<{ success: boolean; detail: string }> => {
+      return request<{ success: boolean; detail: string }>('/settings/test-sms/', {
+        method: 'POST',
+        body: JSON.stringify({ phone, message }),
       });
     }
   },
