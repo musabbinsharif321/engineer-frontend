@@ -655,6 +655,74 @@ export default function InventoryPage() {
               </div>
             </div>
             <CardContent className="p-0 overflow-x-auto custom-scrollbar">
+              {/* Mobile App Card View */}
+              <div className="md:hidden divide-y divide-slate-100 font-bengali">
+                {loading ? (
+                  <div className="py-14 text-center text-slate-400 font-bold">লোড হচ্ছে...</div>
+                ) : filtered.length === 0 ? (
+                  <div className="py-14 text-center text-slate-400 font-bold">কোনো পণ্য পাওয়া যায়নি</div>
+                ) : filtered.map((product) => {
+                  const stockInfo = formatDualStock(product.stock, product.unit, product.category);
+                  return (
+                    <div
+                      key={product.id}
+                      onClick={() => setViewingProduct(product)}
+                      className={cn(
+                        "p-3.5 active:bg-slate-50 transition-colors cursor-pointer space-y-2",
+                        product.needsPriceReview && "bg-amber-50/40"
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-slate-900 text-sm">{product.name}</span>
+                            <span className={cn("px-1.5 py-0.5 rounded text-[10px] font-bold uppercase",
+                              product.category === 'রড' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
+                              product.category === 'রিং' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
+                              product.category === 'সিমেন্ট' ? 'bg-amber-50 text-amber-700 border border-amber-100' :
+                              'bg-slate-100 text-slate-600'
+                            )}>
+                              {product.category}
+                            </span>
+                          </div>
+                          {product.brand && <p className="text-[11px] text-slate-400 font-bold">{product.brand}</p>}
+                        </div>
+                        <div className="flex items-center gap-0.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <Button variant="ghost" size="sm" onClick={() => openEditProductModal(product)} className="h-8 w-8 p-0 text-blue-600 rounded-lg">
+                            <Edit3 className="w-4 h-4" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => setDeletingProduct(product)} className="h-8 w-8 p-0 text-rose-600 rounded-lg">
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => openCostLogModal(product.id)} className="h-8 w-8 p-0 text-indigo-600 rounded-lg">
+                            <History className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+                        <div className="bg-slate-50 rounded-lg px-2 py-1.5">
+                          <span className="text-slate-400 block text-[10px]">স্টক</span>
+                          <span className={cn("font-black", product.stock <= product.alertThreshold ? 'text-rose-600' : 'text-slate-800')}>
+                            {stockInfo.main} {product.stock <= product.alertThreshold && '⚠'}
+                          </span>
+                        </div>
+                        <div className="bg-slate-50 rounded-lg px-2 py-1.5">
+                          <span className="text-slate-400 block text-[10px]">ক্রয় / বিক্রয়</span>
+                          <span className="font-bold text-slate-700">{formatBnCurrency(product.buyPrice)} / {formatBnCurrency(product.sellPrice)}</span>
+                        </div>
+                        <div className="bg-slate-50 rounded-lg px-2 py-1.5 text-right">
+                          <span className="text-slate-400 block text-[10px]">মোট মূল্য</span>
+                          <span className="font-black text-slate-900">{formatBnCurrency(product.buyPrice * product.stock)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden md:block">
               <Table>
                 <TableHeader className="bg-slate-50">
                   <TableRow className="hover:bg-transparent">
@@ -783,6 +851,7 @@ export default function InventoryPage() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             </CardContent>
           </Card>
 

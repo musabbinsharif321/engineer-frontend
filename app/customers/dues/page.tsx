@@ -935,7 +935,7 @@ export default function CustomerDuesPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/developer-logo.png" alt="" style={{ height: '14px', width: '14px', objectFit: 'contain', opacity: 0.65, filter: 'grayscale(100%)', borderRadius: '2px' }} />
+            <img src="/logo.webp" alt="HTS GHOR" style={{ height: '14px', width: '14px', objectFit: 'contain', opacity: 0.65, filter: 'grayscale(100%)', borderRadius: '2px' }} />
             <span style={{ border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#64748b', fontSize: '7px', fontWeight: 700, padding: '0.5px 3px', borderRadius: '2px', textTransform: 'uppercase' }}>SYS</span>
             <span>সফটওয়্যার পরিচালনায়: <strong style={{ color: '#475569', fontWeight: 600 }}>Hasanah Tech Solution</strong></span>
           </div>

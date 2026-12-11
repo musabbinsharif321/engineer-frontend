@@ -188,9 +188,9 @@ export const ReturnInvoiceMemo: React.FC<ReturnInvoiceMemoProps> = ({
           <div className="flex items-start gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img 
-              src="/logo.png" 
+              src="/logo.webp" 
               alt={propShopInfo?.name || shopName} 
-              className="w-12 h-12 object-contain rounded-md border border-slate-200 bg-white p-0.5 shadow-2xs shrink-0" 
+              className="w-16 h-16 object-contain shrink-0" 
             />
             <div className="space-y-0.5">
               <h1 className="text-2xl font-black text-black tracking-tight leading-tight">

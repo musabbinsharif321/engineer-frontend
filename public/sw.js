@@ -1,19 +1,8 @@
-const CACHE_NAME = 'dokan-erp-cache-v2';
+const CACHE_NAME = 'hts-ghor-erp-cache-v3';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
-  '/logo.png',
-  '/favicon.png',
-  '/icon-72x72.png',
-  '/icon-96x96.png',
-  '/icon-128x128.png',
-  '/icon-144x144.png',
-  '/icon-152x152.png',
-  '/icon-192x192.png',
-  '/icon-384x384.png',
-  '/icon-512x512.png',
-  '/maskable-icon-512x512.png',
-  '/apple-touch-icon.png'
+  '/logo.webp'
 ];
 
 // Install Event - Pre-cache essential static assets
@@ -72,7 +61,7 @@ self.addEventListener('fetch', (event) => {
             });
           }
           return networkResponse;
-        }).catch(() => caches.match('/logo.png'));
+        }).catch(() => caches.match('/logo.webp'));
       })
     );
     return;

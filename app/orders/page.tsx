@@ -948,6 +948,68 @@ export default function OrdersPage() {
         {/* Order History Table */}
         <Card className="border-slate-100 shadow-md rounded-md bg-white overflow-hidden">
           <CardContent className="p-0">
+            {/* Mobile App Card View */}
+            <div className="md:hidden divide-y divide-slate-100 font-bengali">
+              {loading ? (
+                <div className="py-16 text-center text-slate-400 font-bold text-base">লোড হচ্ছে...</div>
+              ) : filtered.length === 0 ? (
+                <div className="py-16 flex flex-col items-center justify-center text-slate-400">
+                  <FileText className="w-10 h-10 mb-2 opacity-20" />
+                  <p className="font-bold text-base">কোনো অর্ডার পাওয়া যায়নি</p>
+                </div>
+              ) : paginatedOrders.map(o => (
+                <div
+                  key={o.id}
+                  onClick={() => setSelectedOrder(o)}
+                  className="p-3.5 active:bg-slate-50 transition-colors cursor-pointer space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
+                        #{toBengaliDigits(o.id.slice(0, 8).toUpperCase())}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-400 truncate">{formatDate(o.createdAt)}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                      <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-black",
+                        o.invoiced
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      )}>
+                        {o.invoiced ? 'চালান সম্পন্ন ✓' : 'অপেক্ষমাণ'}
+                      </span>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={(e) => toggleMenu(e, o.id)}
+                        className="h-8 w-8 text-slate-500 hover:text-slate-900 rounded-lg"
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-black text-slate-900 text-sm truncate">{o.customerName}</p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <span className="text-[11px] font-bold text-slate-500">{toBengaliDigits(o.items?.length || 0)} টি পণ্য</span>
+                        {o.siteName && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                            📍 {o.siteName}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="font-black text-slate-900 text-base flex-shrink-0">
+                      ৳{toBengaliDigits((o.totalAmount || 0).toLocaleString('en-IN'))}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden md:block">
             <Table>
               <TableHeader className="bg-slate-50 border-b border-slate-100">
                 <TableRow className="hover:bg-transparent">
@@ -1015,6 +1077,7 @@ export default function OrdersPage() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           </CardContent>
 
           {/* PAGINATION FOOTER NAVBAR */}

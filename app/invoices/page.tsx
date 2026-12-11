@@ -2247,6 +2247,93 @@ function InvoicesContent() {
         {/* SECTION 3: INVOICES DATA TABLE */}
         <Card className="border border-slate-200/80 shadow-md rounded-md bg-white overflow-hidden">
           <CardContent className="p-0 overflow-x-auto custom-scrollbar">
+            {/* Mobile App Card View */}
+            <div className="md:hidden divide-y divide-slate-100 font-bengali">
+              {loading ? (
+                <div className="py-16 text-center text-slate-400 font-bold text-base">লোড হচ্ছে...</div>
+              ) : filtered.length === 0 ? (
+                <div className="py-16 flex flex-col items-center justify-center text-slate-400">
+                  <Receipt className="w-10 h-10 mb-2 opacity-20" />
+                  <p className="font-bold text-base">কোনো ইনভয়েস/চালান পাওয়া যায়নি</p>
+                </div>
+              ) : paginatedInvoices.map(inv => {
+                const isPaid = inv.dueAmount <= 0 || inv.paymentStatus === 'paid' || inv.paymentStatus === 'পরিশোধিত';
+                const isPartial = ((inv.paidAmount || 0) + (inv.advanceAdjusted || 0)) > 0 && inv.dueAmount > 0;
+                return (
+                  <div
+                    key={inv.id}
+                    onClick={() => setSelectedInvoice(inv)}
+                    className="p-3.5 active:bg-slate-50 transition-colors cursor-pointer space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-sm text-[11px]">
+                          #{toBengaliDigits(inv.orderId || inv.id.slice(0, 8).toUpperCase())}
+                        </span>
+                        <span className="text-[11px] font-medium text-slate-400 truncate">{formatDate(inv.createdAt)}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                        <span className={cn(
+                          "px-2 py-0.5 rounded-md text-[10px] font-bold border",
+                          isPaid ? "bg-emerald-50 text-emerald-600 border-emerald-100" :
+                          isPartial ? "bg-amber-50 text-amber-600 border-amber-100" :
+                          "bg-rose-50 text-rose-600 border-rose-100"
+                        )}>
+                          {isPaid ? 'পরিশোধিত' : isPartial ? 'আংশিক' : 'বাকি'}
+                        </span>
+                        <TableRowActionMenu
+                          onView={() => setSelectedInvoice(inv)}
+                          onPrint={() => handleDirectPrintInvoice(inv)}
+                          onEdit={() => handleEditInvoice(inv)}
+                          onDelete={() => { setDeletingInvoice(inv); setIsDeleteDialogOpen(true); }}
+                          onApprove={canApproveInvoice ? () => handleApproveInvoice(inv) : undefined}
+                          isPending={inv.status === 'pending' || inv.status === 'draft' || inv.status === 'অপেক্ষমান'}
+                          canEdit={canEditInvoice}
+                          canDelete={canDeleteInvoice}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-slate-900 truncate">{inv.customerName}</p>
+                        {inv.customerPhone && (
+                          <p className="text-[11px] text-slate-400">{toBengaliDigits(inv.customerPhone)}</p>
+                        )}
+                        {(inv.siteName || inv.engineerName) && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {inv.siteName && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                                📍 {inv.siteName}
+                              </span>
+                            )}
+                            {inv.engineerName && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                                👷‍♂️ {inv.engineerName}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <p className="font-black text-slate-900 text-sm">
+                          ৳{toBengaliDigits((inv.totalAmount || 0).toLocaleString('en-IN'))}
+                        </p>
+                        <div className="flex items-center justify-end gap-2 text-[10px] font-bold mt-0.5">
+                          <span className="text-emerald-600">জমা: ৳{toBengaliDigits((inv.paidAmount || 0).toLocaleString('en-IN'))}</span>
+                          {(inv.dueAmount || 0) > 0 && (
+                            <span className="text-rose-600">বাকি: ৳{toBengaliDigits((inv.dueAmount || 0).toLocaleString('en-IN'))}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden md:block">
             <Table>
               <TableHeader className="bg-slate-50/80 border-b border-slate-100">
                 <TableRow className="hover:bg-transparent">
@@ -2421,6 +2508,7 @@ function InvoicesContent() {
                 })}
               </TableBody>
             </Table>
+            </div>
           </CardContent>
 
           {/* PAGINATION FOOTER NAVBAR */}

@@ -5,7 +5,7 @@ import { api, ShopSettingsData } from './api';
 
 const CACHE_KEY = 'dokan_shop_settings_cache';
 
-export const DEFAULT_SHOP_NAME = 'ব্রাদার্স এন্টারপ্রাইজ';
+export const DEFAULT_SHOP_NAME = 'HTS GHOR';
 
 const DEFAULT_SETTINGS: ShopSettingsData = {
   business_name: DEFAULT_SHOP_NAME,

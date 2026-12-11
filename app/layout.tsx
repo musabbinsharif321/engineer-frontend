@@ -25,29 +25,28 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
+  viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
-  title: 'ব্রাদার্স এন্টারপ্রাইজ - স্মার্ট বিজনেস ইআরপি',
-  description: 'ব্রাদার্স এন্টারপ্রাইজ - সম্পূর্ণ ডিজিটাল ক্রয়-বিক্রয়, স্টক ও হিসাব পরিচালনা ব্যবস্থা',
+  title: 'HTS GHOR - স্মার্ট বিজনেস ইআরপি',
+  description: 'HTS GHOR - সম্পূর্ণ ডিজিটাল ক্রয়-বিক্রয়, স্টক ও হিসাব পরিচালনা ব্যবস্থা',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'ব্রাদার্স এন্টারপ্রাইজ',
+    title: 'HTS GHOR',
   },
   formatDetection: {
     telephone: false,
   },
   icons: {
     icon: [
-      { url: '/favicon.png' },
-      { url: '/icon-192x192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/logo.webp', type: 'image/webp' },
     ],
-    shortcut: '/logo.png',
+    shortcut: '/logo.webp',
     apple: [
-      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+      { url: '/logo.webp', type: 'image/webp' },
     ],
   },
 };

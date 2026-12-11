@@ -280,9 +280,9 @@ export const PurchaseInvoiceMemo: React.FC<PurchaseInvoiceMemoProps> = ({
             <div className="shrink-0 pt-0.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img 
-                src="/logo.png" 
+                src="/logo.webp" 
                 alt={propShopInfo?.name || shopName} 
-                className="w-12 h-12 object-contain rounded-md border border-slate-200 bg-white p-0.5 shadow-2xs" 
+                className="w-16 h-16 object-contain" 
               />
             </div>
 

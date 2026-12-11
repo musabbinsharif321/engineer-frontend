@@ -102,10 +102,10 @@ export default function LoginPage() {
         <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-8 shadow-xl shadow-slate-900/5">
           {/* Header & Brand */}
           <div className="text-center mb-7">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white border border-slate-200/80 shadow-md mb-3 p-1.5 overflow-hidden">
+            <div className="inline-flex items-center justify-center w-24 h-24 mb-3 overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img 
-                src="/logo.png" 
+                src="/logo.webp" 
                 alt={shopName} 
                 className="w-full h-full object-contain"
               />

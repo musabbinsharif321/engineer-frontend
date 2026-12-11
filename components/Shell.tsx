@@ -2,11 +2,11 @@
 
 import { ReactNode, useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { api, TransactionData } from '@/lib/api';
 import { Button } from './ui/button';
-import { HardHat, Truck, Search, Bell, Landmark, CheckCircle2, Calendar, FileText, ShoppingCart, ArrowRight, NotebookPen, Plus, Trash2, X, Info, Menu } from 'lucide-react';
+import { HardHat, Truck, Search, Bell, Landmark, CheckCircle2, Calendar, FileText, ShoppingCart, ArrowRight, NotebookPen, Plus, Trash2, X, Info, Menu, LayoutDashboard, Receipt, ArrowRightLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
@@ -115,6 +115,7 @@ import { useAuth } from '@/lib/authContext';
 
 export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, role, isAdmin, isStaff, isViewer, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -1260,43 +1261,43 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Main Wrapper */}
       <div className="flex-1 flex flex-col min-w-0 z-10 relative">
         {/* Top Navbar Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-3 sm:px-4 md:px-6 bg-white/95 backdrop-blur-md border-b border-[#e8dfd0] shadow-2xs print:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between h-14 md:h-16 px-2.5 sm:px-4 md:px-6 bg-white/95 backdrop-blur-md border-b border-[#e8dfd0] shadow-2xs print:hidden gap-1.5 sm:gap-3">
           {/* Left: Mobile Hamburger & Search Bar */}
-          <div className="flex items-center gap-2 sm:gap-3 flex-1 max-w-[200px] xs:max-w-xs sm:max-w-md">
+          <div className="flex items-center gap-1.5 sm:gap-3 flex-1 min-w-0 md:max-w-md">
             {/* Mobile Hamburger Toggle */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-[#4a3b2c] hover:text-[#8c6b1c] hover:bg-[#f5f0e6] rounded-xl transition-colors flex-shrink-0 cursor-pointer"
+              className="md:hidden p-1.5 text-[#4a3b2c] hover:text-[#8c6b1c] hover:bg-[#f5f0e6] active:scale-95 rounded-xl transition-all flex-shrink-0 cursor-pointer"
               title="মেনু খুলুন"
               aria-label="Toggle navigation menu"
             >
               <Menu className="w-5 h-5" />
             </button>
 
-            <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8c7a65]" />
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#8c7a65]" />
               <input
                 type="text"
-                placeholder="সার্চ করুন..."
+                placeholder="সার্চ..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 sm:pr-4 py-1.5 sm:py-2 text-xs sm:text-sm bg-[#f5f0e6]/70 border border-[#e2d7c5] rounded-xl text-[#2e2316] placeholder:text-[#8c7a65] focus:outline-none focus:ring-2 focus:ring-[#b88e2d]/30 focus:border-[#b88e2d] transition-all font-bengali"
+                className="w-full pl-8 sm:pl-9 pr-2.5 sm:pr-4 py-1.5 sm:py-2 text-xs sm:text-sm bg-[#f5f0e6]/70 border border-[#e2d7c5] rounded-xl text-[#2e2316] placeholder:text-[#8c7a65] focus:outline-none focus:ring-2 focus:ring-[#b88e2d]/30 focus:border-[#b88e2d] transition-all font-bengali"
               />
             </div>
           </div>
 
           {/* Right: Quick Triggers & User Profile */}
-          <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3">
+          <div className="flex items-center gap-1 sm:gap-2 md:gap-3 flex-shrink-0">
             {/* Shipping Charges Drawer Trigger */}
             <button
               onClick={() => setShowShippingDrawer(!showShippingDrawer)}
-              className="relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl transition-all flex items-center gap-1.5 font-bengali font-semibold text-xs shadow-2xs cursor-pointer"
+              className="relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-blue-50 md:border md:border-slate-200 hover:border-blue-300 rounded-xl transition-all flex items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs cursor-pointer"
               title="গাড়ি ভাড়া খাতা (ট্রাক / পরিবহন খরচ)"
             >
               <Truck className="h-4.5 w-4.5 text-blue-600" />
               <span className="hidden lg:inline text-slate-800 font-bold">গাড়ি ভাড়া</span>
               {pendingShippingItems.length > 0 && (
-                <span className="flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold bg-blue-600 text-white rounded-full min-w-[18px]">
+                <span className="flex items-center justify-center px-1 py-0.2 text-[9px] sm:text-[10px] font-bold bg-blue-600 text-white rounded-full min-w-[16px] sm:min-w-[18px]">
                   {toBnDigits(pendingShippingItems.length)}
                 </span>
               )}
@@ -1305,13 +1306,13 @@ export function Shell({ children }: { children: ReactNode }) {
             {/* Labor Charges Drawer Trigger */}
             <button
               onClick={() => setShowLaborDrawer(!showLaborDrawer)}
-              className="relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 rounded-xl transition-all flex items-center gap-1.5 font-bengali font-semibold text-xs shadow-2xs cursor-pointer"
+              className="relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-amber-50 md:border md:border-slate-200 hover:border-amber-300 rounded-xl transition-all flex items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs cursor-pointer"
               title="লেবার খরচ খাতা (আনলোডিং / শ্রমিক মজুরি)"
             >
               <HardHat className="h-4.5 w-4.5 text-amber-600" />
               <span className="hidden lg:inline text-slate-800 font-bold">লেবার খরচ</span>
               {pendingLaborItems.length > 0 && (
-                <span className="flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold bg-amber-600 text-white rounded-full min-w-[18px]">
+                <span className="flex items-center justify-center px-1 py-0.2 text-[9px] sm:text-[10px] font-bold bg-amber-600 text-white rounded-full min-w-[16px] sm:min-w-[18px]">
                   {toBnDigits(pendingLaborItems.length)}
                 </span>
               )}
@@ -1320,12 +1321,12 @@ export function Shell({ children }: { children: ReactNode }) {
             {/* Pending Orders Drawer Trigger */}
             <button
               onClick={() => setShowOrdersDrawer(!showOrdersDrawer)}
-              className="relative p-1.5 sm:p-2 text-slate-600 hover:text-amber-800 hover:bg-amber-50 rounded-xl transition-all flex items-center gap-1.5"
+              className="relative p-1.5 sm:p-2 text-slate-600 hover:text-amber-800 hover:bg-amber-50 rounded-xl transition-all flex items-center gap-1"
               title="চালান অপেক্ষমাণ অর্ডারসমূহ"
             >
               <ShoppingCart className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-amber-700" />
               {pendingOrders.length > 0 && (
-                <span className="flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold bg-gradient-to-r from-[#b88e2d] to-[#d4af37] text-white rounded-full min-w-[18px] shadow-xs">
+                <span className="flex items-center justify-center px-1 py-0.2 text-[9px] sm:text-[10px] font-bold bg-gradient-to-r from-[#b88e2d] to-[#d4af37] text-white rounded-full min-w-[16px] sm:min-w-[18px] shadow-xs">
                   {toBnDigits(pendingOrders.length)}
                 </span>
               )}
@@ -1334,13 +1335,13 @@ export function Shell({ children }: { children: ReactNode }) {
             {/* Hawlat Drawer Trigger */}
             <button
               onClick={() => setShowHawlatDrawer(!showHawlatDrawer)}
-              className="relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 rounded-xl transition-all flex items-center gap-1.5 font-bengali font-semibold text-xs shadow-2xs"
+              className="relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-emerald-50 md:border md:border-slate-200 hover:border-emerald-300 rounded-xl transition-all flex items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs"
               title="হাওলাত খাতা (নোট মেমো)"
             >
               <NotebookPen className="h-4.5 w-4.5 text-emerald-600" />
               <span className="hidden lg:inline text-slate-800 font-bold">হাওলাত</span>
               {hawlatItems.length > 0 && (
-                <span className="flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold bg-emerald-600 text-white rounded-full min-w-[18px]">
+                <span className="flex items-center justify-center px-1 py-0.2 text-[9px] sm:text-[10px] font-bold bg-emerald-600 text-white rounded-full min-w-[16px] sm:min-w-[18px]">
                   {toBnDigits(hawlatItems.length)}
                 </span>
               )}
@@ -1349,21 +1350,21 @@ export function Shell({ children }: { children: ReactNode }) {
             {/* Cheque Drawer Trigger */}
             <button
               onClick={() => setShowChequeDrawer(!showChequeDrawer)}
-              className="relative p-1.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all flex items-center gap-1.5"
+              className="relative p-1.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all flex items-center gap-1"
               title="চেক ব্যবস্থাপনা"
             >
               <Landmark className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-indigo-600" />
               {pendingCheques.length > 0 && (
-                <span className="flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold bg-indigo-600 text-white rounded-full min-w-[18px]">
+                <span className="flex items-center justify-center px-1 py-0.2 text-[9px] sm:text-[10px] font-bold bg-indigo-600 text-white rounded-full min-w-[16px] sm:min-w-[18px]">
                   {toBnDigits(pendingCheques.length)}
                 </span>
               )}
             </button>
 
             {/* User Avatar & Name & Role */}
-            <div className="flex items-center gap-2 sm:gap-2.5 pl-2 sm:pl-3 border-l border-slate-200">
+            <div className="flex items-center gap-2 sm:gap-2.5 pl-1 sm:pl-3 md:border-l border-slate-200">
               <div className={cn(
-                "h-8 w-8 rounded-xl flex items-center justify-center text-white font-black text-xs shadow-sm flex-shrink-0 overflow-hidden border border-slate-200",
+                "h-7 w-7 sm:h-8 sm:w-8 rounded-full md:rounded-xl flex items-center justify-center text-white font-black text-xs shadow-sm flex-shrink-0 overflow-hidden border border-slate-200",
                 role === 'staff' ? "bg-blue-600 shadow-blue-600/20" : "bg-amber-600 shadow-amber-600/20"
               )}>
                 {user?.avatar ? (
@@ -1388,10 +1389,87 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        {/* Page Content Container - Widescreen Optimized with responsive padding */}
-        <main className="flex-1 p-2 sm:p-4 md:p-6 w-full max-w-[1700px] mx-auto min-w-0">
+        {/* Page Content Container - Widescreen Optimized with mobile bottom-nav safe padding */}
+        <main className="flex-1 p-3 sm:p-4 md:p-6 pb-24 md:pb-6 w-full max-w-[1700px] mx-auto min-w-0">
           {children}
         </main>
+
+        {/* Mobile App Bottom Navigation Bar */}
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white/95 backdrop-blur-lg border-t border-[#e8dfd0] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)] print:hidden font-bengali"
+        >
+          <div className="grid grid-cols-5 h-16 items-center px-1">
+            <Link
+              href="/"
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all active:scale-95",
+                pathname === '/' ? "text-[#9a741c] font-black" : "text-slate-500 font-semibold"
+              )}
+            >
+              <div className={cn("p-1 rounded-lg transition-colors", pathname === '/' && "bg-amber-100/80")}>
+                <LayoutDashboard className="w-5 h-5" />
+              </div>
+              <span className="text-[10px] leading-none">হোম</span>
+            </Link>
+
+            <Link
+              href="/invoices"
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all active:scale-95",
+                pathname?.startsWith('/invoices') || pathname?.startsWith('/orders') || pathname?.startsWith('/pos') ? "text-[#9a741c] font-black" : "text-slate-500 font-semibold"
+              )}
+            >
+              <div className={cn("p-1 rounded-lg transition-colors", (pathname?.startsWith('/invoices') || pathname?.startsWith('/orders') || pathname?.startsWith('/pos')) && "bg-amber-100/80")}>
+                <Receipt className="w-5 h-5" />
+              </div>
+              <span className="text-[10px] leading-none">বিক্রয়</span>
+            </Link>
+
+            <Link
+              href="/purchases"
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-all active:scale-95",
+                pathname?.startsWith('/purchases') ? "text-[#9a741c] font-black" : "text-slate-600 font-bold"
+              )}
+            >
+              <div className={cn(
+                "w-12 h-12 -mt-6 rounded-full flex items-center justify-center shadow-lg border-4 border-[#faf8f5] transition-all",
+                "bg-gradient-to-br from-[#8c6b1c] via-[#b88e2d] to-[#d4af37] text-white shadow-amber-600/30"
+              )}>
+                <Truck className="w-5 h-5" />
+              </div>
+              <span className="text-[10px] leading-none">ক্রয়</span>
+            </Link>
+
+            <Link
+              href="/transactions"
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all active:scale-95",
+                pathname?.startsWith('/transactions') ? "text-[#9a741c] font-black" : "text-slate-500 font-semibold"
+              )}
+            >
+              <div className={cn("p-1 rounded-lg transition-colors", pathname?.startsWith('/transactions') && "bg-amber-100/80")}>
+                <ArrowRightLeft className="w-5 h-5" />
+              </div>
+              <span className="text-[10px] leading-none">লেনদেন</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all active:scale-95 cursor-pointer",
+                mobileMenuOpen ? "text-[#9a741c] font-black" : "text-slate-500 font-semibold"
+              )}
+            >
+              <div className={cn("p-1 rounded-lg transition-colors", mobileMenuOpen && "bg-amber-100/80")}>
+                <Menu className="w-5 h-5" />
+              </div>
+              <span className="text-[10px] leading-none">মেনু</span>
+            </button>
+          </div>
+        </nav>
       </div>
 
       {/* Cheque Management Drawer */}

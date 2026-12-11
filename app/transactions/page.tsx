@@ -3018,9 +3018,9 @@ function TransactionsContent() {
                   <div className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img 
-                      src="/logo.png" 
+                      src="/logo.webp" 
                       alt={shopName} 
-                      className="w-12 h-12 object-contain rounded-lg border border-slate-200 bg-white p-0.5" 
+                      className="w-16 h-16 object-contain" 
                     />
                     <div>
                       <h2 className="text-xl font-black text-slate-900">{shopName}</h2>

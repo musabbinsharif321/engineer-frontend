@@ -200,20 +200,20 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
           )}
         >
           {/* LOGO HEADER */}
-          <div className="p-3.5 sm:p-4 border-b border-amber-800/30 bg-gradient-to-br from-[#8c6b1c] via-[#b88e2d] to-[#d4af37] relative overflow-hidden flex items-center justify-between min-h-[64px] flex-shrink-0 shadow-sm">
+          <div className="p-3 sm:p-3.5 border-b border-[#e8dfd0] bg-gradient-to-br from-white via-[#faf8f5] to-[#f5efe2] relative overflow-hidden flex items-center justify-between min-h-[68px] flex-shrink-0">
             <div className="flex items-center gap-3 overflow-hidden">
-              <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center p-0.5 flex-shrink-0 shadow-md border border-white/40 overflow-hidden">
+              <div className="w-12 h-12 flex items-center justify-center flex-shrink-0 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img 
-                  src="/logo.png" 
+                  src="/logo.webp" 
                   alt={shopName} 
-                  className="w-full h-full object-contain rounded-lg"
+                  className="w-full h-full object-contain"
                 />
               </div>
               {(isExpanded || mobileOpen) && (
                 <div className="overflow-hidden whitespace-nowrap transition-all duration-200">
-                  <h1 className="text-sm font-black text-white leading-tight drop-shadow-xs">{shopName}</h1>
-                  <p className="text-[10px] text-amber-100 font-semibold drop-shadow-2xs">স্মার্ট বিজনেস ইআরপি</p>
+                  <h1 className="text-sm font-black text-slate-900 leading-tight">{shopName}</h1>
+                  <p className="text-[10px] text-[#9a741c] font-bold">স্মার্ট বিজনেস ইআরপি</p>
                 </div>
               )}
             </div>
@@ -224,7 +224,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                 <button 
                   onClick={() => setIsPinned(!isPinned)}
                   title={isPinned ? 'সাইডবার পিন খুলুন' : 'সাইডবার পিন করুন'}
-                  className="hidden md:flex text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                  className="hidden md:flex text-slate-500 hover:text-slate-900 p-1 rounded-lg hover:bg-amber-100/60 transition-colors cursor-pointer"
                 >
                   {isPinned ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
                 </button>
@@ -234,7 +234,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
               {mobileOpen && (
                 <button
                   onClick={onCloseMobile}
-                  className="md:hidden text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                  className="md:hidden text-slate-500 hover:text-slate-900 p-1.5 rounded-lg hover:bg-amber-100/60 transition-colors cursor-pointer"
                   title="মেনু বন্ধ করুন"
                 >
                   <PanelLeftClose className="w-5 h-5" />

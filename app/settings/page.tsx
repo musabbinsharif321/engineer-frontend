@@ -800,7 +800,7 @@ export default function SettingsPage() {
                     <Input
                       value={shopBusinessName}
                       onChange={(e) => setShopDraft(prev => ({ ...prev, business_name: e.target.value }))}
-                      placeholder="যেমন: মেসার্স ব্রাদার্স এন্টারপ্রাইজ"
+                      placeholder="যেমন: HTS GHOR"
                       required
                       className="font-bold rounded-xl bg-slate-50/60"
                     />

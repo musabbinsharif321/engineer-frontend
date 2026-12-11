@@ -105,7 +105,7 @@ export function PwaManager() {
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icon-192x192.png" alt="App Icon" className="w-11 h-11 rounded-xl bg-white p-0.5 border border-white/20 shadow-md flex-shrink-0" />
+              <img src="/logo.webp" alt="App Icon" className="w-14 h-14 object-contain flex-shrink-0" />
               <div>
                 <h4 className="font-bold text-sm text-amber-300">ইআরপি অ্যাপ ডাউনলোড করুন</h4>
                 <p className="text-xs text-slate-300 font-medium">মোবাইল বা পিসিতে এক ক্লিকেই ইনস্টল করুন</p>
@@ -145,7 +145,7 @@ export function PwaManager() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icon-192x192.png" alt="App Icon" className="w-10 h-10 rounded-xl bg-white border border-slate-200 p-0.5" />
+                <img src="/logo.webp" alt="App Icon" className="w-12 h-12 object-contain" />
                 <div>
                   <h3 className="font-black text-base text-slate-900">আইফোনে অ্যাপ ইনস্টল করুন</h3>
                   <p className="text-xs text-slate-500 font-semibold">Safari ব্রাউজার দিয়ে ইনস্টল করার নিয়ম</p>
@@ -197,7 +197,7 @@ export function PwaManager() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icon-192x192.png" alt="App Icon" className="w-10 h-10 rounded-xl bg-white border border-slate-200 p-0.5" />
+                <img src="/logo.webp" alt="App Icon" className="w-12 h-12 object-contain" />
                 <div>
                   <h3 className="font-black text-base text-slate-900">ডেস্কটপ / পিসিতে ইনস্টল</h3>
                   <p className="text-xs text-slate-500 font-semibold">Chrome বা Edge ব্রাউজারে ইনস্টল নির্দেশিকা</p>

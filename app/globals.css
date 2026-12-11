@@ -120,13 +120,18 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    -webkit-tap-highlight-color: transparent;
     }
   body {
     @apply bg-background text-foreground;
+    overscroll-behavior-y: contain;
     }
   html {
     @apply font-sans;
     }
+  button, a, [role="button"] {
+    touch-action: manipulation;
+  }
 
   /* Chrome, Safari, Edge, Opera: Hide number input spinner arrows */
   input::-webkit-outer-spin-button,
@@ -178,6 +183,15 @@
 .custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(184, 142, 45, 0.25) transparent;
+}
+
+/* Hide scrollbar for mobile horizontal pill strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 @media print {

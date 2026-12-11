@@ -260,7 +260,7 @@ export const BengaliDateRangePicker: React.FC<BengaliDateRangePickerProps> = ({
       {/* Popover Dropdown */}
       {isOpen && (
         <div
-          className={`absolute top-full mt-2 z-[100] bg-white border border-slate-200 rounded-2xl shadow-xl p-4 w-[340px] sm:w-[500px] flex flex-col sm:flex-row gap-4 animate-in fade-in zoom-in-95 duration-150 ${
+          className={`absolute top-full mt-2 z-[100] bg-white border border-slate-200 rounded-2xl shadow-xl p-3 sm:p-4 w-[min(calc(100vw-1.5rem),340px)] sm:w-[500px] max-w-[calc(100vw-1rem)] flex flex-col sm:flex-row gap-3 sm:gap-4 animate-in fade-in zoom-in-95 duration-150 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
