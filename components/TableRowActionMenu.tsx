@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { 
-  MoreVertical, Eye, Printer, Edit2, Trash2, CheckCircle2 
+  MoreVertical, Eye, Printer, Edit2, Trash2, CheckCircle2, MessageCircle 
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 export interface TableRowActionMenuProps {
   onView?: () => void;
   onPrint?: () => void;
+  onWhatsApp?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
   onApprove?: () => void;
@@ -25,6 +26,7 @@ const emptySubscribe = () => () => {};
 export const TableRowActionMenu: React.FC<TableRowActionMenuProps> = ({
   onView,
   onPrint,
+  onWhatsApp,
   onEdit,
   onDelete,
   onApprove,
@@ -189,6 +191,20 @@ export const TableRowActionMenu: React.FC<TableRowActionMenuProps> = ({
             >
               <Printer className="w-4 h-4 text-blue-600" />
               <span>মেমো প্রিন্ট করুন</span>
+            </button>
+          )}
+
+          {onWhatsApp && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsOpen(false);
+                onWhatsApp();
+              }}
+              className="w-full text-left px-3.5 py-2 text-emerald-700 hover:bg-emerald-50 flex items-center gap-2.5 font-bold transition-colors cursor-pointer"
+            >
+              <MessageCircle className="w-4 h-4 text-emerald-600" />
+              <span>WhatsApp মেসেজ</span>
             </button>
           )}
 

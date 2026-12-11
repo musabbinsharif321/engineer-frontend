@@ -24,6 +24,7 @@ import { toast } from 'sonner';
 import { CustomerSearchSelect } from '@/components/CustomerSearchSelect';
 import { EngineerSearchSelect, EngineerOption } from '@/components/EngineerSearchSelect';
 import { toBengaliDigits, toEnglishDigits, parseProductDetails, formatProductName } from '@/lib/bengaliUtils';
+import { buildInvoiceWhatsAppMessage, openWhatsAppChat } from '@/lib/whatsappUtils';
 import { ProductSearchSelect, ProductOption } from '@/components/ProductSearchSelect';
 import { CascadingProductSelector, SelectedProductDetails } from '@/components/CascadingProductSelector';
 import { CartItemQtyInput } from '@/components/CartItemQtyInput';
@@ -1737,7 +1738,7 @@ function InvoicesContent() {
         });
         toast.success('বিক্রয় অর্ডার সফলভাবে চালানে রূপান্তর করা হয়েছে (অনুমোদনের অপেক্ষায়)!');
       } else {
-        await api.transactions.create({
+        const createdTx: any = await api.transactions.create({
           party: finalCustId ? Number(finalCustId) : null,
           transaction_type: 'sale',
           status: 'pending',
@@ -2284,6 +2285,20 @@ function InvoicesContent() {
                         <TableRowActionMenu
                           onView={() => setSelectedInvoice(inv)}
                           onPrint={() => handleDirectPrintInvoice(inv)}
+                          onWhatsApp={() => {
+                            const msg = buildInvoiceWhatsAppMessage({
+                              customerName: inv.customerName,
+                              shopName,
+                              invoiceNo: inv.orderId || inv.id,
+                              items: inv.items,
+                              total: inv.totalAmount || 0,
+                              paid: inv.paidAmount || 0,
+                              due: inv.dueAmount || 0,
+                            });
+                            if (!openWhatsAppChat(inv.customerPhone, msg)) {
+                              toast.error('এই কাস্টমারের সঠিক মোবাইল নম্বর পাওয়া যায়নি।');
+                            }
+                          }}
                           onEdit={() => handleEditInvoice(inv)}
                           onDelete={() => { setDeletingInvoice(inv); setIsDeleteDialogOpen(true); }}
                           onApprove={canApproveInvoice ? () => handleApproveInvoice(inv) : undefined}
@@ -2495,6 +2510,20 @@ function InvoicesContent() {
                         <TableRowActionMenu
                           onView={() => setSelectedInvoice(inv)}
                           onPrint={() => handleDirectPrintInvoice(inv)}
+                          onWhatsApp={() => {
+                            const msg = buildInvoiceWhatsAppMessage({
+                              customerName: inv.customerName,
+                              shopName,
+                              invoiceNo: inv.orderId || inv.id,
+                              items: inv.items,
+                              total: inv.totalAmount || 0,
+                              paid: inv.paidAmount || 0,
+                              due: inv.dueAmount || 0,
+                            });
+                            if (!openWhatsAppChat(inv.customerPhone, msg)) {
+                              toast.error('এই কাস্টমারের সঠিক মোবাইল নম্বর পাওয়া যায়নি।');
+                            }
+                          }}
                           onEdit={() => handleEditInvoice(inv)}
                           onDelete={() => { setDeletingInvoice(inv); setIsDeleteDialogOpen(true); }}
                           onApprove={canApproveInvoice ? () => handleApproveInvoice(inv) : undefined}
