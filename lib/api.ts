@@ -780,6 +780,12 @@ export const api = {
     me: async (): Promise<AuthUserData> => {
       return request<AuthUserData>('/auth/me/');
     },
+    syncHasanah: async (data: { plan_type: string; next_due_date_ms?: number }): Promise<TenantShopSummary> => {
+      return request<TenantShopSummary>('/auth/sync-hasanah/', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
     updateProfile: async (data: { full_name?: string; phone?: string; email?: string; password?: string; avatar?: string }): Promise<AuthUserData> => {
       return request<AuthUserData>('/auth/me/', {
         method: 'PATCH',

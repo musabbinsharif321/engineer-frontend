@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { toBengaliDigits } from '@/lib/bengaliUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
 import { useAuth } from '@/lib/authContext';
+import { api } from '@/lib/api';
 
 interface HpUserProfile {
   uid: string;
@@ -66,7 +67,7 @@ interface HpPayment {
 
 export default function SubscriptionPage() {
   const { shopName } = useShopSettings();
-  const { user: erpUser } = useAuth();
+  const { user: erpUser, refreshUser } = useAuth();
 
   const [plans, setPlans] = useState<HpErpPlansSetting>(DEFAULT_HP_ERP_PLANS);
   const [fbUser, setFbUser] = useState<FirebaseUser | null>(null);
@@ -155,6 +156,37 @@ export default function SubscriptionPage() {
     };
   }, [fbUser]);
 
+  const activeSub = subscriptions[0] || null;
+
+  // 3b. Auto-sync approved Hasanah Pay subscription back to Django Shop (updates plan_type & days_remaining)
+  useEffect(() => {
+    if (!erpUser?.shop || !activeSub || activeSub.status !== 'active') return;
+    const hpDueMs = activeSub.nextDueDate?.toMillis?.() || 0;
+    const hpDays = hpDueMs
+      ? Math.max(0, Math.ceil((hpDueMs - Date.now()) / (1000 * 60 * 60 * 24)))
+      : 0;
+    const needsSync =
+      erpUser.shop.plan_type !== activeSub.billingCycle ||
+      (activeSub.billingCycle !== 'lifetime' && hpDays > (erpUser.shop.days_remaining ?? 0));
+
+    if (!needsSync) return;
+
+    let cancelled = false;
+    api.auth
+      .syncHasanah({
+        plan_type: activeSub.billingCycle,
+        next_due_date_ms: hpDueMs || undefined,
+      })
+      .then(() => {
+        if (!cancelled) return refreshUser();
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSub, erpUser?.shop?.plan_type, erpUser?.shop?.days_remaining, refreshUser]);
+
   const getPlanInfo = (cycle: HpBillingCycle) => {
     if (cycle === 'monthly') {
       return {
@@ -192,8 +224,6 @@ export default function SubscriptionPage() {
     });
     window.open(`${hasanahPayUrl}/erp-checkout?${params.toString()}`, '_blank', 'noopener,noreferrer');
   };
-
-  const activeSub = subscriptions[0] || null;
 
   const planCards: {
     cycle: HpBillingCycle;
@@ -288,8 +318,17 @@ export default function SubscriptionPage() {
           const shopPlan = erpUser?.shop?.plan_type || 'trial';
           const effectiveCycle =
             activeSub?.status === 'active' ? activeSub.billingCycle : shopPlan;
-          const isValid = erpUser?.shop ? erpUser.shop.is_subscription_valid : true;
-          const daysLeft = erpUser?.shop?.days_remaining ?? 0;
+          const isValid =
+            activeSub?.status === 'active'
+              ? true
+              : erpUser?.shop
+                ? erpUser.shop.is_subscription_valid
+                : true;
+          const hpDaysLeft =
+            activeSub?.status === 'active' && activeSub.nextDueDate?.toMillis
+              ? Math.max(0, Math.ceil((activeSub.nextDueDate.toMillis() - Date.now()) / (1000 * 60 * 60 * 24)))
+              : 0;
+          const daysLeft = Math.max(erpUser?.shop?.days_remaining ?? 0, hpDaysLeft);
 
           const planLabel =
             effectiveCycle === 'lifetime'
