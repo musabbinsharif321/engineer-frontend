@@ -117,7 +117,7 @@ import { useAuth } from '@/lib/authContext';
 export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, role, isAdmin, isStaff, isViewer, logout } = useAuth();
+  const { user, role, isAdmin, isStaff, isViewer, isDeveloper, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -1392,7 +1392,53 @@ export function Shell({ children }: { children: ReactNode }) {
 
         {/* Page Content Container - Widescreen Optimized with mobile bottom-nav safe padding */}
         <main className="flex-1 p-3 sm:p-4 md:p-6 pb-24 md:pb-6 w-full max-w-[1700px] mx-auto min-w-0">
-          {children}
+          {user?.shop?.plan_type === 'trial' && user.shop.is_subscription_valid && !isDeveloper && (
+            <div className="mb-3 rounded-2xl bg-amber-50 border border-amber-200/80 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bengali print:hidden">
+              <span className="font-bold text-amber-900">
+                🎁 ফ্রি ট্রায়াল চালু আছে — আর <strong className="font-black">{toBnDigits(user.shop.days_remaining)} দিন</strong> বাকি
+              </span>
+              <Link
+                href="/subscription"
+                className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black text-[11px] transition-colors"
+              >
+                প্ল্যান আপগ্রেড করুন →
+              </Link>
+            </div>
+          )}
+
+          {user?.shop && !user.shop.is_subscription_valid && !isDeveloper && !pathname?.startsWith('/subscription') ? (
+            <div className="max-w-lg mx-auto my-12 rounded-3xl bg-white border border-rose-200 p-6 sm:p-8 text-center shadow-xl space-y-4 font-bengali">
+              <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-2xl">
+                🔒
+              </div>
+              <h2 className="text-lg sm:text-xl font-black text-slate-900">
+                {user.shop.is_active ? 'ফ্রি ট্রায়াল / সাবস্ক্রিপশনের মেয়াদ শেষ হয়েছে' : 'দোকানের অ্যাক্সেস সাময়িকভাবে বন্ধ রয়েছে'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {user.shop.is_active
+                  ? 'আপনার দোকানের ব্যবহার চালিয়ে যেতে অনুগ্রহ করে সাবস্ক্রিপশন পেজ থেকে Monthly, Yearly বা Lifetime প্ল্যান নির্বাচন করে পেমেন্ট করুন।'
+                  : 'সুপার অ্যাডমিন কর্তৃক আপনার দোকানের অ্যাক্সেস সাময়িকভাবে বন্ধ করা হয়েছে। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।'}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                <Link
+                  href="/subscription"
+                  className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs sm:text-sm shadow-sm"
+                >
+                  সাবস্ক্রিপশন পেজে যান
+                </Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => logout()}
+                  className="rounded-xl text-xs font-bold"
+                >
+                  লগআউট
+                </Button>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
         </main>
 
         {/* Mobile App Bottom Navigation Bar */}

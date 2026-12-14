@@ -225,6 +225,28 @@ export interface DashboardStats {
   recentTransactions: TransactionData[];
 }
 
+export interface TenantShopSummary {
+  id: number;
+  name: string;
+  plan_type: 'trial' | 'monthly' | 'yearly' | 'lifetime';
+  is_active: boolean;
+  trial_ends_at?: string | null;
+  subscription_ends_at?: string | null;
+  is_subscription_valid: boolean;
+  days_remaining: number;
+}
+
+export interface TenantShopData extends TenantShopSummary {
+  owner_name?: string;
+  owner_phone?: string;
+  owner_email?: string;
+  notes?: string;
+  users_count?: number;
+  transactions_count?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface AuthUserData {
   id: number;
   username: string;
@@ -239,6 +261,7 @@ export interface AuthUserData {
   avatar?: string;
   is_active?: boolean;
   is_superuser?: boolean;
+  shop?: TenantShopSummary | null;
   date_joined?: string;
 }
 
@@ -742,6 +765,18 @@ export const api = {
         }),
       });
     },
+    registerShop: async (data: {
+      business_name: string;
+      owner_name: string;
+      phone: string;
+      email: string;
+      password: string;
+    }): Promise<AuthLoginResponse & { message?: string }> => {
+      return request<AuthLoginResponse & { message?: string }>('/auth/register-shop/', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
     me: async (): Promise<AuthUserData> => {
       return request<AuthUserData>('/auth/me/');
     },
@@ -781,6 +816,39 @@ export const api = {
       delete: async (id: number | string): Promise<void> => {
         return request<void>(`/auth/users/${id}/`, { method: 'DELETE' });
       }
+    }
+  },
+
+  // Super Admin Multi-Tenant Shops
+  adminShops: {
+    list: async (): Promise<TenantShopData[]> => {
+      const res: any = await request<TenantShopData[]>('/admin/shops/');
+      return Array.isArray(res) ? res : (res?.results || []);
+    },
+    create: async (data: {
+      name: string;
+      owner_name?: string;
+      owner_phone?: string;
+      owner_email?: string;
+      password?: string;
+      plan_type?: string;
+      trial_days?: number;
+    }): Promise<TenantShopData> => {
+      return request<TenantShopData>('/admin/shops/', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
+    update: async (id: number, data: Partial<TenantShopData> & { extend_days?: number; set_days?: number; expiry_date?: string }): Promise<TenantShopData> => {
+      return request<TenantShopData>(`/admin/shops/${id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      });
+    },
+    delete: async (id: number): Promise<void> => {
+      await request<void>(`/admin/shops/${id}/`, {
+        method: 'DELETE',
+      });
     }
   }
 };

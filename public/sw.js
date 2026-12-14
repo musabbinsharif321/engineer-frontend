@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hts-ghor-erp-cache-v3';
+const CACHE_NAME = 'hts-ghor-erp-cache-v4';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',

@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { api } from '@/lib/api';
+import { ensureHasanahPaySession } from '@/lib/hasanahPayFirebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
@@ -28,6 +30,45 @@ export default function LoginPage() {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [regBusinessName, setRegBusinessName] = useState('');
+  const [regOwnerName, setRegOwnerName] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+
+  const handleRegisterShop = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    if (!regBusinessName.trim() || !regOwnerName.trim() || !regEmail.trim() || regPassword.length < 6) {
+      setErrorMessage('দোকানের নাম, আপনার নাম, ইমেইল এবং কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।');
+      return;
+    }
+    try {
+      setIsSubmitting(true);
+      const res = await api.auth.registerShop({
+        business_name: regBusinessName.trim(),
+        owner_name: regOwnerName.trim(),
+        phone: regPhone.trim(),
+        email: regEmail.trim(),
+        password: regPassword,
+      });
+      if (res.token && res.user) {
+        localStorage.setItem('dokan_auth_token', res.token);
+        localStorage.setItem('dokan_auth_user', JSON.stringify(res.user));
+        // Auto-register/sync client & shop in Hasanah Pay Admin Panel
+        await ensureHasanahPaySession(res.user);
+        toast.success(res.message || 'আপনার দোকান তৈরি হয়েছে (৭ দিনের ফ্রি ট্রায়াল চালু)!');
+        window.location.href = '/';
+      }
+    } catch (err: any) {
+      const msg = err?.message || 'দোকান রেজিস্ট্রেশন করা যায়নি।';
+      setErrorMessage(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   // Restore remembered identifier on mount
   useEffect(() => {
@@ -118,6 +159,30 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {/* Login / Register Mode Switcher */}
+          <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl mb-5">
+            <button
+              type="button"
+              onClick={() => { setAuthTab('login'); setErrorMessage(null); }}
+              className={`py-2 px-3 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                authTab === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              লগইন করুন
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthTab('register'); setErrorMessage(null); }}
+              className={`py-2 px-3 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                authTab === 'register' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              নতুন দোকান খুলুন
+            </button>
+          </div>
+
+          {authTab === 'login' ? (
+          <>
           {/* Access Policy Notice */}
           <div className="mb-5 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-900 text-xs flex items-start gap-2.5">
             <span className="text-base leading-none">🔒</span>
@@ -246,6 +311,90 @@ export default function LoginPage() {
               )}
             </Button>
           </form>
+          </>
+          ) : (
+            <>
+              {errorMessage && (
+                <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-start gap-2 font-bold">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-600 mt-0.5" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleRegisterShop} className="space-y-3.5">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 block">দোকান / প্রতিষ্ঠানের নাম</label>
+                  <Input
+                    value={regBusinessName}
+                    onChange={(e) => setRegBusinessName(e.target.value)}
+                    placeholder="যেমন: মেসার্স করিম এন্টারপ্রাইজ"
+                    className="h-10 rounded-xl text-xs bg-slate-50/70"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 block">আপনার নাম</label>
+                    <Input
+                      value={regOwnerName}
+                      onChange={(e) => setRegOwnerName(e.target.value)}
+                      placeholder="মালিকের নাম"
+                      className="h-10 rounded-xl text-xs bg-slate-50/70"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 block">মোবাইল নম্বর</label>
+                    <Input
+                      value={regPhone}
+                      onChange={(e) => setRegPhone(e.target.value)}
+                      placeholder="017XXXXXXXX"
+                      className="h-10 rounded-xl text-xs bg-slate-50/70"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 block">ইমেইল (লগইনের জন্য)</label>
+                  <Input
+                    type="email"
+                    value={regEmail}
+                    onChange={(e) => setRegEmail(e.target.value)}
+                    placeholder="example@gmail.com"
+                    className="h-10 rounded-xl text-xs bg-slate-50/70"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 block">পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
+                  <Input
+                    type="password"
+                    value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="h-10 rounded-xl text-xs bg-slate-50/70"
+                    required
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md gap-2 cursor-pointer mt-2"
+                >
+                  {isSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin text-white" />
+                      <span>দোকান তৈরি হচ্ছে...</span>
+                    </span>
+                  ) : (
+                    <>
+                      <span>ফ্রি দোকান চালু করুন</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </Button>
+              </form>
+            </>
+          )}
         </div>
 
         {/* Minimal Clean Footer */}

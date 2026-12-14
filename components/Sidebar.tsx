@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Package, ShoppingCart, Users, Settings, LogOut, ShoppingBag,
   TrendingUp, ChevronDown, ChevronRight, Truck, BarChart3,
   AlertTriangle, FileText, Receipt, RotateCcw, Building2,
-  DollarSign, PieChart, Landmark, ArrowUpCircle, ArrowDownCircle, PlusCircle, BookOpen, ArrowRightLeft, Scale, PanelLeftClose, PanelLeftOpen, Wallet, Percent, HardHat, Download
+  DollarSign, PieChart, Landmark, ArrowUpCircle, ArrowDownCircle, PlusCircle, BookOpen, ArrowRightLeft, Scale, PanelLeftClose, PanelLeftOpen, Wallet, Percent, HardHat, Download, CreditCard, ShieldCheck
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -87,6 +87,16 @@ const menuStructure: MenuItem[] = [
     name: 'ইঞ্জিনিয়ার',
     icon: HardHat,
     href: '/engineers',
+  },
+  {
+    name: 'সাবস্ক্রিপশন',
+    icon: CreditCard,
+    href: '/subscription',
+  },
+  {
+    name: 'সুপার অ্যাডমিন',
+    icon: ShieldCheck,
+    href: '/super-admin',
   },
   {
     name: 'সেটিংস',
@@ -246,7 +256,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
           {/* MENU SCROLL AREA */}
           <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2.5 py-3 custom-scrollbar">
             <nav className="space-y-1">
-              {menuStructure.filter(m => m.href !== '/settings' || isAdmin || isDeveloper).map((item) => {
+              {menuStructure.filter(m => (m.href !== '/settings' || isAdmin || isDeveloper) && (m.href !== '/super-admin' || isDeveloper)).map((item) => {
                 const isOpen = openMenus.includes(item.name);
                 const hasChildren = !!item.children && item.children.length > 0;
                 const isParentActive = hasChildren
@@ -391,6 +401,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                   </p>
                   <p className="text-[10px] font-bold text-slate-500 truncate">
                     {role === 'developer' ? 'ডেভেলপার' : role === 'manager' ? 'ম্যানেজার' : role === 'staff' ? 'স্টাফ (ভিউয়ার)' : 'অ্যাডমিন'}
+                    {user.shop?.id ? ` • Shop #${user.shop.id}` : ''}
                   </p>
                 </div>
               </div>

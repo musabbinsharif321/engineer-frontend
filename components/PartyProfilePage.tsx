@@ -9,7 +9,7 @@ import {
   MoreVertical, ChevronFirst, ChevronLast, Mail, FileText,
   FilePlus, Edit3, UserCheck, MessageSquare, X, Truck, Users, Trash2,
   Plus, CheckCircle2, Clock, AlertCircle, Search, HandCoins, DollarSign,
-  Lock, Eye, EyeOff
+  Lock, Eye, EyeOff, MessageCircle
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,9 @@ import { PartyLedgerPrintMemo } from '@/components/PartyLedgerPrintMemo';
 import { DataImportModal } from '@/components/DataImportModal';
 import { cleanLegacyBengaliText, toEnglishDigits } from '@/lib/bengaliUtils';
 import { computeSiteAdvanceAdjustments } from '@/lib/ledgerUtils';
+import { buildLedgerWhatsAppMessage, openWhatsAppChat } from '@/lib/whatsappUtils';
+import { sharePdfToWhatsApp } from '@/lib/pdfUtils';
+import { useShopSettings } from '@/lib/shopSettingsContext';
 
 export const toBnDigits = (val: string | number | undefined | null): string => {
   if (val === undefined || val === null || val === '') return '';
@@ -635,6 +638,7 @@ export function generateLedgerEntries(
 export default function PartyProfilePage({ id, type }: { id: string; type: 'customer' | 'supplier' | 'engineer' }) {
   const router = useRouter();
   const { canCreateInvoice } = useAuth();
+  const { shopName } = useShopSettings();
   const isCustomer = type === 'customer';
   const isSupplier = type === 'supplier';
   const isEngineer = type === 'engineer';
@@ -1096,8 +1100,66 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
     }
   };
 
+  const [isSendingWaPdf, setIsSendingWaPdf] = useState(false);
+
   const handlePrintLedger = () => {
     printElement('printable-memo-wrapper');
+  };
+
+  const handleSendLedgerWhatsApp = async () => {
+    if (!party || isSendingWaPdf) return;
+    if (!party.phone) {
+      toast.error('এই গ্রাহকের সঠিক মোবাইল নম্বর সেভ করা নেই।');
+      return;
+    }
+
+    const siteLabel =
+      selectedSite === 'all'
+        ? undefined
+        : selectedSite === '__no_site__'
+          ? 'সাধারণ খাতা (সাইট ছাড়া)'
+          : selectedSite;
+
+    const summaryText = buildLedgerWhatsAppMessage({
+      partyName: party.businessName || party.name,
+      shopName,
+      siteLabel,
+      openingBalance: Number(ledgerParty?.openingBalance || 0),
+      totalBill,
+      totalPaid,
+      totalDue,
+      advanceBalance,
+      entries: ledgerEntries.slice(-5).map(entry => ({
+        dateStr: format(entry.date, 'dd/MM/yyyy'),
+        description: entry.description,
+        debit: entry.debit,
+        credit: entry.credit,
+        runningBalance: entry.runningBalance,
+      })),
+    });
+
+    try {
+      setIsSendingWaPdf(true);
+      toast.info('লেজার PDF তৈরি হচ্ছে...', { id: 'wa-pdf-toast' });
+      const safeName = `${(party.businessName || party.name || 'Customer').replace(/[\\/:*?"<>|]/g, '_')}_Ledger.pdf`;
+      const result = await sharePdfToWhatsApp({
+        elementId: 'printable-memo-wrapper',
+        filename: safeName,
+        phone: party.phone,
+        fallbackText: summaryText,
+      });
+
+      if (result === 'shared') {
+        toast.success('লেজার PDF শেয়ার করা হয়েছে!', { id: 'wa-pdf-toast' });
+      } else if (result === 'downloaded_and_opened') {
+        toast.success('লেজার PDF ডাউনলোড হয়েছে! WhatsApp-এ ফাইলটি ড্র্যাগ/অ্যাটাচ করে পাঠিয়ে দিন।', { id: 'wa-pdf-toast', duration: 5000 });
+      } else {
+        openWhatsAppChat(party.phone, summaryText);
+        toast.info('WhatsApp মেসেজ ওপেন করা হয়েছে।', { id: 'wa-pdf-toast' });
+      }
+    } finally {
+      setIsSendingWaPdf(false);
+    }
   };
 
   // Generate Chronological Ledger Entries
@@ -1404,8 +1466,8 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       <Printer className="w-3 h-3 text-slate-500" />লেজার প্রিন্ট
                     </Button>
                   )}
-                  <Button onClick={handlePrintLedger} variant="outline" className="w-full h-7 border-slate-200 text-slate-700 font-bold text-[10px] rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1 px-2 cursor-pointer">
-                    <Printer className="w-3 h-3 text-slate-500" />লেজার প্রিন্ট
+                  <Button onClick={handleSendLedgerWhatsApp} disabled={isSendingWaPdf} variant="outline" className="w-full h-7 border-emerald-200 bg-emerald-50 text-emerald-700 font-bold text-[10px] rounded-lg hover:bg-emerald-100 flex items-center justify-center gap-1 px-2 cursor-pointer disabled:opacity-50">
+                    <MessageCircle className="w-3 h-3 text-emerald-600" />{isSendingWaPdf ? 'PDF হচ্ছে...' : 'WhatsApp PDF'}
                   </Button>
                   <Button onClick={handlePrintLedger} variant="outline" className="w-full h-7 border-slate-200 text-slate-700 font-bold text-[10px] rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1 px-2 cursor-pointer">
                     <Download className="w-3 h-3 text-slate-500" />পিডিএফ ডাউনলোড
@@ -2038,7 +2100,11 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 </div>
 
                 {/* Right Action Buttons */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button onClick={handleSendLedgerWhatsApp} disabled={isSendingWaPdf} className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                    <MessageCircle className="w-3.5 h-3.5 text-white" />
+                    <span>{isSendingWaPdf ? 'PDF তৈরি হচ্ছে...' : 'WhatsApp লেজার (PDF)'}</span>
+                  </Button>
                   <Button onClick={handlePrintLedger} className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer">
                     <Printer className="w-3.5 h-3.5 text-white" />
                     <span>লেজার প্রিন্ট</span>
