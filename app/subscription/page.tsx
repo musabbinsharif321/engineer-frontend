@@ -9,8 +9,11 @@ import {
   Clock,
   CreditCard,
   Crown,
+  Download,
   ExternalLink,
+  FileText,
   Loader2,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   XCircle,
@@ -30,7 +33,7 @@ import { cn } from '@/lib/utils';
 import { toBengaliDigits } from '@/lib/bengaliUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
 import { useAuth } from '@/lib/authContext';
-import { api } from '@/lib/api';
+import { api, type SubscriptionPlansConfig } from '@/lib/api';
 
 interface HpUserProfile {
   uid: string;
@@ -65,15 +68,31 @@ interface HpPayment {
   submittedAt: Timestamp | null;
 }
 
+interface HpInvoice {
+  id: string;
+  invoiceNumber: string;
+  paymentId: string;
+  clientId: string;
+  clientName: string;
+  serviceName: string;
+  method: string;
+  trxId: string;
+  amount: number;
+  issuedAt: Timestamp | null;
+}
+
 export default function SubscriptionPage() {
   const { shopName } = useShopSettings();
   const { user: erpUser, refreshUser } = useAuth();
 
   const [plans, setPlans] = useState<HpErpPlansSetting>(DEFAULT_HP_ERP_PLANS);
+  const [planConfig, setPlanConfig] = useState<SubscriptionPlansConfig | null>(null);
+  const [refreshingStatus, setRefreshingStatus] = useState(false);
   const [fbUser, setFbUser] = useState<FirebaseUser | null>(null);
   const [hpProfile, setHpProfile] = useState<HpUserProfile | null>(null);
   const [subscriptions, setSubscriptions] = useState<HpSubscription[]>([]);
   const [payments, setPayments] = useState<HpPayment[]>([]);
+  const [invoices, setInvoices] = useState<HpInvoice[]>([]);
   const [syncingHp, setSyncingHp] = useState(false);
 
   // 1. Live ERP Plan Prices from Hasanah Pay Admin Panel
@@ -97,6 +116,12 @@ export default function SubscriptionPage() {
     );
     return () => unsub();
   }, []);
+
+  // 1b. Live ERP Plan Prices, Copy & Fresh Shop Discount from Backend
+  useEffect(() => {
+    api.auth.subscriptionPlans.get().then(setPlanConfig).catch(() => {});
+    refreshUser().catch(() => {});
+  }, [refreshUser]);
 
   // 2. Listen to Hasanah Pay Auth & Auto-Sync from ERP User (no separate login required)
   useEffect(() => {
@@ -124,6 +149,7 @@ export default function SubscriptionPage() {
       setHpProfile(null);
       setSubscriptions([]);
       setPayments([]);
+      setInvoices([]);
       return;
     }
 
@@ -149,10 +175,18 @@ export default function SubscriptionPage() {
       }
     );
 
+    const unsubInvs = onSnapshot(
+      query(collection(hpDb, 'invoices'), where('clientId', '==', fbUser.uid)),
+      (snap) => {
+        setInvoices(snap.docs.map((d) => d.data() as HpInvoice));
+      }
+    );
+
     return () => {
       unsubProfile();
       unsubSubs();
       unsubPays();
+      unsubInvs();
     };
   }, [fbUser]);
 
@@ -187,22 +221,42 @@ export default function SubscriptionPage() {
     };
   }, [activeSub, erpUser?.shop?.plan_type, erpUser?.shop?.days_remaining, refreshUser]);
 
+  const getOfficialPrice = (cycle: HpBillingCycle) => {
+    if (cycle === 'monthly') return planConfig?.monthly?.price ?? plans.monthlyPrice;
+    if (cycle === 'yearly') return planConfig?.yearly?.price ?? plans.yearlyPrice;
+    return planConfig?.lifetime?.price ?? plans.lifetimePrice;
+  };
+
+  const getEffectivePrice = (cycle: HpBillingCycle) => {
+    const official = getOfficialPrice(cycle);
+    if (cycle === 'monthly' && erpUser?.shop?.custom_monthly_price != null) {
+      return erpUser.shop.custom_monthly_price;
+    }
+    if (cycle === 'yearly' && erpUser?.shop?.custom_yearly_price != null) {
+      return erpUser.shop.custom_yearly_price;
+    }
+    if (cycle === 'lifetime' && erpUser?.shop?.custom_lifetime_price != null) {
+      return erpUser.shop.custom_lifetime_price;
+    }
+    return official;
+  };
+
   const getPlanInfo = (cycle: HpBillingCycle) => {
     if (cycle === 'monthly') {
       return {
         serviceName: 'HTS GHOR ERP - Monthly Plan',
-        amount: plans.monthlyPrice,
+        amount: getEffectivePrice('monthly'),
       };
     }
     if (cycle === 'yearly') {
       return {
         serviceName: 'HTS GHOR ERP - Yearly Plan',
-        amount: plans.yearlyPrice,
+        amount: getEffectivePrice('yearly'),
       };
     }
     return {
       serviceName: 'HTS GHOR ERP - Lifetime Plan',
-      amount: plans.lifetimePrice,
+      amount: getEffectivePrice('lifetime'),
     };
   };
 
@@ -212,6 +266,11 @@ export default function SubscriptionPage() {
       .trim()
       .replace(/\/+$/, '');
     const plan = getPlanInfo(cycle);
+    const rawExpiry =
+      erpUser?.shop?.plan_type === 'trial'
+        ? erpUser?.shop?.trial_ends_at
+        : erpUser?.shop?.subscription_ends_at || erpUser?.shop?.trial_ends_at;
+    const currentExpiryMs = rawExpiry ? new Date(rawExpiry).getTime() : 0;
     const params = new URLSearchParams({
       shopId: String(erpUser?.shop?.id || erpUser?.id || 1),
       shopName: shopName || 'HTS GHOR',
@@ -221,8 +280,93 @@ export default function SubscriptionPage() {
       cycle,
       amount: String(plan.amount),
       serviceName: plan.serviceName,
+      ...(currentExpiryMs > Date.now() ? { currentExpiryMs: String(currentExpiryMs) } : {}),
     });
     window.open(`${hasanahPayUrl}/erp-checkout?${params.toString()}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleDownloadInvoice = (pay: HpPayment, inv?: HpInvoice) => {
+    const invoiceNo = inv?.invoiceNumber || `INV-${(pay.trxId || pay.id).slice(0, 10).toUpperCase()}`;
+    const dateMs = inv?.issuedAt?.toMillis?.() || pay.submittedAt?.toMillis?.() || Date.now();
+    const dateStr = new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date(dateMs));
+    const clientDisplay = erpUser?.shop?.name || shopName || 'HTS GHOR Client';
+    const ownerDisplay = hpProfile?.name || erpUser?.full_name || erpUser?.username || '';
+
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Invoice ${invoiceNo}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 32px; color: #0f172a; background: #fff; }
+    .box { max-width: 680px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #f1f5f9; padding-bottom: 20px; }
+    .brand { font-size: 22px; font-weight: 900; color: #0f172a; }
+    .sub { font-size: 12px; color: #64748b; margin-top: 4px; }
+    .badge { display: inline-block; background: #dcfce7; color: #15803d; font-weight: 800; font-size: 12px; padding: 6px 14px; border-radius: 999px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 24px 0; font-size: 13px; }
+    .label { font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700; }
+    .val { font-weight: 700; margin-top: 3px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #e2e8f0; padding: 10px 8px; }
+    td { padding: 14px 8px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; }
+    .total { text-align: right; margin-top: 20px; font-size: 18px; font-weight: 900; }
+    .foot { margin-top: 28px; padding-top: 16px; border-top: 1px dashed #cbd5e1; font-size: 11px; color: #64748b; text-align: center; }
+    @media print { body { padding: 0; } .box { border: none; } }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="top">
+      <div>
+        <div class="brand">HTS GHOR ERP</div>
+        <div class="sub">Subscription Payment Receipt • Powered by Hasanah Pay</div>
+      </div>
+      <div style="text-align:right">
+        <div class="badge">PAID</div>
+        <div class="sub" style="margin-top:8px"><strong>${invoiceNo}</strong><br/>Date: ${dateStr}</div>
+      </div>
+    </div>
+    <div class="grid">
+      <div>
+        <div class="label">Billed To</div>
+        <div class="val">${clientDisplay}</div>
+        ${ownerDisplay ? `<div class="sub">${ownerDisplay}</div>` : ''}
+      </div>
+      <div>
+        <div class="label">Payment Details</div>
+        <div class="val">${pay.method.toUpperCase()} (${pay.senderNumber})</div>
+        <div class="sub">TrxID: <strong>${pay.trxId}</strong></div>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Description</th><th style="text-align:right">Amount</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>${pay.serviceName}</td>
+          <td style="text-align:right">BDT ${Number(pay.amount).toLocaleString('en-IN')}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="total">Total Paid: ৳ ${Number(pay.amount).toLocaleString('en-IN')}</div>
+    <div class="foot">Thank you for subscribing to HTS GHOR ERP. This is a computer-generated invoice.</div>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`;
+
+    const win = window.open('', '_blank', 'width=800,height=900');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    }
   };
 
   const planCards: {
@@ -237,45 +381,52 @@ export default function SubscriptionPage() {
   }[] = [
     {
       cycle: 'monthly',
-      title: 'মাসিক প্ল্যান (Monthly)',
-      subtitle: 'প্রতি মাসে রিনিউ করুন',
-      price: plans.monthlyPrice,
-      enabled: plans.monthlyEnabled,
-      features: [
-        'সম্পূর্ণ HTS GHOR ERP অ্যাক্সেস',
-        'বিক্রয়, ক্রয়, স্টক ও বাকি খাতা',
-        'অটো SMS ও WhatsApp লেজার',
-        '২৪/৭ অনলাইন সাপোর্ট',
-      ],
+      title: planConfig?.monthly?.title || 'মাসিক প্ল্যান (Monthly)',
+      subtitle: planConfig?.monthly?.subtitle || 'প্রতি মাসে রিনিউ করুন',
+      price: planConfig?.monthly?.price ?? plans.monthlyPrice,
+      enabled: planConfig?.monthly?.enabled ?? plans.monthlyEnabled,
+      badge: planConfig?.monthly?.badge || undefined,
+      features: planConfig?.monthly?.features?.length
+        ? planConfig.monthly.features
+        : [
+            'সম্পূর্ণ HTS GHOR ERP অ্যাক্সেস',
+            'বিক্রয়, ক্রয়, স্টক ও বাকি খাতা',
+            'অটো SMS ও WhatsApp লেজার',
+            '২৪/৭ অনলাইন সাপোর্ট',
+          ],
     },
     {
       cycle: 'yearly',
-      title: 'বাৎসরিক প্ল্যান (Yearly)',
-      subtitle: '১ বছরের জন্য সাশ্রয়ী প্যাকেজ',
-      price: plans.yearlyPrice,
-      enabled: plans.yearlyEnabled,
-      badge: 'জনপ্রিয়',
+      title: planConfig?.yearly?.title || 'বাৎসরিক প্ল্যান (Yearly)',
+      subtitle: planConfig?.yearly?.subtitle || '১ বছরের জন্য সাশ্রয়ী প্যাকেজ',
+      price: planConfig?.yearly?.price ?? plans.yearlyPrice,
+      enabled: planConfig?.yearly?.enabled ?? plans.yearlyEnabled,
+      badge: planConfig?.yearly?.badge || 'জনপ্রিয়',
       highlight: true,
-      features: [
-        '১ বছরের সম্পূর্ণ ERP অ্যাক্সেস',
-        'সব রিপোর্ট, প্রিন্ট মেমো ও ব্যাকআপ',
-        'HTS Assistant AI সহায়িকা',
-        'প্রায় ২ মাসের খরচ সাশ্রয়',
-      ],
+      features: planConfig?.yearly?.features?.length
+        ? planConfig.yearly.features
+        : [
+            '১ বছরের সম্পূর্ণ ERP অ্যাক্সেস',
+            'সব রিপোর্ট, প্রিন্ট মেমো ও ব্যাকআপ',
+            'HTS Assistant AI সহায়িকা',
+            'প্রায় ২ মাসের খরচ সাশ্রয়',
+          ],
     },
     {
       cycle: 'lifetime',
-      title: 'লাইফটাইম প্ল্যান (Lifetime)',
-      subtitle: 'একবার পেমেন্ট, আজীবন ব্যবহার',
-      price: plans.lifetimePrice,
-      enabled: plans.lifetimeEnabled,
-      badge: 'সেরা ভ্যালু',
-      features: [
-        'আজীবন ERP লাইসেন্স (কোনো মাসিক ফি নেই)',
-        'সকল ভবিষ্যৎ আপডেট ফ্রি',
-        'প্রায়োরিটি টেকনিক্যাল সাপোর্ট',
-        'আনলিমিটেড ইনভয়েস ও কাস্টমার',
-      ],
+      title: planConfig?.lifetime?.title || 'লাইফটাইম প্ল্যান (Lifetime)',
+      subtitle: planConfig?.lifetime?.subtitle || 'একবার পেমেন্ট, আজীবন ব্যবহার',
+      price: planConfig?.lifetime?.price ?? plans.lifetimePrice,
+      enabled: planConfig?.lifetime?.enabled ?? plans.lifetimeEnabled,
+      badge: planConfig?.lifetime?.badge || 'সেরা ভ্যালু',
+      features: planConfig?.lifetime?.features?.length
+        ? planConfig.lifetime.features
+        : [
+            'আজীবন ERP লাইসেন্স (কোনো মাসিক ফি নেই)',
+            'সকল ভবিষ্যৎ আপডেট ফ্রি',
+            'প্রায়োরিটি টেকনিক্যাল সাপোর্ট',
+            'আনলিমিটেড ইনভয়েস ও কাস্টমার',
+          ],
     },
   ];
 
@@ -330,6 +481,25 @@ export default function SubscriptionPage() {
               : 0;
           const daysLeft = Math.max(erpUser?.shop?.days_remaining ?? 0, hpDaysLeft);
 
+          const hpDueMs =
+            activeSub?.status === 'active' && activeSub.nextDueDate?.toMillis
+              ? activeSub.nextDueDate.toMillis()
+              : 0;
+          const shopDueRaw =
+            erpUser?.shop?.plan_type === 'trial'
+              ? erpUser?.shop?.trial_ends_at
+              : erpUser?.shop?.subscription_ends_at || erpUser?.shop?.trial_ends_at;
+          const shopDueMs = shopDueRaw ? new Date(shopDueRaw).getTime() : 0;
+          const bestDueMs = Math.max(hpDueMs, shopDueMs);
+          const expiryLabel =
+            bestDueMs > Date.now()
+              ? new Intl.DateTimeFormat('bn-BD', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                }).format(new Date(bestDueMs))
+              : null;
+
           const planLabel =
             effectiveCycle === 'lifetime'
               ? 'লাইফটাইম প্ল্যান (Lifetime)'
@@ -370,6 +540,11 @@ export default function SubscriptionPage() {
                         </span>
                       )}
                     </p>
+                    {effectiveCycle !== 'lifetime' && isValid && expiryLabel && (
+                      <p className="text-[11px] font-bold text-slate-500 mt-0.5">
+                        মেয়াদ ব্যালেন্স: <span className="text-emerald-700">{toBengaliDigits(daysLeft)} দিন</span> · মেয়াদ শেষ: <span className="text-slate-700">{expiryLabel}</span>
+                      </p>
+                    )}
                     {activeSub?.status === 'pending_verification' && (
                       <p className="text-[11px] font-bold text-amber-700 mt-0.5">
                         ⏳ {activeSub.serviceName} — Hasanah Pay অ্যাডমিন অ্যাপ্রুভালের অপেক্ষায় আছে
@@ -378,23 +553,53 @@ export default function SubscriptionPage() {
                   </div>
                 </div>
 
-                <span
-                  className={cn(
-                    'px-3 py-1 rounded-full text-xs font-black self-start sm:self-auto',
-                    activeSub?.status === 'pending_verification'
-                      ? 'bg-amber-100 text-amber-800'
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={refreshingStatus}
+                    onClick={async () => {
+                      setRefreshingStatus(true);
+                      try {
+                        await refreshUser();
+                      } finally {
+                        setRefreshingStatus(false);
+                      }
+                    }}
+                    className="h-8 rounded-full text-[11px] font-bold border-slate-200 cursor-pointer"
+                  >
+                    <RefreshCw className={cn('w-3 h-3 mr-1', refreshingStatus && 'animate-spin')} />
+                    রিফ্রেশ
+                  </Button>
+                  <span
+                    className={cn(
+                      'px-3 py-1 rounded-full text-xs font-black',
+                      activeSub?.status === 'pending_verification'
+                        ? 'bg-amber-100 text-amber-800'
+                        : isValid
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-rose-100 text-rose-800'
+                    )}
+                  >
+                    {activeSub?.status === 'pending_verification'
+                      ? '⏳ ভেরিফিকেশন অপেক্ষমাণ'
                       : isValid
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-rose-100 text-rose-800'
-                  )}
-                >
-                  {activeSub?.status === 'pending_verification'
-                    ? '⏳ ভেরিফিকেশন অপেক্ষমাণ'
-                    : isValid
-                      ? '✓ সক্রিয় (Active)'
-                      : 'মেয়াদ শেষ / বকেয়া'}
-                </span>
+                        ? '✓ সক্রিয় (Active)'
+                        : 'মেয়াদ শেষ / বকেয়া'}
+                  </span>
+                </div>
               </CardContent>
+              <div className="px-4 pb-3.5 pt-0 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-100/80 pt-2.5">
+                <span>
+                  ✓ যেকোনো সময় আগাম রিনিউ বা বড় প্ল্যানে আপগ্রেড করলে আপনার বর্তমান বাকি দিন নষ্ট হবে না—নতুন মেয়াদ সাথে যুক্ত হবে।
+                </span>
+                {erpUser?.shop?.discount_note && (
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-black text-emerald-700">
+                    🎁 {erpUser.shop.discount_note}
+                  </span>
+                )}
+              </div>
             </Card>
           );
         })()}
@@ -448,14 +653,36 @@ export default function SubscriptionPage() {
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">{plan.subtitle}</p>
 
-                      <div className="mt-4 pb-4 border-b border-slate-100">
-                        <span className="text-3xl font-black text-slate-900">
-                          ৳{toBengaliDigits(plan.price.toLocaleString('en-IN'))}
-                        </span>
-                        <span className="text-xs font-bold text-slate-500 ml-1.5">
-                          / {plan.cycle === 'monthly' ? 'মাস' : plan.cycle === 'yearly' ? 'বছর' : 'আজীবন'}
-                        </span>
-                      </div>
+                      {(() => {
+                        const official = getOfficialPrice(plan.cycle);
+                        const effective = getEffectivePrice(plan.cycle);
+                        const hasDiscount = effective < official;
+                        const discountPct = hasDiscount && official > 0
+                          ? Math.round(((official - effective) / official) * 100)
+                          : 0;
+                        return (
+                          <div className="mt-4 pb-4 border-b border-slate-100">
+                            {hasDiscount && (
+                              <div className="flex items-center gap-2 mb-1">
+                                <span className="text-sm font-bold text-slate-400 line-through">
+                                  ৳{toBengaliDigits(official.toLocaleString('en-IN'))}
+                                </span>
+                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-800">
+                                  {erpUser?.shop?.discount_note || `${toBengaliDigits(discountPct)}% ছাড়`}
+                                </span>
+                              </div>
+                            )}
+                            <div>
+                              <span className="text-3xl font-black text-slate-900">
+                                ৳{toBengaliDigits(effective.toLocaleString('en-IN'))}
+                              </span>
+                              <span className="text-xs font-bold text-slate-500 ml-1.5">
+                                / {plan.cycle === 'monthly' ? 'মাস' : plan.cycle === 'yearly' ? 'বছর' : 'আজীবন'}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       <ul className="mt-4 space-y-2.5">
                         {plan.features.map((feat, i) => (
@@ -494,50 +721,89 @@ export default function SubscriptionPage() {
           </div>
         )}
 
-        {/* Recent Payments History */}
-        {fbUser && payments.length > 0 && (
+        {/* Recent Payments History & Invoices */}
+        {fbUser && (
           <Card className="border border-slate-200 rounded-3xl bg-white shadow-xs">
             <CardContent className="p-5 space-y-3">
-              <h3 className="text-sm font-black text-slate-900">আপনার পেমেন্ট হিস্ট্রি (Hasanah Pay)</h3>
-              <div className="divide-y divide-slate-100">
-                {payments.map((pay) => (
-                  <div key={pay.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900 truncate">{pay.serviceName}</p>
-                      <p className="text-[11px] text-slate-500 font-mono">
-                        {pay.method.toUpperCase()} • TrxID: {pay.trxId} • {pay.senderNumber}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-black text-slate-900">৳{toBengaliDigits(pay.amount.toLocaleString('en-IN'))}</p>
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold',
-                          pay.status === 'approved'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : pay.status === 'rejected'
-                              ? 'bg-rose-100 text-rose-700'
-                              : 'bg-amber-100 text-amber-700'
-                        )}
-                      >
-                        {pay.status === 'approved' ? (
-                          <>
-                            <CheckCircle2 className="w-3 h-3" /> অনুমোদিত
-                          </>
-                        ) : pay.status === 'rejected' ? (
-                          <>
-                            <XCircle className="w-3 h-3" /> বাতিল
-                          </>
-                        ) : (
-                          <>
-                            <Clock className="w-3 h-3" /> অপেক্ষমাণ
-                          </>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-amber-600" />
+                  পেমেন্ট হিস্ট্রি ও ইনভয়েস (Payment History)
+                </h3>
+                <span className="text-[11px] font-bold text-slate-500">
+                  মোট {toBengaliDigits(payments.length)}টি
+                </span>
               </div>
+
+              {payments.length === 0 ? (
+                <div className="rounded-2xl bg-slate-50 border border-slate-100 p-5 text-center text-xs text-slate-500">
+                  এখনো কোনো পেমেন্ট হিস্ট্রি নেই। প্ল্যান পেমেন্ট করলে এখানে তালিকা ও ইনভয়েস ডাউনলোড বাটন দেখাবে।
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {payments.map((pay) => {
+                    const matchedInv = invoices.find((inv) => inv.paymentId === pay.id);
+                    const payDate = pay.submittedAt?.toMillis?.()
+                      ? new Intl.DateTimeFormat('bn-BD', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        }).format(new Date(pay.submittedAt.toMillis()))
+                      : '—';
+                    return (
+                      <div key={pay.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 truncate">{pay.serviceName}</p>
+                          <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                            {pay.method.toUpperCase()} • TrxID: {pay.trxId} • {pay.senderNumber} • {payDate}
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                          <div className="text-left sm:text-right">
+                            <p className="font-black text-slate-900">৳{toBengaliDigits(pay.amount.toLocaleString('en-IN'))}</p>
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold',
+                                pay.status === 'approved'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : pay.status === 'rejected'
+                                    ? 'bg-rose-100 text-rose-700'
+                                    : 'bg-amber-100 text-amber-700'
+                              )}
+                            >
+                              {pay.status === 'approved' ? (
+                                <>
+                                  <CheckCircle2 className="w-3 h-3" /> অনুমোদিত
+                                </>
+                              ) : pay.status === 'rejected' ? (
+                                <>
+                                  <XCircle className="w-3 h-3" /> বাতিল
+                                </>
+                              ) : (
+                                <>
+                                  <Clock className="w-3 h-3" /> অপেক্ষমাণ
+                                </>
+                              )}
+                            </span>
+                          </div>
+                          {pay.status === 'approved' && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleDownloadInvoice(pay, matchedInv)}
+                              className="h-8 rounded-xl border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 text-[11px] font-black cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5 mr-1" />
+                              ইনভয়েস
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

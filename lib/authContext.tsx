@@ -23,19 +23,25 @@ export interface AuthContextType {
   canCreateInvoice: boolean;
   canApproveInvoice: boolean;
   canModifyData: boolean;
+  isImpersonating: boolean;
   login: (usernameOrPhone: string, password?: string) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  enterShopSession: (newToken: string, newUser: AuthUserData) => void;
+  exitImpersonation: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const TOKEN_KEY = 'dokan_auth_token';
 const USER_KEY = 'dokan_auth_user';
+const DEV_BACKUP_TOKEN_KEY = 'dokan_dev_backup_token';
+const DEV_BACKUP_USER_KEY = 'dokan_dev_backup_user';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUserData | null>(null);
+  const [isImpersonating, setIsImpersonating] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
@@ -59,6 +65,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             if (freshUser) {
               setToken(savedToken);
               setUser(freshUser);
+              setIsImpersonating(Boolean(localStorage.getItem(DEV_BACKUP_TOKEN_KEY)));
               localStorage.setItem(USER_KEY, JSON.stringify(freshUser));
             }
           } catch (e: any) {
@@ -150,10 +157,50 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setToken(null);
       setUser(null);
+      setIsImpersonating(false);
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(DEV_BACKUP_TOKEN_KEY);
+      localStorage.removeItem(DEV_BACKUP_USER_KEY);
+      localStorage.removeItem('dokan_shop_settings_cache');
       setIsLoading(false);
       router.push('/login');
+    }
+  };
+
+  const enterShopSession = (newToken: string, newUser: AuthUserData) => {
+    const curToken = localStorage.getItem(TOKEN_KEY);
+    const curUser = localStorage.getItem(USER_KEY);
+    if (curToken && curUser && !localStorage.getItem(DEV_BACKUP_TOKEN_KEY)) {
+      localStorage.setItem(DEV_BACKUP_TOKEN_KEY, curToken);
+      localStorage.setItem(DEV_BACKUP_USER_KEY, curUser);
+    }
+    localStorage.removeItem('dokan_shop_settings_cache');
+    localStorage.setItem(TOKEN_KEY, newToken);
+    localStorage.setItem(USER_KEY, JSON.stringify(newUser));
+    setToken(newToken);
+    setUser(newUser);
+    setIsImpersonating(true);
+    router.push('/');
+  };
+
+  const exitImpersonation = () => {
+    const devToken = localStorage.getItem(DEV_BACKUP_TOKEN_KEY);
+    const devUserStr = localStorage.getItem(DEV_BACKUP_USER_KEY);
+    if (!devToken || !devUserStr) return;
+    try {
+      const devUser = JSON.parse(devUserStr) as AuthUserData;
+      localStorage.removeItem('dokan_shop_settings_cache');
+      localStorage.setItem(TOKEN_KEY, devToken);
+      localStorage.setItem(USER_KEY, devUserStr);
+      localStorage.removeItem(DEV_BACKUP_TOKEN_KEY);
+      localStorage.removeItem(DEV_BACKUP_USER_KEY);
+      setToken(devToken);
+      setUser(devUser);
+      setIsImpersonating(false);
+      router.push('/super-admin');
+    } catch {
+      // Ignore parse errors
     }
   };
 
@@ -209,9 +256,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         canCreateInvoice,
         canApproveInvoice,
         canModifyData,
+        isImpersonating,
         login,
         logout,
         refreshUser,
+        enterShopSession,
+        exitImpersonation,
       }}
     >
       {shouldShowLoader && isProtected ? (

@@ -232,6 +232,10 @@ export interface TenantShopSummary {
   is_active: boolean;
   trial_ends_at?: string | null;
   subscription_ends_at?: string | null;
+  custom_monthly_price?: number | null;
+  custom_yearly_price?: number | null;
+  custom_lifetime_price?: number | null;
+  discount_note?: string;
   is_subscription_valid: boolean;
   days_remaining: number;
 }
@@ -245,6 +249,21 @@ export interface TenantShopData extends TenantShopSummary {
   transactions_count?: number;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface SubscriptionPlanItem {
+  price: number;
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  badge: string;
+  features: string[];
+}
+
+export interface SubscriptionPlansConfig {
+  monthly: SubscriptionPlanItem;
+  yearly: SubscriptionPlanItem;
+  lifetime: SubscriptionPlanItem;
 }
 
 export interface AuthUserData {
@@ -786,6 +805,17 @@ export const api = {
         body: JSON.stringify(data),
       });
     },
+    subscriptionPlans: {
+      get: async (): Promise<SubscriptionPlansConfig> => {
+        return request<SubscriptionPlansConfig>('/auth/subscription-plans/');
+      },
+      update: async (data: SubscriptionPlansConfig): Promise<SubscriptionPlansConfig> => {
+        return request<SubscriptionPlansConfig>('/auth/subscription-plans/', {
+          method: 'PUT',
+          body: JSON.stringify(data),
+        });
+      },
+    },
     updateProfile: async (data: { full_name?: string; phone?: string; email?: string; password?: string; avatar?: string }): Promise<AuthUserData> => {
       return request<AuthUserData>('/auth/me/', {
         method: 'PATCH',
@@ -855,6 +885,11 @@ export const api = {
       await request<void>(`/admin/shops/${id}/`, {
         method: 'DELETE',
       });
-    }
+    },
+    impersonate: async (id: number): Promise<AuthLoginResponse> => {
+      return request<AuthLoginResponse>(`/admin/shops/${id}/impersonate/`, {
+        method: 'POST',
+      });
+    },
   }
 };

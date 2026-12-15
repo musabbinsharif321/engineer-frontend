@@ -117,7 +117,7 @@ import { useAuth } from '@/lib/authContext';
 export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, role, isAdmin, isStaff, isViewer, isDeveloper, logout } = useAuth();
+  const { user, role, isAdmin, isStaff, isViewer, isDeveloper, isImpersonating, exitImpersonation, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -1248,6 +1248,20 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative flex min-h-screen bg-[#faf8f5] text-[#2e2316] font-sans antialiased selection:bg-[#b88e2d] selection:text-white overflow-x-hidden">
+      {isImpersonating && (
+        <div className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-3 rounded-2xl border border-amber-300 bg-slate-900 px-4 py-2.5 text-white shadow-xl font-bengali max-w-[95vw]">
+          <span className="text-xs font-bold truncate">
+            ডেভেলপার মোড: <span className="text-amber-300">{user?.shop?.name || 'ক্লায়েন্ট দোকান'}</span>
+          </span>
+          <button
+            type="button"
+            onClick={exitImpersonation}
+            className="shrink-0 rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-black text-slate-950 hover:bg-amber-400 transition cursor-pointer"
+          >
+            সুপার অ্যাডমিনে ফিরে যান
+          </button>
+        </div>
+      )}
       {/* Printed Subtle Pattern Background Overlay */}
       <div className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(#d6cbb8_1.2px,transparent_1.2px)] [background-size:24px_24px] opacity-70" />
       {/* Soft Printed Ambient Gradient Accents */}
