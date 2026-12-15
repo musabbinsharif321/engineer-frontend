@@ -3,6 +3,7 @@ import {
   getAuth,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  signOut,
 } from 'firebase/auth';
 import {
   initializeFirestore,
@@ -169,6 +170,19 @@ export async function ensureHasanahPaySession(erpUser: {
     const cleanPhone = rawPhone.length >= 6 ? rawPhone.slice(0, 30) : '01700000000';
 
     let fbUser = hpAuth.currentUser;
+    if (fbUser) {
+      try {
+        const curSnap = await getDoc(doc(hpDb, 'users', fbUser.uid));
+        if (!curSnap.exists() || curSnap.data()?.clientCode !== clientCode) {
+          await signOut(hpAuth);
+          fbUser = null;
+        }
+      } catch {
+        await signOut(hpAuth).catch(() => {});
+        fbUser = null;
+      }
+    }
+
     if (!fbUser) {
       try {
         const cred = await signInWithEmailAndPassword(hpAuth, cleanEmail, hpPass);
