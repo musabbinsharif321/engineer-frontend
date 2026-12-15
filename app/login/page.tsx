@@ -125,7 +125,19 @@ export default function LoginPage() {
         }
 
         toast.success('স্বাগতম! সফলভাবে লগইন হয়েছে।');
-        router.push('/');
+        let targetPath = '/';
+        try {
+          const saved = localStorage.getItem('dokan_auth_user');
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed?.role === 'developer' && !parsed?.shop) {
+              targetPath = '/super-admin';
+            }
+          }
+        } catch {
+          // Ignore parse errors
+        }
+        router.push(targetPath);
       }
     } catch (err: any) {
       const msg = err.message || 'ভুল ইমেইল/ইউজারনেম অথবা পাসওয়ার্ড! সঠিক তথ্য দিন।';

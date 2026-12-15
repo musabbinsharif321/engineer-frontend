@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { api, ShopSettingsData } from './api';
+import { useAuth } from './authContext';
 
 const CACHE_KEY = 'dokan_shop_settings_cache';
 
@@ -30,6 +31,7 @@ const ShopSettingsContext = createContext<ShopSettingsContextType>({
 });
 
 export function ShopSettingsProvider({ children }: { children: React.ReactNode }) {
+  const { user, isAuthenticated } = useAuth();
   const [settings, setSettings] = useState<ShopSettingsData>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -73,8 +75,20 @@ export function ShopSettingsProvider({ children }: { children: React.ReactNode }
   }, [persistAndSet]);
 
   useEffect(() => {
+    if (!isAuthenticated || !user) {
+      setSettings(DEFAULT_SETTINGS);
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.removeItem(CACHE_KEY);
+        } catch {
+          // Ignore
+        }
+      }
+      setIsLoading(false);
+      return;
+    }
     refreshSettings();
-  }, [refreshSettings]);
+  }, [isAuthenticated, user?.id, user?.shop?.id, refreshSettings]);
 
   // Sync across browser tabs
   useEffect(() => {
