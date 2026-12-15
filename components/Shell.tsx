@@ -124,17 +124,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const [showChequeDrawer, setShowChequeDrawer] = useState(false);
   const [showOrdersDrawer, setShowOrdersDrawer] = useState(false);
   const [showHawlatDrawer, setShowHawlatDrawer] = useState(false);
-  const [hawlatItems, setHawlatItems] = useState<HawlatItem[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const savedHawlat = localStorage.getItem('dokan_hawlat_items');
-        return savedHawlat ? JSON.parse(savedHawlat) : [];
-      } catch (e) {
-        console.error('Error loading Hawlat items:', e);
-      }
-    }
-    return [];
-  });
+  const hawlatStorageKey = `dokan_hawlat_items_${user?.shop?.id || user?.id || 'default'}`;
+  const [hawlatItems, setHawlatItems] = useState<HawlatItem[]>([]);
   const [showAddHawlatForm, setShowAddHawlatForm] = useState(false);
   const [settlingHawlat, setSettlingHawlat] = useState<HawlatItem | null>(null);
   const [isAddingHawlat, setIsAddingHawlat] = useState(false);
@@ -164,7 +155,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const saveHawlatItems = (items: HawlatItem[]) => {
     setHawlatItems(items);
     try {
-      localStorage.setItem('dokan_hawlat_items', JSON.stringify(items));
+      localStorage.setItem(hawlatStorageKey, JSON.stringify(items));
     } catch (e) {
       console.error('Error saving Hawlat items:', e);
     }
@@ -210,13 +201,13 @@ export function Shell({ children }: { children: ReactNode }) {
         });
         setHawlatItems(formatted);
         try {
-          localStorage.setItem('dokan_hawlat_items', JSON.stringify(formatted));
+          localStorage.setItem(hawlatStorageKey, JSON.stringify(formatted));
         } catch {}
       }
     } catch (e) {
       console.error('Error fetching hawlats from API:', e);
     }
-  }, []);
+  }, [hawlatStorageKey]);
 
   const handleAddHawlat = async (e: React.FormEvent) => {
     e.preventDefault();

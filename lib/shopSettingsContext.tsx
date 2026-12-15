@@ -76,7 +76,6 @@ export function ShopSettingsProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     if (!isAuthenticated || !user) {
-      setSettings(DEFAULT_SETTINGS);
       if (typeof window !== 'undefined') {
         try {
           localStorage.removeItem(CACHE_KEY);
@@ -84,11 +83,22 @@ export function ShopSettingsProvider({ children }: { children: React.ReactNode }
           // Ignore
         }
       }
-      setIsLoading(false);
       return;
     }
-    refreshSettings();
-  }, [isAuthenticated, user?.id, user?.shop?.id, refreshSettings]);
+    let cancelled = false;
+    api.settings
+      .get()
+      .then((data) => {
+        if (!cancelled) persistAndSet(data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, user, persistAndSet]);
 
   // Sync across browser tabs
   useEffect(() => {
@@ -116,14 +126,15 @@ export function ShopSettingsProvider({ children }: { children: React.ReactNode }
     return persistAndSet(updated);
   }, [settings.id, persistAndSet]);
 
-  const shopName = settings.business_name?.trim() || DEFAULT_SHOP_NAME;
+  const effectiveSettings = isAuthenticated && user ? settings : DEFAULT_SETTINGS;
+  const shopName = effectiveSettings.business_name?.trim() || DEFAULT_SHOP_NAME;
 
   return (
     <ShopSettingsContext.Provider
       value={{
-        settings,
+        settings: effectiveSettings,
         shopName,
-        isLoading,
+        isLoading: isAuthenticated && user ? isLoading : false,
         refreshSettings,
         updateSettings,
       }}

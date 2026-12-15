@@ -81,13 +81,26 @@ export default function SuperAdminPage() {
   }, []);
 
   useEffect(() => {
-    if (isDeveloper) {
-      loadShops();
-      api.auth.subscriptionPlans.get().then(setPlanConfig).catch(() => {});
-    } else {
-      setLoading(false);
-    }
-  }, [isDeveloper, loadShops]);
+    if (!isDeveloper) return;
+    let cancelled = false;
+    api.adminShops
+      .list()
+      .then((data) => {
+        if (!cancelled) setShops(data);
+      })
+      .catch((err: any) => {
+        if (!cancelled) toast.error(err?.message || 'দোকানের তালিকা লোড করা যায়নি');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    api.auth.subscriptionPlans.get().then((cfg) => {
+      if (!cancelled) setPlanConfig(cfg);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isDeveloper]);
 
   useEffect(() => {
     const unsub = onSnapshot(

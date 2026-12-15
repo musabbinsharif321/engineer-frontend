@@ -35,8 +35,35 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const TOKEN_KEY = 'dokan_auth_token';
 const USER_KEY = 'dokan_auth_user';
+const LAST_SHOP_KEY = 'dokan_last_shop_id';
 const DEV_BACKUP_TOKEN_KEY = 'dokan_dev_backup_token';
 const DEV_BACKUP_USER_KEY = 'dokan_dev_backup_user';
+
+function clearShopScopedCaches() {
+  if (typeof window === 'undefined') return;
+  const exactKeys = [
+    'dokan_shop_settings_cache',
+    'dokan_hawlat_items',
+    'shopInfo',
+    'waive_pin',
+    'commission_pin',
+    'dokan_purchase_defaults_rod',
+    'dokan_purchase_defaults_cement',
+  ];
+  for (const k of exactKeys) {
+    try {
+      localStorage.removeItem(k);
+    } catch {}
+  }
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('dokan_sales_')) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch {}
+}
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [token, setToken] = useState<string | null>(null);
@@ -135,6 +162,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const res = await api.auth.login(usernameOrPhone, password);
       if (res && res.token && res.user) {
+        const nextShopId = String(res.user.shop?.id || '');
+        const prevShopId = localStorage.getItem(LAST_SHOP_KEY) || '';
+        if (nextShopId !== prevShopId) {
+          clearShopScopedCaches();
+        }
+        localStorage.setItem(LAST_SHOP_KEY, nextShopId);
         setToken(res.token);
         setUser(res.user);
         localStorage.setItem(TOKEN_KEY, res.token);
@@ -162,7 +195,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.removeItem(USER_KEY);
       localStorage.removeItem(DEV_BACKUP_TOKEN_KEY);
       localStorage.removeItem(DEV_BACKUP_USER_KEY);
-      localStorage.removeItem('dokan_shop_settings_cache');
+      clearShopScopedCaches();
       setIsLoading(false);
       router.push('/login');
     }
@@ -175,7 +208,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.setItem(DEV_BACKUP_TOKEN_KEY, curToken);
       localStorage.setItem(DEV_BACKUP_USER_KEY, curUser);
     }
-    localStorage.removeItem('dokan_shop_settings_cache');
+    clearShopScopedCaches();
+    localStorage.setItem(LAST_SHOP_KEY, String(newUser.shop?.id || ''));
     localStorage.setItem(TOKEN_KEY, newToken);
     localStorage.setItem(USER_KEY, JSON.stringify(newUser));
     setToken(newToken);
@@ -190,7 +224,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!devToken || !devUserStr) return;
     try {
       const devUser = JSON.parse(devUserStr) as AuthUserData;
-      localStorage.removeItem('dokan_shop_settings_cache');
+      clearShopScopedCaches();
+      localStorage.setItem(LAST_SHOP_KEY, String(devUser.shop?.id || ''));
       localStorage.setItem(TOKEN_KEY, devToken);
       localStorage.setItem(USER_KEY, devUserStr);
       localStorage.removeItem(DEV_BACKUP_TOKEN_KEY);

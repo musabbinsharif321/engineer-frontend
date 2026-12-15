@@ -527,9 +527,9 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
       setIsAddOpen(false);
       resetForm();
       fetchParties();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      toast.error('তথ্য সংরক্ষণ করা সম্ভব হয়নি');
+      toast.error(err?.message || 'তথ্য সংরক্ষণ করা সম্ভব হয়নি');
     }
   };
 

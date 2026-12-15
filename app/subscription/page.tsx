@@ -93,7 +93,9 @@ export default function SubscriptionPage() {
   const [subscriptions, setSubscriptions] = useState<HpSubscription[]>([]);
   const [payments, setPayments] = useState<HpPayment[]>([]);
   const [invoices, setInvoices] = useState<HpInvoice[]>([]);
-  const [syncingHp, setSyncingHp] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [syncDone, setSyncDone] = useState(false);
+  const syncingHp = Boolean(erpUser) && !fbUser && !syncDone;
 
   // 1. Live ERP Plan Prices from Hasanah Pay Admin Panel
   useEffect(() => {
@@ -127,6 +129,12 @@ export default function SubscriptionPage() {
   useEffect(() => {
     const unsub = onAuthStateChanged(hpAuth, (user) => {
       setFbUser(user);
+      if (!user) {
+        setHpProfile(null);
+        setSubscriptions([]);
+        setPayments([]);
+        setInvoices([]);
+      }
     });
     return () => unsub();
   }, []);
@@ -134,9 +142,8 @@ export default function SubscriptionPage() {
   useEffect(() => {
     if (!erpUser) return;
     let cancelled = false;
-    setSyncingHp(true);
     ensureHasanahPaySession(erpUser).finally(() => {
-      if (!cancelled) setSyncingHp(false);
+      if (!cancelled) setSyncDone(true);
     });
     return () => {
       cancelled = true;
@@ -145,13 +152,7 @@ export default function SubscriptionPage() {
 
   // 3. Load Client Profile, Subscriptions & Payments from Hasanah Pay
   useEffect(() => {
-    if (!fbUser) {
-      setHpProfile(null);
-      setSubscriptions([]);
-      setPayments([]);
-      setInvoices([]);
-      return;
-    }
+    if (!fbUser) return;
 
     const unsubProfile = onSnapshot(doc(hpDb, 'users', fbUser.uid), (snap) => {
       if (snap.exists()) {
@@ -280,14 +281,14 @@ export default function SubscriptionPage() {
       cycle,
       amount: String(plan.amount),
       serviceName: plan.serviceName,
-      ...(currentExpiryMs > Date.now() ? { currentExpiryMs: String(currentExpiryMs) } : {}),
+      ...(currentExpiryMs > nowMs ? { currentExpiryMs: String(currentExpiryMs) } : {}),
     });
     window.open(`${hasanahPayUrl}/erp-checkout?${params.toString()}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleDownloadInvoice = (pay: HpPayment, inv?: HpInvoice) => {
     const invoiceNo = inv?.invoiceNumber || `INV-${(pay.trxId || pay.id).slice(0, 10).toUpperCase()}`;
-    const dateMs = inv?.issuedAt?.toMillis?.() || pay.submittedAt?.toMillis?.() || Date.now();
+    const dateMs = inv?.issuedAt?.toMillis?.() || pay.submittedAt?.toMillis?.() || nowMs;
     const dateStr = new Intl.DateTimeFormat('en-GB', {
       day: '2-digit',
       month: 'short',
@@ -477,7 +478,7 @@ export default function SubscriptionPage() {
                 : true;
           const hpDaysLeft =
             activeSub?.status === 'active' && activeSub.nextDueDate?.toMillis
-              ? Math.max(0, Math.ceil((activeSub.nextDueDate.toMillis() - Date.now()) / (1000 * 60 * 60 * 24)))
+              ? Math.max(0, Math.ceil((activeSub.nextDueDate.toMillis() - nowMs) / (1000 * 60 * 60 * 24)))
               : 0;
           const daysLeft = Math.max(erpUser?.shop?.days_remaining ?? 0, hpDaysLeft);
 
@@ -492,7 +493,7 @@ export default function SubscriptionPage() {
           const shopDueMs = shopDueRaw ? new Date(shopDueRaw).getTime() : 0;
           const bestDueMs = Math.max(hpDueMs, shopDueMs);
           const expiryLabel =
-            bestDueMs > Date.now()
+            bestDueMs > nowMs
               ? new Intl.DateTimeFormat('bn-BD', {
                   day: 'numeric',
                   month: 'long',
