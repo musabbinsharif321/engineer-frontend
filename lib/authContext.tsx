@@ -116,9 +116,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     if (!user && pathname !== '/login') {
       router.replace('/login');
+    } else if (user && user.role === 'developer' && !user.shop && pathname !== '/super-admin') {
+      router.replace('/super-admin');
     } else if (user && pathname === '/login') {
-      const target = user.role === 'developer' && !user.shop ? '/super-admin' : '/';
-      router.replace(target);
+      router.replace('/');
     }
   }, [isInitialized, user, pathname, router]);
 

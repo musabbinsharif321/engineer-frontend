@@ -245,13 +245,6 @@ export default function SuperAdminPage() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Link
-              href="/"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              ERP ভিউ
-            </Link>
             <Button
               type="button"
               variant="outline"

@@ -94,11 +94,6 @@ const menuStructure: MenuItem[] = [
     href: '/subscription',
   },
   {
-    name: 'সুপার অ্যাডমিন',
-    icon: ShieldCheck,
-    href: '/super-admin',
-  },
-  {
     name: 'সেটিংস',
     icon: Settings,
     href: '/settings',
@@ -256,7 +251,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
           {/* MENU SCROLL AREA */}
           <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2.5 py-3 custom-scrollbar">
             <nav className="space-y-1">
-              {menuStructure.filter(m => (m.href !== '/settings' || isAdmin || isDeveloper) && (m.href !== '/super-admin' || isDeveloper)).map((item) => {
+              {menuStructure.filter(m => (m.href !== '/settings' || isAdmin || isDeveloper)).map((item) => {
                 const isOpen = openMenus.includes(item.name);
                 const hasChildren = !!item.children && item.children.length > 0;
                 const isParentActive = hasChildren
