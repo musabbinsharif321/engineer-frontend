@@ -264,7 +264,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // 2. Admin (অ্যাডমিন): Full control, can create invoices, manage customers/suppliers/products/expenses/settings, but CANNOT edit or delete invoices.
   // 3. Manager (ম্যানেজার): Can create invoices, record purchases, add transactions and payments, manage products, but CANNOT access Settings/User management.
   // 4. Staff (স্টাফ / ভিউয়ার): View-only across the system, cannot create, edit, or delete anything.
-  const canEditInvoice = isDeveloper;
+  const canEditInvoice = isAdmin || isDeveloper;
   const canDeleteInvoice = isDeveloper;
   const canCreateInvoice = isAdmin || isDeveloper || isManager;
   const canApproveInvoice = isAdmin || isDeveloper || isManager;
