@@ -1,7 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { Download, X, Share, PlusSquare, CheckCircle2, Monitor } from 'lucide-react';
+import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
+import { Download, X, Share, PlusSquare, CheckCircle2, Monitor, Copy } from 'lucide-react';
+import { toast } from 'sonner';
+
+const emptySubscribe = () => () => {};
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -18,6 +21,16 @@ export function PwaManager() {
   const [showDesktopGuide, setShowDesktopGuide] = useState<boolean>(false);
   const [isDismissed, setIsDismissed] = useState<boolean>(false);
   const [isInstalled, setIsInstalled] = useState<boolean>(false);
+
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+  const ua = isClient ? window.navigator.userAgent.toLowerCase() : '';
+  const isIosDevice = isClient && /iphone|ipad|ipod/.test(ua);
+  const isNonSafariIos =
+    isIosDevice && /crios|fxios|edgios|fban|fbav|instagram|whatsapp/.test(ua);
 
   const handleInstallClick = useCallback(async () => {
     if (deferredPrompt) {
@@ -99,8 +112,8 @@ export function PwaManager() {
         </div>
       )}
 
-      {/* 2. Floating Quick Install Button / Toast if prompt is available */}
-      {deferredPrompt && !isDismissed && (
+      {/* 2. Floating Quick Install Button / Toast if prompt is available or on iPhone/iPad */}
+      {(deferredPrompt || isIosDevice) && !isDismissed && (
         <div className="fixed bottom-5 right-5 z-40 max-w-sm w-[calc(100vw-2.5rem)] sm:w-auto bg-gradient-to-r from-amber-900 to-slate-900 text-white p-4 rounded-2xl shadow-2xl border border-amber-500/30 font-bengali animate-in fade-in slide-in-from-bottom-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -158,6 +171,26 @@ export function PwaManager() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {isNonSafariIos && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 space-y-2">
+                <p className="font-bold">
+                  আপনি এখন Safari ব্রাউজারে নেই! iPhone-এ অ্যাপ ইনস্টল করতে এই লিংকটি Safari ব্রাউজারে ওপেন করুন।
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(window.location.href).then(() => {
+                      toast.success('লিংক কপি হয়েছে! এখন Safari ব্রাউজারে পেস্ট করুন।');
+                    }).catch(() => {});
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-700"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  লিংক কপি করুন (Safari-তে খুলতে)
+                </button>
+              </div>
+            )}
 
             <div className="space-y-3 bg-amber-50/70 p-4 rounded-2xl border border-amber-200/60 text-xs text-slate-700 font-medium">
               <div className="flex items-center gap-3">

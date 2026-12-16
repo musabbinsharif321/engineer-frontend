@@ -250,7 +250,7 @@ function InvoicesContent() {
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [selectedInvoiceProduct, setSelectedInvoiceProduct] = useState<ProductOption | null>(null);
   const [selectedCascadingProduct, setSelectedCascadingProduct] = useState<SelectedProductDetails | null>(null);
-  const [itemQty, setItemQty] = useState<number>(1);
+  const [itemQty, setItemQty] = useState<string>('1');
   const [itemPrice, setItemPrice] = useState<number>(0);
   const [itemUnit, setItemUnit] = useState<string>('পিস');
   const [itemDiscount, setItemDiscount] = useState<number>(0);
@@ -917,7 +917,7 @@ function InvoicesContent() {
       itemName,
       selectedInvoiceProduct?.stock ?? foundProd?.stock ?? selectedCascadingProduct?.stock ?? 0
     );
-    const requestedQty = parseFloat(String(itemQty)) || 1;
+    const requestedQty = parseFloat(toEnglishDigits(String(itemQty || '')).replace(/[।\,]/g, '.')) || 1;
     const existing = cart.find(i => i.name === itemName || (foundProd && String(i.id) === String(foundProd.id)));
     const currentInCart = existing ? Number(existing.quantity) : 0;
 
@@ -969,7 +969,7 @@ function InvoicesContent() {
     setSelectedInvoiceProduct(null);
     setSelectedCascadingProduct(null);
     setSelectedProductId('');
-    setItemQty(1);
+    setItemQty('1');
     setItemPrice(0);
     setItemUnit('পিস');
     setItemDiscount(0);
@@ -1211,7 +1211,7 @@ function InvoicesContent() {
     setSelectedProductId('');
     setSelectedInvoiceProduct(null);
     setSelectedCascadingProduct(null);
-    setItemQty(1);
+    setItemQty('1');
     setItemPrice(0);
     setItemUnit('পিস');
     setItemDiscount(0);
@@ -3086,18 +3086,22 @@ function InvoicesContent() {
                             <span className="text-[10px] text-slate-500 font-bold">({selectedInvoiceProduct?.unit || itemUnit || 'পিস'})</span>
                           </Label>
                           <Input
-                            type="number"
-                            min="0.01"
-                            step="any"
-                            value={itemQty || ''}
-                            onChange={(e) => setItemQty(parseFloat(e.target.value) || 0)}
+                            type="text"
+                            inputMode="decimal"
+                            value={itemQty}
+                            onChange={(e) => {
+                              const raw = toEnglishDigits(e.target.value).replace(/[।\,]/g, '.').replace(/[^0-9.]/g, '');
+                              const parts = raw.split('.');
+                              const clean = parts.length > 1 ? parts[0] + '.' + parts.slice(1).join('') : raw;
+                              setItemQty(clean);
+                            }}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
                                 handleAddCartItem();
                               }
                             }}
-                            placeholder="১"
+                            placeholder="১ বা ০.৫"
                             className="h-10 bg-white border-slate-300 font-bold text-center text-sm"
                           />
                         </div>
@@ -3133,13 +3137,13 @@ function InvoicesContent() {
                         <div className="md:col-span-1 space-y-1.5">
                           <Label className="text-xs font-bold text-slate-500">মোট (৳)</Label>
                           <div className="h-10 bg-slate-100 border border-slate-200 rounded-md flex flex-col items-center justify-center font-black text-slate-800 text-xs px-1 overflow-hidden leading-tight">
-                            <span>৳{toBengaliDigits(Math.round((itemQty * itemPrice) * 100) / 100 || 0)}</span>
+                            <span>৳{toBengaliDigits(Math.round(((parseFloat(itemQty) || 0) * itemPrice) * 100) / 100 || 0)}</span>
                             {selectedInvoiceProduct?.buyPrice !== undefined && selectedInvoiceProduct.buyPrice > 0 && itemPrice > 0 && (
                               <span className={cn(
                                 "text-[10px] font-mono font-bold",
                                 (itemPrice - selectedInvoiceProduct.buyPrice) >= 0 ? "text-emerald-600" : "text-rose-600"
                               )}>
-                                {(itemPrice - selectedInvoiceProduct.buyPrice) >= 0 ? '+' : ''}৳{toBengaliDigits(Math.round(((itemPrice - selectedInvoiceProduct.buyPrice) * itemQty) * 100) / 100)}
+                                {(itemPrice - selectedInvoiceProduct.buyPrice) >= 0 ? '+' : ''}৳{toBengaliDigits(Math.round(((itemPrice - selectedInvoiceProduct.buyPrice) * (parseFloat(itemQty) || 0)) * 100) / 100)}
                               </span>
                             )}
                           </div>
@@ -3159,7 +3163,7 @@ function InvoicesContent() {
                       </div>
 
                       {/* Over-stock Warning Indicator */}
-                      {selectedInvoiceProduct && itemQty > (selectedInvoiceProduct.stock ?? 0) && (
+                      {selectedInvoiceProduct && (parseFloat(itemQty) || 0) > (selectedInvoiceProduct.stock ?? 0) && (
                         <div className="text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 p-2 rounded-md flex items-center gap-1.5 animate-pulse">
                           <span>⚠️ সতর্কবার্তা: স্টকে মাত্র {toBengaliDigits(selectedInvoiceProduct.stock ?? 0)} {selectedInvoiceProduct.unit || 'পিস'} রয়েছে। আপনি কার্টে {toBengaliDigits(itemQty)} দিয়েছেন!</span>
                         </div>

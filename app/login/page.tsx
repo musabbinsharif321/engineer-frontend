@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   Lock, User as UserIcon, Mail, Phone, Eye, EyeOff, 
-  ArrowRight, AlertCircle, Store, ShieldAlert, Loader2
+  ArrowRight, AlertCircle, Store, ShieldAlert, Loader2, Download
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { useShopSettings } from '@/lib/shopSettingsContext';
@@ -407,6 +407,21 @@ export default function LoginPage() {
               </form>
             </>
           )}
+        </div>
+
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('trigger-pwa-install'));
+              }
+            }}
+            className="inline-flex items-center gap-2 rounded-2xl border border-amber-200 bg-white px-4 py-2.5 text-xs font-black text-amber-800 shadow-xs hover:bg-amber-50 transition cursor-pointer"
+          >
+            <Download className="w-4 h-4 text-amber-600" />
+            <span>মোবাইল অ্যাপ ইনস্টল করুন (Android / iPhone)</span>
+          </button>
         </div>
 
         {/* Minimal Clean Footer */}

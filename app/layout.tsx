@@ -46,7 +46,7 @@ export const metadata: Metadata = {
     ],
     shortcut: '/logo.webp',
     apple: [
-      { url: '/logo.webp', type: 'image/webp' },
+      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
     ],
   },
 };
