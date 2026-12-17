@@ -99,6 +99,10 @@ export default function LoginPage() {
   const [regPhone, setRegPhone] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [regOtp, setRegOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
 
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [savedBiometric, setSavedBiometric] = useState<SavedBiometricData | null>(null);
@@ -130,6 +134,14 @@ export default function LoginPage() {
         .catch(() => setBiometricSupported(false));
     }
   }, []);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
 
   const navigateAfterLogin = () => {
     let targetPath = '/';
@@ -255,11 +267,59 @@ export default function LoginPage() {
     toast.info('এই ডিভাইস থেকে ফিঙ্গারপ্রিন্ট লগইন সরানো হয়েছে।');
   };
 
+  const handleBackToRegisterForm = () => {
+    setOtpSent(false);
+    setRegOtp('');
+    setErrorMessage(null);
+  };
+
+  const handleSendRegistrationOtp = async () => {
+    setErrorMessage(null);
+    const cleanEmail = regEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      const msg = 'OTP পেতে অনুগ্রহ করে একটি সঠিক ইমেইল/জিমেইল ঠিকানা দিন।';
+      setErrorMessage(msg);
+      toast.error(msg);
+      return false;
+    }
+    try {
+      setOtpSending(true);
+      const res = await api.auth.sendRegistrationOtp({
+        email: cleanEmail,
+        business_name: regBusinessName.trim() || shopName,
+      });
+      setOtpSent(true);
+      setOtpCooldown(res.cooldown || 60);
+      toast.success(res.message || 'আপনার জিমেইলে ৬ সংখ্যার OTP কোড পাঠানো হয়েছে!');
+      return true;
+    } catch (err: any) {
+      const msg = err?.message || 'OTP পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।';
+      setErrorMessage(msg);
+      toast.error(msg);
+      return false;
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
   const handleRegisterShop = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     if (!regBusinessName.trim() || !regOwnerName.trim() || !regEmail.trim() || regPassword.length < 6) {
       setErrorMessage('দোকানের নাম, আপনার নাম, ইমেইল এবং কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।');
+      return;
+    }
+
+    // Step 1: Send OTP to Gmail and open the dedicated OTP verification interface
+    if (!otpSent) {
+      await handleSendRegistrationOtp();
+      return;
+    }
+
+    // Step 2: Verify OTP & create shop with 7-day free trial
+    const cleanOtp = toEnglishDigits(regOtp).trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setErrorMessage('অনুগ্রহ করে জিমেইলে পাওয়া ৬ সংখ্যার সঠিক OTP কোডটি লিখুন।');
       return;
     }
     try {
@@ -270,6 +330,7 @@ export default function LoginPage() {
         phone: regPhone.trim(),
         email: regEmail.trim(),
         password: regPassword,
+        otp: cleanOtp,
       });
       if (res.token && res.user) {
         localStorage.setItem('dokan_auth_token', res.token);
@@ -381,6 +442,13 @@ export default function LoginPage() {
         setRegEmail={setRegEmail}
         regPassword={regPassword}
         setRegPassword={setRegPassword}
+        regOtp={regOtp}
+        setRegOtp={(val) => setRegOtp(toEnglishDigits(val).replace(/\D/g, '').slice(0, 6))}
+        otpSent={otpSent}
+        otpSending={otpSending}
+        otpCooldown={otpCooldown}
+        handleSendRegistrationOtp={handleSendRegistrationOtp}
+        handleBackToRegisterForm={handleBackToRegisterForm}
       />
       <div className="hidden lg:flex relative min-h-screen bg-[#faf6ee] text-[#1e293b] flex-col justify-between overflow-hidden font-bengali">
       {/* Desktop Full-Bleed Construction Hero Background */}
@@ -841,80 +909,155 @@ export default function LoginPage() {
                       </div>
                     )}
 
-                    <form onSubmit={handleRegisterShop} className="space-y-3">
-                      <div className="space-y-1">
-                        <label className="text-xs font-bold text-slate-700 block">দোকান / প্রতিষ্ঠানের নাম</label>
-                        <Input
-                          value={regBusinessName}
-                          onChange={(e) => setRegBusinessName(e.target.value)}
-                          placeholder="যেমন: মেসার্স করিম এন্টারপ্রাইজ"
-                          className="h-10 rounded-xl text-xs bg-[#faf8f4] border-[#e2d7c2]"
-                          required
-                        />
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {!otpSent ? (
+                      <form onSubmit={handleRegisterShop} className="space-y-3">
                         <div className="space-y-1">
-                          <label className="text-xs font-bold text-slate-700 block">আপনার নাম</label>
+                          <label className="text-xs font-bold text-slate-700 block">দোকান / প্রতিষ্ঠানের নাম</label>
                           <Input
-                            value={regOwnerName}
-                            onChange={(e) => setRegOwnerName(e.target.value)}
-                            placeholder="মালিকের নাম"
+                            value={regBusinessName}
+                            onChange={(e) => setRegBusinessName(e.target.value)}
+                            placeholder="যেমন: মেসার্স করিম এন্টারপ্রাইজ"
+                            className="h-10 rounded-xl text-xs bg-[#faf8f4] border-[#e2d7c2]"
+                            required
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="space-y-1">
+                            <label className="text-xs font-bold text-slate-700 block">আপনার নাম</label>
+                            <Input
+                              value={regOwnerName}
+                              onChange={(e) => setRegOwnerName(e.target.value)}
+                              placeholder="মালিকের নাম"
+                              className="h-10 rounded-xl text-xs bg-[#faf8f4] border-[#e2d7c2]"
+                              required
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-bold text-slate-700 block">মোবাইল নম্বর</label>
+                            <Input
+                              value={regPhone}
+                              onChange={(e) => setRegPhone(e.target.value)}
+                              placeholder="017XXXXXXXX"
+                              className="h-10 rounded-xl text-xs bg-[#faf8f4] border-[#e2d7c2]"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-bold text-slate-700 block">ইমেইল / জিমেইল (লগইনের জন্য)</label>
+                          <Input
+                            type="email"
+                            value={regEmail}
+                            onChange={(e) => setRegEmail(e.target.value)}
+                            placeholder="example@gmail.com"
                             className="h-10 rounded-xl text-xs bg-[#faf8f4] border-[#e2d7c2]"
                             required
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-xs font-bold text-slate-700 block">মোবাইল নম্বর</label>
+                          <label className="text-xs font-bold text-slate-700 block">পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
                           <Input
-                            value={regPhone}
-                            onChange={(e) => setRegPhone(e.target.value)}
-                            placeholder="017XXXXXXXX"
+                            type="password"
+                            value={regPassword}
+                            onChange={(e) => setRegPassword(e.target.value)}
+                            placeholder="••••••••"
                             className="h-10 rounded-xl text-xs bg-[#faf8f4] border-[#e2d7c2]"
+                            required
                           />
                         </div>
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-xs font-bold text-slate-700 block">ইমেইল (লগইনের জন্য)</label>
-                        <Input
-                          type="email"
-                          value={regEmail}
-                          onChange={(e) => setRegEmail(e.target.value)}
-                          placeholder="example@gmail.com"
-                          className="h-10 rounded-xl text-xs bg-[#faf8f4] border-[#e2d7c2]"
-                          required
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-xs font-bold text-slate-700 block">পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
-                        <Input
-                          type="password"
-                          value={regPassword}
-                          onChange={(e) => setRegPassword(e.target.value)}
-                          placeholder="••••••••"
-                          className="h-10 rounded-xl text-xs bg-[#faf8f4] border-[#e2d7c2]"
-                          required
-                        />
-                      </div>
-                      <motion.div whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.98 }}>
-                        <Button
-                          type="submit"
-                          disabled={isSubmitting}
-                          className="group w-full h-11 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm rounded-full shadow-md gap-2 cursor-pointer mt-1"
-                        >
-                          {isSubmitting ? (
-                            <span className="flex items-center gap-2">
-                              <Loader2 className="w-4 h-4 animate-spin text-white" />
-                              <span>দোকান তৈরি হচ্ছে...</span>
-                            </span>
-                          ) : (
-                            <>
-                              <span>ফ্রি দোকান চালু করুন</span>
-                              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                            </>
-                          )}
-                        </Button>
-                      </motion.div>
-                    </form>
+                        <motion.div whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.98 }}>
+                          <Button
+                            type="submit"
+                            disabled={otpSending || isSubmitting}
+                            className="group w-full h-11 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm rounded-full shadow-md gap-2 cursor-pointer mt-1"
+                          >
+                            {otpSending ? (
+                              <span className="flex items-center gap-2">
+                                <Loader2 className="w-4 h-4 animate-spin text-white" />
+                                <span>জিমেইলে OTP পাঠানো হচ্ছে...</span>
+                              </span>
+                            ) : (
+                              <>
+                                <span>ফ্রি দোকান চালু করুন</span>
+                                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                              </>
+                            )}
+                          </Button>
+                        </motion.div>
+                      </form>
+                    ) : (
+                      <motion.form
+                        key="desktop-otp-step"
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.22 }}
+                        onSubmit={handleRegisterShop}
+                        className="space-y-4"
+                      >
+                        <div className="p-4 rounded-2xl bg-gradient-to-b from-amber-50/90 to-white border border-[#d4af37]/45 text-center space-y-2">
+                          <div className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-br from-[#b88e2d] to-[#d4af37] text-white flex items-center justify-center shadow-md shadow-[#b88e2d]/25">
+                            <Mail className="w-6 h-6" />
+                          </div>
+                          <h3 className="text-sm font-black text-slate-900">জিমেইল ভেরিফিকেশন (OTP)</h3>
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            <span className="font-bold text-[#8c6b1c]">{regEmail}</span> ঠিকানায় ৬ সংখ্যার OTP কোড পাঠানো হয়েছে। কোডটি নিচে দিন:
+                          </p>
+                          <div className="pt-1">
+                            <Input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={6}
+                              autoFocus
+                              value={regOtp}
+                              onChange={(e) => setRegOtp(toEnglishDigits(e.target.value).replace(/\D/g, '').slice(0, 6))}
+                              placeholder="• • • • • •"
+                              className="h-12 rounded-xl text-lg font-black tracking-[0.45em] text-center bg-white border-[#d4af37]/60 focus:border-[#b88e2d] font-mono"
+                              required
+                            />
+                          </div>
+                          <div className="flex items-center justify-between pt-1 text-[11px]">
+                            <button
+                              type="button"
+                              onClick={handleBackToRegisterForm}
+                              className="font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                            >
+                              ← তথ্য পরিবর্তন করুন
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleSendRegistrationOtp}
+                              disabled={otpSending || otpCooldown > 0}
+                              className="font-bold text-[#9a741c] hover:underline disabled:opacity-50 cursor-pointer"
+                            >
+                              {otpSending
+                                ? 'পাঠানো হচ্ছে...'
+                                : otpCooldown > 0
+                                  ? `আবার পাঠান (${otpCooldown}s)`
+                                  : 'আবার OTP পাঠান'}
+                            </button>
+                          </div>
+                        </div>
+
+                        <motion.div whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.98 }}>
+                          <Button
+                            type="submit"
+                            disabled={isSubmitting || regOtp.length < 6}
+                            className="group w-full h-11 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm rounded-full shadow-md gap-2 cursor-pointer"
+                          >
+                            {isSubmitting ? (
+                              <span className="flex items-center gap-2">
+                                <Loader2 className="w-4 h-4 animate-spin text-white" />
+                                <span>যাচাই করে দোকান খোলা হচ্ছে...</span>
+                              </span>
+                            ) : (
+                              <>
+                                <span>OTP ভেরিফাই করে দোকান খুলুন</span>
+                                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                              </>
+                            )}
+                          </Button>
+                        </motion.div>
+                      </motion.form>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>

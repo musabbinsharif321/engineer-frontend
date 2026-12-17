@@ -784,12 +784,22 @@ export const api = {
         }),
       });
     },
+    sendRegistrationOtp: async (data: {
+      email: string;
+      business_name?: string;
+    }): Promise<{ message: string; cooldown?: number; smtp_configured?: boolean }> => {
+      return request<{ message: string; cooldown?: number; smtp_configured?: boolean }>('/auth/send-registration-otp/', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
     registerShop: async (data: {
       business_name: string;
       owner_name: string;
       phone: string;
       email: string;
       password: string;
+      otp: string;
     }): Promise<AuthLoginResponse & { message?: string }> => {
       return request<AuthLoginResponse & { message?: string }>('/auth/register-shop/', {
         method: 'POST',

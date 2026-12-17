@@ -61,6 +61,13 @@ interface MobileLoginViewProps {
   setRegEmail: (val: string) => void;
   regPassword: string;
   setRegPassword: (val: string) => void;
+  regOtp: string;
+  setRegOtp: (val: string) => void;
+  otpSent: boolean;
+  otpSending: boolean;
+  otpCooldown: number;
+  handleSendRegistrationOtp: () => void;
+  handleBackToRegisterForm: () => void;
 }
 
 const TRANSLATIONS = {
@@ -91,6 +98,15 @@ const TRANSLATIONS = {
     supported: 'Android / iPhone সাপোর্টেড',
     forgotToast: 'পাসওয়ার্ড রিসেট করতে দোকানের অ্যাডমিন বা সাপোর্টের সাথে যোগাযোগ করুন।',
     capsWarning: 'কিবোর্ডে Caps Lock অন রয়েছে',
+    sendOtp: 'OTP পাঠান',
+    resendOtp: 'আবার OTP পাঠান',
+    sendingOtp: 'জিমেইলে OTP পাঠানো হচ্ছে...',
+    otpTitle: 'জিমেইল ভেরিফিকেশন (OTP)',
+    otpSubtitle: 'ঠিকানায় ৬ সংখ্যার OTP কোড পাঠানো হয়েছে। কোডটি নিচে দিন:',
+    otpBack: '← তথ্য পরিবর্তন করুন',
+    otpVerifyBtn: 'OTP ভেরিফাই করে দোকান খুলুন →',
+    otpVerifying: 'যাচাই করে দোকান খোলা হচ্ছে...',
+    otpHint: 'ইনবক্সে না পেলে Spam/Junk ফোল্ডার চেক করুন।',
   },
   en: {
     systemTag: 'Rod & Cement',
@@ -119,6 +135,15 @@ const TRANSLATIONS = {
     supported: 'Android / iPhone Supported',
     forgotToast: 'Please contact your shop admin or support to reset your password.',
     capsWarning: 'Caps Lock is ON',
+    sendOtp: 'Send OTP',
+    resendOtp: 'Resend OTP',
+    sendingOtp: 'Sending OTP to Gmail...',
+    otpTitle: 'Gmail Verification (OTP)',
+    otpSubtitle: 'We sent a 6-digit OTP code to this email. Enter it below:',
+    otpBack: '← Edit details',
+    otpVerifyBtn: 'Verify OTP & Open Shop →',
+    otpVerifying: 'Verifying & opening shop...',
+    otpHint: 'Check your Spam/Junk folder if not in Inbox.',
   },
 };
 
@@ -156,6 +181,13 @@ export function MobileLoginView({
   setRegEmail,
   regPassword,
   setRegPassword,
+  regOtp,
+  setRegOtp,
+  otpSent,
+  otpSending,
+  otpCooldown,
+  handleSendRegistrationOtp,
+  handleBackToRegisterForm,
 }: MobileLoginViewProps) {
   const [lang, setLang] = useState<'bn' | 'en'>('bn');
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -465,7 +497,7 @@ export function MobileLoginView({
                   </button>
                 </div>
               </div>
-            ) : (
+            ) : !otpSent ? (
               <div className="space-y-3 mb-4">
                 <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-50/90 border border-slate-200 focus-within:border-[#D49A1A] focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(245,195,59,0.22)] transition-all duration-200">
                   <UserIcon className="w-5 h-5 text-slate-400 flex-shrink-0" />
@@ -526,21 +558,73 @@ export function MobileLoginView({
                   />
                 </div>
               </div>
+            ) : (
+              <div className="mb-4 p-4 rounded-2xl bg-gradient-to-b from-amber-50/90 to-white border border-[#D49A1A]/40 text-center space-y-2.5 erp-tab-enter">
+                <div className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-br from-[#D49A1A] to-[#F5C33B] text-white flex items-center justify-center shadow-md shadow-[#b88e2d]/25">
+                  <Mail className="w-6 h-6" />
+                </div>
+                <h3 className="text-sm font-extrabold text-[#0F1B2E]">{t.otpTitle}</h3>
+                <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                  <span className="font-bold text-[#8A5A00] break-all">{regEmail}</span>{' '}
+                  {t.otpSubtitle}
+                </p>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  autoFocus
+                  required
+                  value={regOtp}
+                  onChange={(e) => setRegOtp(e.target.value)}
+                  placeholder="• • • • • •"
+                  className="w-full px-4 py-3 rounded-xl bg-white border border-[#D49A1A]/55 focus:border-[#b88e2d] focus:shadow-[0_0_0_4px_rgba(245,195,59,0.22)] text-center text-lg font-extrabold tracking-[0.45em] text-[#0F1B2E] outline-none font-mono"
+                />
+                <p className="text-[10.5px] text-slate-500 font-medium">{t.otpHint}</p>
+                <div className="flex items-center justify-between pt-1 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={handleBackToRegisterForm}
+                    className="font-bold text-slate-500 hover:text-[#0F1B2E]"
+                  >
+                    {t.otpBack}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSendRegistrationOtp}
+                    disabled={otpSending || otpCooldown > 0}
+                    className="font-bold text-[#B87B0A] hover:underline disabled:opacity-50"
+                  >
+                    {otpSending
+                      ? '...'
+                      : otpCooldown > 0
+                        ? `${t.resendOtp} (${otpCooldown}s)`
+                        : t.resendOtp}
+                  </button>
+                </div>
+              </div>
             )}
 
             {/* Shimmer Golden Submit Button */}
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="hts-login-shimmer mt-3 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D49A1A] via-[#F5C33B] to-[#B87B0A] text-white font-bold text-sm shadow-[0_10px_22px_-6px_rgba(184,123,10,0.55)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-75"
+              disabled={isSubmitting || otpSending || (!isLogin && otpSent && regOtp.length < 6)}
+              className="hts-login-shimmer mt-3 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D49A1A] via-[#F5C33B] to-[#B87B0A] text-white font-bold text-sm shadow-[0_10px_22px_-6px_rgba(184,123,10,0.55)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-70"
             >
-              {isSubmitting ? (
+              {isSubmitting || otpSending ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>{isLogin ? t.loginLoading : t.signupLoading}</span>
+                  <span>
+                    {isLogin
+                      ? t.loginLoading
+                      : otpSending
+                        ? t.sendingOtp
+                        : t.otpVerifying}
+                  </span>
                 </>
               ) : (
-                <span>{isLogin ? t.loginBtn : t.signupBtn}</span>
+                <span>
+                  {isLogin ? t.loginBtn : otpSent ? t.otpVerifyBtn : t.signupBtn}
+                </span>
               )}
             </button>
           </form>
