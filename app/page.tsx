@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Shell } from '@/components/Shell';
+import { AnimatedStatValue } from '@/components/AnimatedStatValue';
 import { cn, fixMiliName, toBnNum, formatBnCurrency } from '@/lib/utils';
 
 const emptySubscribe = () => () => {};
@@ -874,7 +875,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
               className="inline-flex items-center gap-2 cursor-pointer select-none"
             >
               <h2 className="text-[26px] font-black tracking-tight leading-none text-white">
-                {showCashBalance ? formatBnCurrency(totalCashBalance) : '৳ ••••••'}
+                {showCashBalance ? <AnimatedStatValue value={formatBnCurrency(totalCashBalance)} /> : '৳ ••••••'}
               </h2>
               <span className="text-amber-200/70">
                 {showCashBalance ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -894,7 +895,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                 {showBankBalance ? <EyeOff className="w-3 h-3 opacity-70" /> : <Eye className="w-3 h-3 opacity-70" />}
               </div>
               <p className="text-sm font-black text-white truncate">
-                {showBankBalance ? formatBnCurrency(totalBankBalance) : '৳ ••••••'}
+                {showBankBalance ? <AnimatedStatValue value={formatBnCurrency(totalBankBalance)} /> : '৳ ••••••'}
               </p>
             </div>
 
@@ -907,7 +908,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                 <span>মোট বকেয়া পাওনা</span>
               </div>
               <p className="text-sm font-black text-amber-300 truncate">
-                {formatBnCurrency(totalDuesAmount)}
+                <AnimatedStatValue value={formatBnCurrency(totalDuesAmount)} />
               </p>
             </Link>
           </div>
@@ -924,7 +925,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     <TrendingUp className="w-3.5 h-3.5" />
                   </span>
                 </div>
-                <p className="text-lg font-black text-slate-900 leading-tight">{monthlyRodAndCementSales.rodDisplayMain}</p>
+                <p className="text-lg font-black text-slate-900 leading-tight"><AnimatedStatValue value={monthlyRodAndCementSales.rodDisplayMain} /></p>
                 {monthlyRodAndCementSales.rodDisplaySub && (
                   <p className="text-[10px] font-semibold text-slate-400 mt-0.5 truncate">{monthlyRodAndCementSales.rodDisplaySub}</p>
                 )}
@@ -937,7 +938,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     <PackageCheck className="w-3.5 h-3.5" />
                   </span>
                 </div>
-                <p className="text-lg font-black text-slate-900 leading-tight">{monthlyRodAndCementSales.cementBagsStr}</p>
+                <p className="text-lg font-black text-slate-900 leading-tight"><AnimatedStatValue value={monthlyRodAndCementSales.cementBagsStr} /></p>
                 <p className="text-[10px] font-semibold text-slate-400 mt-0.5">চলতি মাসের মোট</p>
               </div>
             </>
@@ -950,7 +951,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     <TrendingUp className="w-3.5 h-3.5" />
                   </span>
                 </div>
-                <p className="text-lg font-black text-slate-900 leading-tight">{monthlyRodAndCementSales.monthlyTotalUnitsStr}</p>
+                <p className="text-lg font-black text-slate-900 leading-tight"><AnimatedStatValue value={monthlyRodAndCementSales.monthlyTotalUnitsStr} /></p>
                 <p className="text-[10px] font-semibold text-slate-400 mt-0.5">চলতি মাসের মোট</p>
               </div>
 
@@ -962,7 +963,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                   </span>
                 </div>
                 <p className="text-lg font-black text-slate-900 leading-tight">
-                  {toBengaliDigits(Math.round(totalStockUnits).toLocaleString('en-IN'))} একক
+                  <AnimatedStatValue value={`${toBengaliDigits(Math.round(totalStockUnits).toLocaleString('en-IN'))} একক`} />
                 </p>
                 <p className="text-[10px] font-semibold text-slate-400 mt-0.5">{toBengaliDigits(products.length)} ধরনের আইটেম</p>
               </div>
@@ -1356,41 +1357,41 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
           <div className="col-span-12 lg:col-span-7 bg-white rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-200/80 font-bengali flex flex-col justify-between">
             <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div>
-                <h3 className="font-black text-slate-800 text-base">সাপ্তাহিক লেনদেন বিশ্লেষণ</h3>
+                <h3 className="font-black text-[#2e2316] text-base">সাপ্তাহিক লেনদেন বিশ্লেষণ</h3>
                 <p className="text-xs font-semibold text-slate-400">গত ৭ দিনের বিক্রি ও ক্রয়ের তুলনামূলক চার্ট</p>
               </div>
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-1.5">
-                  <div className="w-3 h-3 rounded-full bg-orange-500" />
+                  <div className="w-3 h-3 rounded-full bg-[#c6972c]" />
                   <span className="text-xs font-bold text-slate-600">বিক্রয়</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <div className="w-3 h-3 rounded-full bg-indigo-500" />
+                  <div className="w-3 h-3 rounded-full bg-emerald-600" />
                   <span className="text-xs font-bold text-slate-600">ক্রয়</span>
                 </div>
-                <span className="px-3 py-1 bg-orange-50 text-orange-600 rounded-lg text-[10px] font-black uppercase tracking-widest border border-orange-200">এই সপ্তাহ</span>
+                <span className="px-3 py-1 bg-[#fbf5e6] text-[#8c6b1c] rounded-lg text-[10px] font-black uppercase tracking-widest border border-[#e6d29f]">এই সপ্তাহ</span>
               </div>
             </div>
-            <div className="p-6 flex-1 min-h-[320px] w-full min-w-0">
+            <div className="p-4 sm:p-6 flex-1 min-h-[320px] w-full min-w-0">
               {isMounted && (
                 <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <AreaChart data={weeklyData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="gSales" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#f97316" stopOpacity={0.25} />
-                        <stop offset="100%" stopColor="#f97316" stopOpacity={0} />
+                        <stop offset="0%" stopColor="#c6972c" stopOpacity={0.28} />
+                        <stop offset="100%" stopColor="#c6972c" stopOpacity={0} />
                       </linearGradient>
                       <linearGradient id="gPurchase" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#6366f1" stopOpacity={0.2} />
-                        <stop offset="100%" stopColor="#6366f1" stopOpacity={0} />
+                        <stop offset="0%" stopColor="#059669" stopOpacity={0.2} />
+                        <stop offset="100%" stopColor="#059669" stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#f1f5f9" />
                     <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} className="font-bold" dy={10} />
                     <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `৳${toBnNum((v / 1000).toFixed(0))}কে`} dx={-8} />
-                    <Tooltip contentStyle={{ borderRadius: '14px', border: 'none', boxShadow: '0 20px 40px -10px rgba(0,0,0,0.15)', fontSize: '12px', fontWeight: 700, padding: '10px 16px' }} itemStyle={{ color: '#1e293b' }} />
-                    <Area type="monotone" dataKey="বিক্রয়" stroke="#f97316" strokeWidth={3} fillOpacity={1} fill="url(#gSales)" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#f97316' }} />
-                    <Area type="monotone" dataKey="ক্রয়" stroke="#6366f1" strokeWidth={3} fillOpacity={1} fill="url(#gPurchase)" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#6366f1' }} />
+                    <Tooltip contentStyle={{ borderRadius: '14px', border: '1px solid #e8dfd0', boxShadow: '0 20px 40px -10px rgba(184,142,45,0.15)', fontSize: '12px', fontWeight: 700, padding: '10px 16px' }} itemStyle={{ color: '#2e2316' }} />
+                    <Area type="monotone" dataKey="বিক্রয়" stroke="#c6972c" strokeWidth={3} fillOpacity={1} fill="url(#gSales)" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#c6972c' }} />
+                    <Area type="monotone" dataKey="ক্রয়" stroke="#059669" strokeWidth={3} fillOpacity={1} fill="url(#gPurchase)" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#059669' }} />
                   </AreaChart>
                 </ResponsiveContainer>
               )}
@@ -1670,12 +1671,12 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
             <div>
               <div className="flex items-center justify-between p-4 sm:p-6 border-b border-slate-100">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center shadow-md shadow-orange-500/20">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#b88e2d] to-[#d4af37] flex items-center justify-center shadow-md shadow-[#b88e2d]/20">
                     <History className="w-4 h-4 text-white" />
                   </div>
-                  <h3 className="font-black text-slate-800 text-base">সাম্প্রতিক বিক্রয়</h3>
+                  <h3 className="font-black text-[#2e2316] text-base">সাম্প্রতিক বিক্রয়</h3>
                 </div>
-                <Link href="/orders" className="flex items-center gap-1 text-xs text-orange-600 font-black uppercase tracking-widest hover:text-orange-700 transition-colors font-bengali">
+                <Link href="/orders" className="flex items-center gap-1 text-xs text-[#9a741c] font-black uppercase tracking-widest hover:text-[#7c5d14] transition-colors font-bengali">
                   সব দেখুন <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -1816,11 +1817,11 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
           <div className="col-span-12 lg:col-span-6 bg-white rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-200/50 border border-slate-200/80 p-4 sm:p-6 flex flex-col justify-between font-bengali">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-2">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-500/20">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#b88e2d] to-[#d4af37] text-white flex items-center justify-center shadow-md shadow-[#b88e2d]/20">
                   <TrendingUp className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-black text-slate-800 text-sm">মাসিক সারসংক্ষেপ</h3>
+                  <h3 className="font-black text-[#2e2316] text-sm">মাসিক সারসংক্ষেপ</h3>
                   <p className="text-[10px] font-bold text-slate-400">আয়-ব্যয় ও নিট লাভের গোল চার্ট</p>
                 </div>
               </div>
@@ -1974,18 +1975,20 @@ function StatCard({
                 "text-lg sm:text-2xl font-black tracking-tight leading-none transition-colors",
                 isRevealed ? "text-slate-900" : "text-slate-400 font-mono tracking-wider"
               )}>
-                {isRevealed ? value : "৳ ••••••"}
+                {isRevealed ? <AnimatedStatValue value={value} /> : "৳ ••••••"}
               </h3>
               <span className="text-slate-400 group-hover/val:text-slate-700 transition-colors">
                 {isRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               </span>
             </div>
           ) : (
-            <h3 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight leading-none">{value}</h3>
+            <h3 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight leading-none">
+              <AnimatedStatValue value={value} />
+            </h3>
           )}
           {subValue && (
             <span className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md">
-              {subValue}
+              <AnimatedStatValue value={subValue} />
             </span>
           )}
         </div>

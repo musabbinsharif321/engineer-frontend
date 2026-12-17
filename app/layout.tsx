@@ -8,6 +8,8 @@ import { ShopSettingsProvider } from '@/lib/shopSettingsContext';
 import { BanglaInputProvider } from '@/components/BanglaInputProvider';
 import { PwaManager } from '@/components/PwaManager';
 import { NumberInputWheelDisable } from '@/components/NumberInputWheelDisable';
+import { TopProgressBar } from '@/components/TopProgressBar';
+import { PersistentShellProvider } from '@/components/PersistentShellProvider';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -55,10 +57,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="bn" className={cn(inter.variable, hindSiliguri.variable, "font-bengali")} suppressHydrationWarning>
       <body suppressHydrationWarning className="bg-[#faf8f5] text-[#2e2316] min-h-screen antialiased">
+        <TopProgressBar />
         <AuthProvider>
           <ShopSettingsProvider>
             <BanglaInputProvider>
-              {children}
+              <PersistentShellProvider>
+                {children}
+              </PersistentShellProvider>
               <NumberInputWheelDisable />
               <PwaManager />
               <Toaster position="top-center" richColors />

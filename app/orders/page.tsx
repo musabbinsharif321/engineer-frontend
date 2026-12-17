@@ -2135,7 +2135,7 @@ export default function OrdersPage() {
 
       {/* 1:1 REPLICA ERP ORDER DETAIL VIEW OVERLAY */}
       {selectedOrder && (
-        <div className="fixed inset-0 sm:left-[72px] z-[60] bg-[#f8fafc] overflow-y-auto font-bengali p-6 sm:p-8">
+        <div className="fixed inset-0 sm:left-[72px] z-[60] bg-[#f8fafc] overflow-y-auto font-bengali p-4 sm:p-8 erp-overlay-enter">
           <div className="max-w-7xl mx-auto space-y-6 pb-16">
             
             {/* TOP HEADER BAR */}

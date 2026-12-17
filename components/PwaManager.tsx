@@ -103,8 +103,8 @@ export function PwaManager() {
     <>
       {/* 1. Success message after installation */}
       {isInstalled && (
-        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 md:bottom-6 md:right-6 z-50 bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-5 font-bengali border border-emerald-500">
-          <CheckCircle2 className="w-5 h-5 text-white" />
+        <div className="fixed top-[calc(0.75rem+env(safe-area-inset-top))] inset-x-3 mx-auto sm:left-auto sm:right-5 sm:mx-0 md:top-5 md:right-6 z-[60] w-auto max-w-sm bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 font-bengali border border-emerald-500">
+          <CheckCircle2 className="w-5 h-5 text-white flex-shrink-0" />
           <div>
             <p className="font-bold text-sm">অ্যাপ সফলভাবে ইনস্টল হয়েছে!</p>
             <p className="text-xs text-emerald-100 font-medium">হোম স্ক্রিন বা ডেস্কটপ থেকে সরাসরি ব্যবহার করুন।</p>
@@ -112,38 +112,38 @@ export function PwaManager() {
         </div>
       )}
 
-      {/* 2. Floating Quick Install Button / Toast if prompt is available or on iPhone/iPad */}
+      {/* 2. Floating Quick Install Popup at Top if prompt is available or on iPhone/iPad */}
       {(deferredPrompt || isIosDevice) && !isDismissed && (
-        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 md:bottom-5 md:right-5 z-[45] max-w-sm w-[calc(100vw-1.5rem)] sm:w-auto bg-gradient-to-r from-amber-900 to-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-2xl border border-amber-500/30 font-bengali animate-in fade-in slide-in-from-bottom-4">
+        <div className="fixed top-[calc(0.75rem+env(safe-area-inset-top))] inset-x-3 mx-auto sm:left-auto sm:right-5 sm:mx-0 md:top-4 md:right-5 z-[60] w-auto max-w-sm sm:w-[360px] bg-white/92 backdrop-blur-2xl text-[#2e2316] p-3.5 sm:p-4 rounded-2xl shadow-[0_12px_32px_rgba(184,142,45,0.2)] border border-[#d4af37]/45 font-bengali animate-in fade-in slide-in-from-top-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo.webp" alt="App Icon" className="w-14 h-14 object-contain flex-shrink-0" />
+              <img src="/logo.webp" alt="App Icon" className="w-12 h-12 object-contain flex-shrink-0" />
               <div>
-                <h4 className="font-bold text-sm text-amber-300">ইআরপি অ্যাপ ডাউনলোড করুন</h4>
-                <p className="text-xs text-slate-300 font-medium">মোবাইল বা পিসিতে এক ক্লিকেই ইনস্টল করুন</p>
+                <h4 className="font-bold text-sm text-[#8a6614]">ইআরপি অ্যাপ ডাউনলোড করুন</h4>
+                <p className="text-xs text-[#6b5a45] font-medium">মোবাইল বা পিসিতে এক ক্লিকেই ইনস্টল করুন</p>
               </div>
             </div>
             <button
               onClick={() => setIsDismissed(true)}
-              className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
+              className="text-[#8a755c] hover:text-[#2e2316] p-1 rounded-lg hover:bg-[#b88e2d]/10 transition-colors"
               title="বন্ধ করুন"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="mt-3.5 flex items-center gap-2">
+          <div className="mt-3 flex items-center gap-2">
             <button
               onClick={handleInstallClick}
-              className="flex-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs py-2 px-3.5 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
+              className="flex-1 bg-gradient-to-r from-[#b88e2d] to-[#d4af37] hover:from-[#a17b22] hover:to-[#c29b27] text-white font-bold text-xs py-2 px-3.5 rounded-xl shadow-md shadow-[#b88e2d]/20 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
             >
               <Download className="w-4 h-4" />
               ডাউনলোড / ইনস্টল করুন
             </button>
             <button
               onClick={() => setIsDismissed(true)}
-              className="text-xs text-slate-400 hover:text-slate-200 px-3 py-2 font-semibold"
+              className="text-xs text-[#6b5a45] hover:text-[#2e2316] px-3 py-2 font-semibold rounded-xl hover:bg-[#b88e2d]/10 transition-colors"
             >
               পরে
             </button>

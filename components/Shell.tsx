@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, useState, useEffect, useCallback, Suspense } from 'react';
+import { ReactNode, useState, useEffect, useCallback, Suspense, createContext, useContext, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
@@ -115,12 +115,23 @@ export interface LaborChargeItem {
 
 import { useAuth } from '@/lib/authContext';
 
-export function Shell({ children }: { children: ReactNode }) {
+export const PersistentShellContext = createContext(false);
+
+export function Shell({ children, forceMount = false }: { children: ReactNode; forceMount?: boolean }) {
+  const isInsidePersistentShell = useContext(PersistentShellContext);
+  if (isInsidePersistentShell && !forceMount) {
+    return <>{children}</>;
+  }
+  return <ShellInner>{children}</ShellInner>;
+}
+
+function ShellInner({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, role, isAdmin, isStaff, isViewer, isDeveloper, isImpersonating, exitImpersonation, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showMobileQuickTools, setShowMobileQuickTools] = useState(false);
+  const mobileQuickToolsRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showChequeDrawer, setShowChequeDrawer] = useState(false);
@@ -153,6 +164,24 @@ export function Shell({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<PendingOrderItem[]>([]);
   const [clearingId, setClearingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }
+    setShowMobileQuickTools(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!showMobileQuickTools) return;
+    const handleOutsideClick = (e: PointerEvent) => {
+      if (mobileQuickToolsRef.current && !mobileQuickToolsRef.current.contains(e.target as Node)) {
+        setShowMobileQuickTools(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutsideClick, true);
+    return () => document.removeEventListener('pointerdown', handleOutsideClick, true);
+  }, [showMobileQuickTools]);
 
   const saveHawlatItems = (items: HawlatItem[]) => {
     setHawlatItems(items);
@@ -1256,10 +1285,10 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       )}
       {/* Printed Subtle Pattern Background Overlay */}
-      <div className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(#d6cbb8_1.2px,transparent_1.2px)] [background-size:24px_24px] opacity-70" />
-      {/* Soft Printed Ambient Gradient Accents */}
-      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-gradient-to-br from-[#d4af37]/15 via-[#b88e2d]/5 to-transparent rounded-full blur-3xl pointer-events-none z-0" />
-      <div className="fixed bottom-0 left-0 w-[700px] h-[700px] bg-gradient-to-tr from-[#8c6b1c]/10 via-[#c59b27]/5 to-transparent rounded-full blur-3xl pointer-events-none z-0" />
+      <div className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(#dcd1be_1.2px,transparent_1.2px)] [background-size:24px_24px] opacity-70" />
+      {/* Soft Golden Ambient Gradient Accents */}
+      <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-gradient-to-br from-[#d4af37]/16 via-[#b88e2d]/6 to-transparent rounded-full blur-3xl pointer-events-none z-0" />
+      <div className="fixed bottom-0 left-0 w-[700px] h-[700px] bg-gradient-to-tr from-[#c59b27]/12 via-[#e6c465]/6 to-transparent rounded-full blur-3xl pointer-events-none z-0" />
 
       {/* Desktop Sidebar Component */}
       <Suspense fallback={null}>
@@ -1373,7 +1402,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
 
             {/* Mobile Compact Quick Khata Dropdown (keeps search bar spacious & all 4 drawers 1 tap away) */}
-            <div className="relative sm:hidden">
+            <div ref={mobileQuickToolsRef} className="relative sm:hidden">
               <button
                 type="button"
                 onClick={() => setShowMobileQuickTools((prev) => !prev)}
@@ -1396,10 +1425,6 @@ export function Shell({ children }: { children: ReactNode }) {
 
               {showMobileQuickTools && (
                 <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setShowMobileQuickTools(false)}
-                  />
                   <div className="absolute right-0 top-full mt-2 z-50 w-56 rounded-2xl bg-white border border-slate-200 shadow-2xl p-1.5 font-bengali animate-in fade-in zoom-in-95 duration-150">
                     <p className="px-2.5 py-1.5 text-[10px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 mb-1">
                       দ্রুত খাতা ও ব্যবস্থাপনা
@@ -1560,7 +1585,15 @@ export function Shell({ children }: { children: ReactNode }) {
               </div>
             </div>
           ) : (
-            children
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 16, scale: 0.992 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full will-change-transform"
+            >
+              {children}
+            </motion.div>
           )}
         </main>
 
@@ -1570,22 +1603,6 @@ export function Shell({ children }: { children: ReactNode }) {
           className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white/95 backdrop-blur-xl border-t border-[#e5dac8] shadow-[0_-8px_28px_rgba(15,41,58,0.08)] pb-[env(safe-area-inset-bottom)] print:hidden font-bengali"
         >
           <div className="grid grid-cols-5 h-[62px] items-center px-1.5">
-            <Link
-              href="/"
-              className={cn(
-                "relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all active:scale-92",
-                pathname === '/' ? "text-[#8c6b1c] font-black" : "text-slate-500 font-semibold"
-              )}
-            >
-              {pathname === '/' && (
-                <span className="absolute top-0 w-6 h-0.5 rounded-full bg-[#b88e2d]" />
-              )}
-              <div className={cn("px-2.5 py-1 rounded-xl transition-colors", pathname === '/' && "bg-amber-100/85")}>
-                <LayoutDashboard className="w-5 h-5" />
-              </div>
-              <span className="text-[10px] leading-none">হোম</span>
-            </Link>
-
             <Link
               href="/invoices"
               className={cn(
@@ -1605,19 +1622,35 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link
               href="/purchases"
               className={cn(
+                "relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all active:scale-92",
+                pathname?.startsWith('/purchases') ? "text-[#8c6b1c] font-black" : "text-slate-500 font-semibold"
+              )}
+            >
+              {pathname?.startsWith('/purchases') && (
+                <span className="absolute top-0 w-6 h-0.5 rounded-full bg-[#b88e2d]" />
+              )}
+              <div className={cn("px-2.5 py-1 rounded-xl transition-colors", pathname?.startsWith('/purchases') && "bg-amber-100/85")}>
+                <Truck className="w-5 h-5" />
+              </div>
+              <span className="text-[10px] leading-none">ক্রয়</span>
+            </Link>
+
+            <Link
+              href="/"
+              className={cn(
                 "flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl transition-all active:scale-92",
-                pathname?.startsWith('/purchases') ? "text-[#8c6b1c] font-black" : "text-slate-600 font-bold"
+                pathname === '/' ? "text-[#8c6b1c] font-black" : "text-slate-600 font-bold"
               )}
             >
               <div className={cn(
                 "w-12 h-12 -mt-6 rounded-full flex items-center justify-center shadow-lg border-4 border-[#faf8f5] transition-all",
-                pathname?.startsWith('/purchases')
+                pathname === '/'
                   ? "bg-gradient-to-br from-[#0f293a] via-[#1c3b4d] to-[#8c6b1c] text-white shadow-slate-900/30 scale-105"
                   : "bg-gradient-to-br from-[#8c6b1c] via-[#b88e2d] to-[#d4af37] text-white shadow-amber-600/30"
               )}>
-                <Truck className="w-5 h-5" />
+                <LayoutDashboard className="w-5 h-5" />
               </div>
-              <span className="text-[10px] leading-none">ক্রয়</span>
+              <span className="text-[10px] leading-none">হোম</span>
             </Link>
 
             <Link
@@ -1671,7 +1704,7 @@ export function Shell({ children }: { children: ReactNode }) {
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.85 }}
               className="fixed right-0 top-0 bottom-0 z-[60] w-full max-w-md bg-slate-900 border-l border-slate-800 p-4 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col"
             >
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
@@ -1737,7 +1770,7 @@ export function Shell({ children }: { children: ReactNode }) {
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.85 }}
               className="fixed right-0 top-0 bottom-0 z-[60] w-full max-w-md bg-slate-900 border-l border-slate-800 p-4 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col font-bengali"
             >
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
@@ -1833,7 +1866,7 @@ export function Shell({ children }: { children: ReactNode }) {
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.85 }}
               className="fixed right-0 top-0 bottom-0 z-[60] w-full max-w-lg bg-slate-900 border-l border-slate-800 p-4 sm:p-5 md:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col font-bengali text-slate-100"
             >
               {/* Drawer Header */}
@@ -2198,7 +2231,7 @@ export function Shell({ children }: { children: ReactNode }) {
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.85 }}
               className="fixed top-0 right-0 z-[60] h-full w-full max-w-xl bg-slate-900 text-white shadow-2xl flex flex-col border-l border-slate-800 font-bengali pb-[env(safe-area-inset-bottom)]"
             >
               <div className="p-5 bg-gradient-to-r from-blue-900/40 via-slate-900 to-slate-900 border-b border-slate-800 flex items-center justify-between">
@@ -2385,7 +2418,7 @@ export function Shell({ children }: { children: ReactNode }) {
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.85 }}
               className="fixed top-0 right-0 z-[60] h-full w-full max-w-xl bg-slate-900 text-white shadow-2xl flex flex-col border-l border-slate-800 font-bengali pb-[env(safe-area-inset-bottom)]"
             >
               <div className="p-5 bg-gradient-to-r from-amber-900/40 via-slate-900 to-slate-900 border-b border-slate-800 flex items-center justify-between">

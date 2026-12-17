@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   LayoutDashboard, Package, ShoppingCart, Users, Settings, LogOut, ShoppingBag,
   TrendingUp, ChevronDown, ChevronRight, Truck, BarChart3,
@@ -120,7 +120,25 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [isPinned, setIsPinned] = useState(false); // Option to pin sidebar if user clicks pin
 
-  const isExpanded = isHovered || isPinned || mobileOpen;
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('hts_sidebar_pinned') === 'true') {
+        setIsPinned(true);
+      }
+    } catch {}
+  }, []);
+
+  const togglePin = () => {
+    setIsPinned(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem('hts_sidebar_pinned', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const isExpanded = isHovered || isPinned;
 
   const [openMenus, setOpenMenus] = useState<string[]>(() => {
     const active = menuStructure.find(m =>
@@ -173,41 +191,42 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
   return (
     <>
       {/* Mobile Drawer Backdrop */}
-      {mobileOpen && (
-        <div 
-          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[65] md:hidden transition-opacity duration-300"
-          onClick={onCloseMobile}
-          aria-hidden="true"
-        />
-      )}
+      <div
+        className={cn(
+          'fixed inset-0 bg-slate-900/40 z-[65] md:hidden transition-opacity duration-300 ease-out',
+          mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        )}
+        onClick={onCloseMobile}
+        aria-hidden={!mobileOpen}
+      />
 
       <div 
         className="relative z-[70] flex-shrink-0 print:hidden"
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
+        onMouseEnter={() => { if (typeof window !== 'undefined' && window.innerWidth >= 768) setIsHovered(true); }}
+        onMouseLeave={() => { if (typeof window !== 'undefined' && window.innerWidth >= 768) setIsHovered(false); }}
       >
         {/* Responsive spacer for desktop only */}
         <div 
           className={cn(
-            "h-screen hidden md:block pointer-events-none transition-all duration-300",
+            "h-screen hidden md:block pointer-events-none transition-[width] duration-300",
             isPinned ? "w-[260px]" : "w-[72px]"
           )} 
         />
 
-        {/* Animated Sidebar Wrapper */}
+        {/* Animated Sidebar Wrapper (Transparent Frosted Glass + Golden Accent) */}
         <aside 
           className={cn(
-            'fixed top-0 left-0 h-screen flex flex-col bg-white/95 backdrop-blur-xl border-r border-slate-200/80 shadow-[4px_0_24px_rgba(0,0,0,0.06)] transition-all duration-300 ease-in-out overflow-hidden z-[70] font-bengali',
+            'fixed top-0 left-0 h-[100dvh] md:h-screen flex flex-col bg-white/75 md:bg-white/55 backdrop-blur-md md:backdrop-blur-2xl border-r border-[#e6dcc8]/80 shadow-[4px_0_24px_rgba(184,142,45,0.08)] transition-transform md:transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform overflow-hidden z-[70] font-bengali text-[#2e2316]',
             // Mobile: translate in/out as 280px drawer; Desktop: 72px or 260px width
             'w-[280px] max-w-[85vw] md:max-w-none',
             mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
-            !mobileOpen && (isExpanded ? 'md:w-[260px]' : 'md:w-[72px]')
+            isExpanded ? 'md:w-[260px]' : 'md:w-[72px]'
           )}
         >
           {/* LOGO HEADER */}
-          <div className="p-3 sm:p-3.5 border-b border-[#e8dfd0] bg-gradient-to-br from-white via-[#faf8f5] to-[#f5efe2] relative overflow-hidden flex items-center justify-between min-h-[68px] flex-shrink-0">
+          <div className="p-3 sm:p-3.5 border-b border-[#e8dfd0]/70 bg-white/35 relative overflow-hidden flex items-center justify-between min-h-[68px] flex-shrink-0">
             <div className="flex items-center gap-3 overflow-hidden">
-              <div className="w-12 h-12 flex items-center justify-center flex-shrink-0 overflow-hidden">
+              <div className="w-11 h-11 rounded-xl bg-white/80 p-1 border border-[#d4af37]/35 shadow-2xs flex items-center justify-center flex-shrink-0 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img 
                   src="/logo.webp" 
@@ -215,36 +234,32 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                   className="w-full h-full object-contain"
                 />
               </div>
-              {(isExpanded || mobileOpen) && (
-                <div className="overflow-hidden whitespace-nowrap transition-all duration-200">
-                  <h1 className="text-sm font-black text-slate-900 leading-tight">{shopName}</h1>
-                  <p className="text-[10px] text-[#9a741c] font-bold">স্মার্ট বিজনেস ইআরপি</p>
-                </div>
-              )}
+              <div className={cn('overflow-hidden whitespace-nowrap', !isExpanded && 'md:hidden')}>
+                <h1 className="text-sm font-black text-[#2e2316] leading-tight">{shopName}</h1>
+                <p className="text-[10px] text-[#9a741c] font-bold">স্মার্ট বিজনেস ইআরপি</p>
+              </div>
             </div>
 
             {/* Desktop Pin Toggle */}
             <div className="flex items-center gap-1">
-              {isExpanded && !mobileOpen && (
+              {isExpanded && (
                 <button 
-                  onClick={() => setIsPinned(!isPinned)}
+                  onClick={togglePin}
                   title={isPinned ? 'সাইডবার পিন খুলুন' : 'সাইডবার পিন করুন'}
-                  className="hidden md:flex text-slate-500 hover:text-slate-900 p-1 rounded-lg hover:bg-amber-100/60 transition-colors cursor-pointer"
+                  className="hidden md:flex text-[#6b583e] hover:text-[#2e2316] p-1 rounded-lg hover:bg-[#b88e2d]/15 transition-colors cursor-pointer"
                 >
                   {isPinned ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
                 </button>
               )}
 
               {/* Mobile Close Button */}
-              {mobileOpen && (
-                <button
-                  onClick={onCloseMobile}
-                  className="md:hidden text-slate-500 hover:text-slate-900 p-1.5 rounded-lg hover:bg-amber-100/60 transition-colors cursor-pointer"
-                  title="মেনু বন্ধ করুন"
-                >
-                  <PanelLeftClose className="w-5 h-5" />
-                </button>
-              )}
+              <button
+                onClick={onCloseMobile}
+                className="md:hidden text-[#6b583e] hover:text-[#2e2316] p-1.5 rounded-lg hover:bg-[#b88e2d]/15 transition-colors cursor-pointer"
+                title="মেনু বন্ধ করুন"
+              >
+                <PanelLeftClose className="w-5 h-5" />
+              </button>
             </div>
           </div>
 
@@ -266,20 +281,18 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                         className={cn(
                           'flex items-center gap-3 px-3 py-3 rounded-xl transition-all cursor-pointer text-sm font-medium relative group',
                           isParentActive
-                            ? 'bg-gradient-to-r from-[#b88e2d] to-[#d4af37] text-white font-bold shadow-md shadow-amber-500/25'
-                            : 'text-slate-600 hover:bg-amber-50/80 hover:text-amber-800'
+                            ? 'bg-gradient-to-r from-[#b88e2d] to-[#d4af37] text-white font-bold shadow-md shadow-[#b88e2d]/25'
+                            : 'text-[#4a3b2c] hover:bg-[#b88e2d]/12 hover:text-[#8c6b1c]'
                         )}
                       >
-                        <item.icon className="w-5 h-5 flex-shrink-0" />
-                        {(isExpanded || mobileOpen) && (
-                          <span className="whitespace-nowrap overflow-hidden transition-all duration-200">
-                            {item.name}
-                          </span>
-                        )}
+                        <item.icon className={cn('w-5 h-5 flex-shrink-0', isParentActive ? 'text-white' : 'text-[#7a6751] group-hover:text-[#9a741c]')} />
+                        <span className={cn('whitespace-nowrap overflow-hidden', !isExpanded && 'md:hidden')}>
+                          {item.name}
+                        </span>
 
                         {/* Tooltip hint when collapsed on desktop */}
-                        {!isExpanded && !mobileOpen && (
-                          <div className="hidden md:block absolute left-full ml-2 px-2.5 py-1 bg-slate-900 text-white text-xs font-medium rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
+                        {!isExpanded && (
+                          <div className="hidden md:block absolute left-full ml-2 px-2.5 py-1 bg-[#2e2316] text-white text-xs font-medium rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
                             {item.name}
                           </div>
                         )}
@@ -300,29 +313,25 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                       className={cn(
                         'w-full flex items-center justify-between px-3 py-3 rounded-xl transition-all cursor-pointer text-sm font-medium group relative',
                         isParentActive
-                          ? 'bg-amber-50/90 text-amber-900 font-bold border border-amber-200/60'
-                          : 'text-slate-600 hover:bg-amber-50/80 hover:text-amber-800'
+                          ? 'bg-[#b88e2d]/15 text-[#7c5d14] font-bold border border-[#d4af37]/40'
+                          : 'text-[#4a3b2c] hover:bg-[#b88e2d]/10 hover:text-[#8c6b1c]'
                       )}
                     >
                       <div className="flex items-center gap-3 overflow-hidden">
-                        <item.icon className={cn('w-5 h-5 flex-shrink-0 transition-colors', isParentActive ? 'text-amber-600' : 'text-slate-500 group-hover:text-amber-700')} />
-                        {(isExpanded || mobileOpen) && (
-                          <span className="flex-1 text-left whitespace-nowrap overflow-hidden">
-                            {item.name}
-                          </span>
-                        )}
+                        <item.icon className={cn('w-5 h-5 flex-shrink-0 transition-colors', isParentActive ? 'text-[#b88e2d]' : 'text-[#7a6751] group-hover:text-[#9a741c]')} />
+                        <span className={cn('flex-1 text-left whitespace-nowrap overflow-hidden', !isExpanded && 'md:hidden')}>
+                          {item.name}
+                        </span>
                       </div>
 
-                      {(isExpanded || mobileOpen) && (
-                        <div>
-                          {isOpen
-                            ? <ChevronDown className="w-4 h-4 text-slate-400" />
-                            : <ChevronRight className="w-4 h-4 text-slate-400" />}
-                        </div>
-                      )}
+                      <div className={cn(!isExpanded && 'md:hidden')}>
+                        {isOpen
+                          ? <ChevronDown className="w-4 h-4 text-slate-400" />
+                          : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                      </div>
 
                       {/* Tooltip hint when collapsed on desktop */}
-                      {!isExpanded && !mobileOpen && (
+                      {!isExpanded && (
                         <div className="hidden md:block absolute left-full ml-2 px-2.5 py-1 bg-slate-900 text-white text-xs font-medium rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
                           {item.name}
                         </div>
@@ -330,8 +339,8 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                     </button>
 
                     {/* SUBMENU ITEMS */}
-                    {(isExpanded || mobileOpen) && isOpen && item.children && (
-                      <div className="ml-4 mt-1 mb-2 space-y-1 border-l-2 border-amber-200/80 pl-3 py-1">
+                    {isOpen && item.children && (
+                      <div className={cn('ml-4 mt-1 mb-2 space-y-1 border-l-2 border-[#d4af37]/45 pl-3 py-1', !isExpanded && 'md:hidden')}>
                         {item.children.map(child => {
                           const [baseHref, query] = child.href.split('?');
                           let isActive = false;
@@ -364,9 +373,9 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                 'flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all cursor-pointer text-xs font-bold relative',
                                 isActive
                                   ? 'bg-gradient-to-r from-[#b88e2d] to-[#d4af37] text-white shadow-xs'
-                                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                  : 'text-[#5c4c3a] hover:bg-[#b88e2d]/10 hover:text-[#8c6b1c]'
                               )}>
-                                {child.icon && <child.icon className={cn("w-4 h-4 flex-shrink-0", isActive ? "text-white" : "text-slate-400")} />}
+                                {child.icon && <child.icon className={cn("w-4 h-4 flex-shrink-0", isActive ? "text-white" : "text-[#8c7a65]")} />}
                                 <span className="whitespace-nowrap">{child.name}</span>
                               </div>
                             </Link>
@@ -381,20 +390,20 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
           </div>
 
           {/* FOOTER USER INFO & LOGOUT */}
-          <div className="p-3 border-t border-slate-100 bg-slate-50/50 space-y-2 flex-shrink-0">
-            {(isExpanded || mobileOpen) && user && (
-              <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+          <div className="p-3 border-t border-[#e8dfd0]/70 bg-white/35 space-y-2 flex-shrink-0">
+            {user && (
+              <div className={cn('flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-white/75 border border-[#e6dcc8] shadow-2xs', !isExpanded && 'md:hidden')}>
                 <div className={cn(
                   "w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm text-white flex-shrink-0 shadow-2xs",
-                  role === 'developer' ? "bg-purple-600 shadow-purple-600/20" : role === 'manager' ? "bg-emerald-600 shadow-emerald-600/20" : role === 'staff' ? "bg-blue-600 shadow-blue-600/20" : "bg-amber-600 shadow-amber-600/20"
+                  role === 'developer' ? "bg-purple-600 shadow-purple-600/20" : role === 'manager' ? "bg-emerald-600 shadow-emerald-600/20" : role === 'staff' ? "bg-blue-600 shadow-blue-600/20" : "bg-[#b88e2d] shadow-[#b88e2d]/20"
                 )}>
                   {role === 'developer' ? '🛠️' : role === 'manager' ? '💼' : role === 'staff' ? '👔' : '👑'}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-slate-800 truncate">
+                  <p className="text-xs font-bold text-[#2e2316] truncate">
                     {user.full_name || user.email || user.username}
                   </p>
-                  <p className="text-[10px] font-bold text-slate-500 truncate">
+                  <p className="text-[10px] font-bold text-[#9a741c] truncate">
                     {role === 'developer' ? 'ডেভেলপার' : role === 'manager' ? 'ম্যানেজার' : role === 'staff' ? 'স্টাফ (ভিউয়ার)' : 'অ্যাডমিন'}
                     {user.shop?.id ? ` • Shop #${user.shop.id}` : ''}
                   </p>
@@ -408,14 +417,14 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                   window.dispatchEvent(new CustomEvent('trigger-pwa-install'));
                 }
               }}
-              title={!isExpanded && !mobileOpen ? 'অ্যাপ ডাউনলোড / ইনস্টল করুন' : undefined}
-              className="w-full flex items-center justify-start gap-3 px-3 py-2 rounded-xl text-amber-700 hover:text-amber-800 bg-amber-50/80 hover:bg-amber-100/80 transition-colors text-xs font-bold relative group cursor-pointer border border-amber-200/60"
+              title={!isExpanded ? 'অ্যাপ ডাউনলোড / ইনস্টল করুন' : undefined}
+              className="w-full flex items-center justify-start gap-3 px-3 py-2 rounded-xl text-[#8c6b1c] hover:text-[#6b5011] bg-[#b88e2d]/12 hover:bg-[#b88e2d]/20 transition-colors text-xs font-bold relative group cursor-pointer border border-[#d4af37]/35"
             >
-              <Download className="w-4 h-4 flex-shrink-0 text-amber-600" />
-              {(isExpanded || mobileOpen) && <span className="whitespace-nowrap">অ্যাপ ডাউনলোড করুন</span>}
+              <Download className="w-4 h-4 flex-shrink-0 text-[#b88e2d]" />
+              <span className={cn('whitespace-nowrap', !isExpanded && 'md:hidden')}>অ্যাপ ডাউনলোড করুন</span>
 
-              {!isExpanded && !mobileOpen && (
-                <div className="hidden md:block absolute left-full ml-2 px-2.5 py-1 bg-amber-900 text-white text-xs font-medium rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
+              {!isExpanded && (
+                <div className="hidden md:block absolute left-full ml-2 px-2.5 py-1 bg-[#2e2316] text-white text-xs font-medium rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
                   অ্যাপ ডাউনলোড করুন
                 </div>
               )}
@@ -423,13 +432,13 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
 
             <button
               onClick={handleLogout}
-              title={!isExpanded && !mobileOpen ? 'লগ আউট' : undefined}
-              className="w-full flex items-center justify-start gap-3 px-3 py-2 rounded-xl text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors text-xs font-bold relative group cursor-pointer"
+              title={!isExpanded ? 'লগ আউট' : undefined}
+              className="w-full flex items-center justify-start gap-3 px-3 py-2 rounded-xl text-[#5c4c3a] hover:text-rose-600 hover:bg-rose-50/80 transition-colors text-xs font-bold relative group cursor-pointer"
             >
               <LogOut className="w-4 h-4 flex-shrink-0 text-rose-500" />
-              {(isExpanded || mobileOpen) && <span className="whitespace-nowrap">লগ আউট করুন</span>}
+              <span className={cn('whitespace-nowrap', !isExpanded && 'md:hidden')}>লগ আউট করুন</span>
 
-              {!isExpanded && !mobileOpen && (
+              {!isExpanded && (
                 <div className="hidden md:block absolute left-full ml-2 px-2.5 py-1 bg-rose-900 text-white text-xs font-medium rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
                   লগ আউট
                 </div>

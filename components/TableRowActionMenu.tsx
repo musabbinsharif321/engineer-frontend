@@ -150,7 +150,7 @@ export const TableRowActionMenu: React.FC<TableRowActionMenuProps> = ({
             right: menuPosition.right !== undefined ? `${menuPosition.right}px` : undefined,
             zIndex: 99999
           }}
-          className="w-48 rounded-xl bg-white border border-slate-200 shadow-2xl py-1.5 font-bengali text-xs animate-in fade-in-0 zoom-in-95 duration-100 select-none ring-1 ring-black/5"
+          className="w-48 rounded-xl bg-white border border-slate-200 shadow-2xl py-1.5 font-bengali text-xs animate-in fade-in-0 zoom-in-95 duration-150 ease-out transform-gpu select-none ring-1 ring-black/5"
           onClick={e => e.stopPropagation()}
         >
           {isPending && onApprove && (

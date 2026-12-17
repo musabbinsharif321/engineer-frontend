@@ -1127,7 +1127,7 @@ function MasterReportsContent() {
         {/* 1. REPORT HUB (OVERVIEW DASHBOARD) */}
         {/* ------------------------------------------------------------- */}
         {activeTab === 'hub' && (
-          <div className="space-y-6">
+          <div className="space-y-6 erp-tab-enter">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               
               {/* CARD 1: SALES & PROFIT */}
@@ -1428,7 +1428,7 @@ function MasterReportsContent() {
             {/* 2. SALES & PROFIT REPORT */}
             {/* ------------------------------------------------------------- */}
             {activeTab === 'sales' && (
-              <div className="space-y-5">
+              <div className="space-y-5 erp-tab-enter">
                 {/* 5 KPI Stat Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
@@ -1619,7 +1619,7 @@ function MasterReportsContent() {
             {/* 3. PURCHASES & EXPENSES REPORT */}
             {/* ------------------------------------------------------------- */}
             {activeTab === 'purchases' && (
-              <div className="space-y-5">
+              <div className="space-y-5 erp-tab-enter">
                 {/* KPI Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
@@ -1907,7 +1907,7 @@ function MasterReportsContent() {
             {/* 4. PROFIT & LOSS / INCOME STATEMENT */}
             {/* ------------------------------------------------------------- */}
             {activeTab === 'profit_loss' && (
-              <div className="space-y-6 max-w-4xl mx-auto">
+              <div className="space-y-6 max-w-4xl mx-auto erp-tab-enter">
 
                 {/* Top 4 Executive KPI Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -2158,7 +2158,7 @@ function MasterReportsContent() {
             {/* 5. INVENTORY & STOCK VALUATION REPORT */}
             {/* ------------------------------------------------------------- */}
             {activeTab === 'stock' && (
-              <div className="space-y-5">
+              <div className="space-y-5 erp-tab-enter">
                 {/* 4 KPI Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
@@ -2354,7 +2354,7 @@ function MasterReportsContent() {
             {/* 6. DUES & AGING SUMMARY REPORT */}
             {/* ------------------------------------------------------------- */}
             {activeTab === 'dues' && (
-              <div className="space-y-5">
+              <div className="space-y-5 erp-tab-enter">
                 {/* 3 KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="bg-white p-5 rounded-xl border border-rose-200 bg-rose-50/30 shadow-xs">
@@ -2574,7 +2574,7 @@ function MasterReportsContent() {
             {/* 7. DAILY CASH & BANK CLOSING REPORT */}
             {/* ------------------------------------------------------------- */}
             {activeTab === 'daily_closing' && (
-              <div className="space-y-6">
+              <div className="space-y-6 erp-tab-enter">
                 
                 {/* Date Picker Bar for Daily Closing */}
                 <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
