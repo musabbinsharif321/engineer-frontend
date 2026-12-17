@@ -1548,9 +1548,23 @@ function TransactionsContent() {
             </div>
 
             {/* TOP ACTION BUTTONS */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               {canCreateInvoice && (
                 <>
+                  <Button 
+                    onClick={() => handleOpenAddForm('income')} 
+                    className="order-1 sm:order-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-emerald-600/20 active:scale-95 transition-all text-xs cursor-pointer"
+                  >
+                    <ArrowUpRight className="w-4 h-4 mr-1" /> + পেমেন্ট গ্রহণ
+                  </Button>
+
+                  <Button 
+                    onClick={() => handleOpenAddForm('expense')} 
+                    className="order-2 sm:order-5 bg-[#8c6b1c] hover:bg-[#735615] text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-amber-900/20 active:scale-95 transition-all text-xs cursor-pointer"
+                  >
+                    <ArrowDownRight className="w-4 h-4 mr-1" /> - পেমেন্ট প্রদান
+                  </Button>
+
                   <Button 
                     onClick={() => {
                       setIsTransferOpen(true);
@@ -1561,16 +1575,16 @@ function TransactionsContent() {
                         }
                       }
                     }} 
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-11 px-5 rounded-xl shadow-lg shadow-indigo-600/20 active:scale-95 transition-all text-xs cursor-pointer"
+                    className="order-3 sm:order-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-indigo-600/20 active:scale-95 transition-all text-xs cursor-pointer"
                   >
-                    <ArrowLeftRight className="w-4 h-4 mr-1.5" /> ⇄ ব্যালেন্স ট্রান্সফার
+                    <ArrowLeftRight className="w-4 h-4 mr-1" /> ⇄ ট্রান্সফার
                   </Button>
 
                   <Button 
                     onClick={() => setIsAddMoneyOpen(true)} 
-                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold h-11 px-5 rounded-xl shadow-lg shadow-blue-600/20 active:scale-95 transition-all text-xs cursor-pointer"
+                    className="order-4 sm:order-2 bg-blue-600 hover:bg-blue-700 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-blue-600/20 active:scale-95 transition-all text-xs cursor-pointer"
                   >
-                    <PlusCircle className="w-4 h-4 mr-1.5" /> + টাকা যোগ করুন
+                    <PlusCircle className="w-4 h-4 mr-1" /> + টাকা যোগ
                   </Button>
 
                   <Button 
@@ -1580,96 +1594,82 @@ function TransactionsContent() {
                         setLoanSupplierId(String(suppliers[0].id));
                       }
                     }} 
-                    className="bg-purple-600 hover:bg-purple-700 text-white font-bold h-11 px-5 rounded-xl shadow-lg shadow-purple-600/20 active:scale-95 transition-all text-xs cursor-pointer"
+                    className="order-5 sm:order-3 bg-purple-600 hover:bg-purple-700 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-purple-600/20 active:scale-95 transition-all text-xs cursor-pointer"
                   >
-                    <HandCoins className="w-4 h-4 mr-1.5" /> 🤝 লোন গ্রহণ
-                  </Button>
-
-                  <Button 
-                    onClick={() => handleOpenAddForm('income')} 
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 px-5 rounded-xl shadow-lg shadow-emerald-600/20 active:scale-95 transition-all text-xs cursor-pointer"
-                  >
-                    <ArrowUpRight className="w-4 h-4 mr-1.5" /> + পেমেন্ট গ্রহণ
-                  </Button>
-
-                  <Button 
-                    onClick={() => handleOpenAddForm('expense')} 
-                    className="bg-[#8c6b1c] hover:bg-[#735615] text-white font-bold h-11 px-5 rounded-xl shadow-lg shadow-amber-900/20 active:scale-95 transition-all text-xs cursor-pointer"
-                  >
-                    <ArrowDownRight className="w-4 h-4 mr-1.5" /> - পেমেন্ট প্রদান
+                    <HandCoins className="w-4 h-4 mr-1" /> 🤝 লোন গ্রহণ
                   </Button>
                 </>
               )}
 
-              <Button variant="outline" className="h-11 px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs">
-                <FileDown className="w-4 h-4 mr-1.5 text-rose-500" /> পিডিএফ ডাউনলোড
+              <Button variant="outline" className="order-6 h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs">
+                <FileDown className="w-4 h-4 mr-1 text-rose-500" /> পিডিএফ
               </Button>
 
-              <Button variant="outline" className="h-11 px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs">
-                <FileSpreadsheet className="w-4 h-4 mr-1.5 text-emerald-600" /> এক্সেল এক্সপোর্ট
+              <Button variant="outline" className="order-7 h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs">
+                <FileSpreadsheet className="w-4 h-4 mr-1 text-emerald-600" /> এক্সেল
               </Button>
 
-              <Button variant="outline" onClick={() => printElement('printable-transactions-report')} className="h-11 px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs cursor-pointer">
-                <Printer className="w-4 h-4 mr-1.5 text-blue-600" /> প্রিন্ট
+              <Button variant="outline" onClick={() => printElement('printable-transactions-report')} className="order-8 h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs cursor-pointer">
+                <Printer className="w-4 h-4 mr-1 text-blue-600" /> প্রিন্ট
               </Button>
             </div>
           </div>
 
           {/* TOP 4 REAL STAT CARDS ROW */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
             
             {/* CARD 1: আজকের আদায় */}
-            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-5 shadow-xs hover:border-emerald-200 transition-all">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
-                  <Wallet className="w-6 h-6" />
+            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-emerald-200 transition-all">
+              <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
+                  <Wallet className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">আজকের আদায়</p>
-                  <h3 className="text-2xl font-black text-emerald-600 mt-0.5">৳ {toBengaliDigits(todayTotalAmount.toLocaleString('bn-BD'))}</h3>
-                  <p className="text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(todayTotalCount)} টি পেমেন্ট</p>
+                <div className="min-w-0">
+                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">আজকের আদায়</p>
+                  <h3 className="text-base sm:text-2xl font-black text-emerald-600 mt-0.5 truncate">৳ {toBengaliDigits(todayTotalAmount.toLocaleString('bn-BD'))}</h3>
+                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(todayTotalCount)} টি পেমেন্ট</p>
                 </div>
               </div>
             </Card>
 
             {/* CARD 2: এই মাসের আদায় */}
-            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-5 shadow-xs hover:border-blue-200 transition-all">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
-                  <Calendar className="w-6 h-6" />
+            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-blue-200 transition-all">
+              <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
+                  <Calendar className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">এই মাসের আদায়</p>
-                  <h3 className="text-2xl font-black text-blue-600 mt-0.5">৳ {toBengaliDigits(monthTotalAmount.toLocaleString('bn-BD'))}</h3>
-                  <p className="text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(monthTotalCount)} টি পেমেন্ট</p>
+                <div className="min-w-0">
+                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">এই মাসের আদায়</p>
+                  <h3 className="text-base sm:text-2xl font-black text-blue-600 mt-0.5 truncate">৳ {toBengaliDigits(monthTotalAmount.toLocaleString('bn-BD'))}</h3>
+                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(monthTotalCount)} টি পেমেন্ট</p>
                 </div>
               </div>
             </Card>
 
             {/* CARD 3: মোট আদায় */}
-            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-5 shadow-xs hover:border-purple-200 transition-all">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold flex-shrink-0">
-                  <TrendingUp className="w-6 h-6" />
+            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-purple-200 transition-all">
+              <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold flex-shrink-0">
+                  <TrendingUp className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">মোট আদায়</p>
-                  <h3 className="text-2xl font-black text-purple-700 mt-0.5">৳ {toBengaliDigits(grandTotalIncomeAmount.toLocaleString('bn-BD'))}</h3>
-                  <p className="text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(grandTotalIncomeCount)} টি পেমেন্ট</p>
+                <div className="min-w-0">
+                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">মোট আদায়</p>
+                  <h3 className="text-base sm:text-2xl font-black text-purple-700 mt-0.5 truncate">৳ {toBengaliDigits(grandTotalIncomeAmount.toLocaleString('bn-BD'))}</h3>
+                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(grandTotalIncomeCount)} টি পেমেন্ট</p>
                 </div>
               </div>
             </Card>
 
             {/* CARD 4: বকেয়া আদায়যোগ্য */}
-            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-5 shadow-xs hover:border-amber-200 transition-all">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold flex-shrink-0">
-                  <Clock className="w-6 h-6" />
+            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-amber-200 transition-all">
+              <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold flex-shrink-0">
+                  <Clock className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">বকেয়া আদায়যোগ্য</p>
-                  <h3 className="text-2xl font-black text-rose-600 mt-0.5">৳ {toBengaliDigits(totalDuesReceivable.toLocaleString('bn-BD'))}</h3>
-                  <p className="text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(dueCustomersCount)} জন কাস্টমার</p>
+                <div className="min-w-0">
+                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">বকেয়া পাওনা</p>
+                  <h3 className="text-base sm:text-2xl font-black text-rose-600 mt-0.5 truncate">৳ {toBengaliDigits(totalDuesReceivable.toLocaleString('bn-BD'))}</h3>
+                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(dueCustomersCount)} জন কাস্টমার</p>
                 </div>
               </div>
             </Card>
@@ -1843,7 +1843,106 @@ function TransactionsContent() {
                   </span>
                 </div>
 
-                <div className="overflow-x-auto custom-scrollbar">
+                {/* Mobile Card List (md:hidden) */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {loading ? (
+                    <div className="text-center py-14 text-slate-400 font-bold text-sm">লোড হচ্ছে...</div>
+                  ) : filteredTransactions.length === 0 ? (
+                    <div className="text-center py-14 text-slate-400">
+                      <Receipt className="w-10 h-10 mx-auto mb-2 opacity-20" />
+                      <p className="font-bold text-sm">কোনো পেমেন্ট বা লেনদেনের রেকর্ড পাওয়া যায়নি</p>
+                    </div>
+                  ) : (
+                    paginatedTransactions.map((t, idx) => {
+                      const method = t.paymentMethod || (t.accountType === 'bank' ? 'Bank' : 'Cash');
+                      const isTransfer = t.category === 'ব্যালেন্স ট্রান্সফার' || t.partyName?.includes('➔') || String(t.notes || '').includes('[ব্যালেন্স ট্রান্সফার');
+                      const isAddMoney = !isTransfer && (t.type === 'contra' || t.category === 'টাকা যোগ');
+                      const isLoanIn = t.category === 'লোন গ্রহণ' || t.raw?.transaction_type === 'loan_in';
+                      const isContra = isTransfer || isAddMoney || t.type === 'contra';
+                      const isIncome = (t.type === 'income' || t.category === 'পেমেন্ট গ্রহণ' || isLoanIn) && !isContra;
+                      const isExpense = (t.type === 'expense' || t.category === 'পেমেন্ট প্রদান') && !isContra;
+
+                      return (
+                        <div
+                          key={t.id}
+                          onClick={() => setSelectedTxnForView(t)}
+                          className="p-3.5 space-y-2 active:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono text-[10px] font-black text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
+                                  {toBengaliDigits(t.paymentId || `PAY-2026-${(100145 - idx)}`)}
+                                </span>
+                                <span className="text-[11px] font-semibold text-slate-500">{formatDate(t.createdAt)}</span>
+                              </div>
+                              <p className="font-black text-slate-900 text-sm mt-1 truncate">{t.partyName || 'সাধারণ পার্টি'}</p>
+                              {t.siteName && (
+                                <p className="text-[10px] text-blue-600 font-bold flex items-center gap-1 mt-0.5">
+                                  <MapPin className="w-2.5 h-2.5" />
+                                  <span className="truncate">{t.siteName}</span>
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                              <span className={cn(
+                                "font-black text-sm",
+                                isLoanIn ? "text-purple-700" : isIncome ? "text-emerald-700" : isExpense ? "text-orange-700" : "text-blue-700"
+                              )}>
+                                {isLoanIn ? '+' : isIncome ? '+' : isExpense ? '-' : '+'} ৳ {toBengaliDigits((t.amount || 0).toLocaleString('bn-BD'))}
+                              </span>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => handleToggleMenu(e, t.id)}
+                                className={cn(
+                                  "h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md",
+                                  openMenuId === t.id && "bg-slate-100 text-slate-900"
+                                )}
+                                title="মেনু"
+                              >
+                                <MoreVertical className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className={cn(
+                              "inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-md border",
+                              isLoanIn && "bg-purple-50 text-purple-700 border-purple-200",
+                              !isLoanIn && isIncome && "bg-emerald-50 text-emerald-700 border-emerald-200",
+                              isExpense && "bg-orange-50 text-orange-700 border-orange-200",
+                              isTransfer && "bg-indigo-50 text-indigo-700 border-indigo-200",
+                              isAddMoney && "bg-blue-50 text-blue-700 border-blue-200"
+                            )}>
+                              {isTransfer ? 'ব্যালেন্স ট্রান্সফার' : isAddMoney ? 'টাকা যোগ' : isLoanIn ? 'লোন গ্রহণ' : (t.category || (isIncome ? 'পেমেন্ট গ্রহণ' : 'পেমেন্ট প্রদান'))}
+                            </span>
+
+                            <span className={cn("inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-md border",
+                              method === 'Cash' && "bg-slate-50 text-slate-700 border-slate-200",
+                              method === 'Bank' && "bg-blue-50 text-blue-700 border-blue-200",
+                              method === 'Check' && "bg-amber-50 text-amber-700 border-amber-200"
+                            )}>
+                              {method === 'Cash' && '💵 নগদ'}
+                              {method === 'Bank' && '🏦 ব্যাংক'}
+                              {method === 'Check' && '📄 চেক'}
+                            </span>
+                          </div>
+
+                          {(t.referenceNo || t.description) && (
+                            <p className="text-[11px] font-mono text-slate-500 truncate">
+                              {toBengaliDigits(t.referenceNo || t.description || '')}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table (hidden md:block) */}
+                <div className="hidden md:block overflow-x-auto custom-scrollbar">
                   <Table>
                     <TableHeader className="bg-slate-50 border-b border-slate-200">
                       <TableRow className="hover:bg-transparent">

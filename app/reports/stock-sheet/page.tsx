@@ -345,7 +345,7 @@ export default function StockSheetReportPage() {
           <div className="bg-slate-100 p-4 sm:p-8 rounded-2xl border border-slate-200 flex justify-center">
             {/* Printed Sheet Preview */}
             <div 
-              className="bg-white text-black p-6 shadow-md rounded border border-black/20 w-full max-w-[750px] font-bengali text-[13px] leading-tight"
+              className="bg-white text-black p-4 sm:p-6 shadow-md rounded border border-black/20 w-full max-w-[750px] overflow-x-auto font-bengali text-[13px] leading-tight"
             >
               <table 
                 style={{ 

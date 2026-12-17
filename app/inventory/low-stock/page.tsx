@@ -53,19 +53,19 @@ export default function LowStockPage() {
         ) : (
           <div className="space-y-3">
             {products.map(p => (
-              <div key={p.id} className="bg-white border-2 border-rose-200 rounded-xl p-5 flex items-center gap-4">
-                <div className="w-12 h-12 bg-rose-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                  <AlertTriangle className="w-6 h-6 text-rose-600" />
+              <div key={p.id} className="bg-white border-2 border-rose-200 rounded-2xl p-3.5 sm:p-5 flex items-center gap-3 sm:gap-4">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-rose-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6 text-rose-600" />
                 </div>
-                <div className="flex-1">
-                  <p className="text-xl font-black text-slate-900 font-bengali">{p.name}</p>
-                  <span className={cn("text-xs font-bold uppercase px-2 py-0.5 rounded font-bengali", p.category === 'রড' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700')}>
+                <div className="flex-1 min-w-0">
+                  <p className="text-base sm:text-xl font-black text-slate-900 font-bengali truncate">{p.name}</p>
+                  <span className={cn("inline-block mt-0.5 text-[11px] sm:text-xs font-bold uppercase px-2 py-0.5 rounded font-bengali", p.category === 'রড' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700')}>
                     {p.category}
                   </span>
                 </div>
-                <div className="text-right">
-                  <p className="text-3xl font-black text-rose-600 font-bengali">{toBnNum(p.stock)}</p>
-                  <p className="text-xs text-slate-500 font-bengali">একক: {p.unit}</p>
+                <div className="text-right shrink-0">
+                  <p className="text-2xl sm:text-3xl font-black text-rose-600 font-bengali">{toBnNum(p.stock)}</p>
+                  <p className="text-[11px] sm:text-xs text-slate-500 font-bengali">একক: {p.unit}</p>
                 </div>
               </div>
             ))}

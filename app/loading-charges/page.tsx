@@ -382,9 +382,9 @@ export default function LoadingChargesPage() {
                 <Truck className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-1.5 sm:gap-2">
                   লোডিং ও লেবার বিল ব্যবস্থাপনা
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+                  <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
                     দোকান প্রদেয় খরচ
                   </span>
                 </h1>
@@ -409,76 +409,76 @@ export default function LoadingChargesPage() {
         </div>
 
         {/* 2. KPI SUMMARY CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           
           {/* Total Loading Bills */}
           <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 block">মোট বিক্রয় লোডিং বিল</span>
-                <span className="text-xl font-black text-slate-900 block font-mono">
+            <CardContent className="p-3 sm:p-4 flex items-center justify-between gap-2">
+              <div className="space-y-0.5 sm:space-y-1 min-w-0">
+                <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 block truncate">মোট লোডিং বিল</span>
+                <span className="text-base sm:text-xl font-black text-slate-900 block font-mono truncate">
                   ৳ {toBengaliDigits(totalAmount.toLocaleString('en-IN'))}
                 </span>
-                <span className="text-[10px] text-slate-400 font-semibold block">
-                  মোট চালান: {toBengaliDigits(totalCount)} টি
+                <span className="text-[10px] text-slate-400 font-semibold block truncate">
+                  চালান: {toBengaliDigits(totalCount)} টি
                 </span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-                <Truck className="w-5 h-5" />
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shrink-0">
+                <Truck className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
             </CardContent>
           </Card>
 
           {/* Pending Payable Bills */}
           <Card className="bg-gradient-to-br from-amber-500 to-amber-600 text-white rounded-2xl shadow-md overflow-hidden">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="space-y-1">
-                <span className="text-[11px] font-bold text-amber-100 block">বকেয়া / প্রদেয় লোডিং বিল</span>
-                <span className="text-2xl font-black block font-mono">
+            <CardContent className="p-3 sm:p-4 flex items-center justify-between gap-2">
+              <div className="space-y-0.5 sm:space-y-1 min-w-0">
+                <span className="text-[10px] sm:text-[11px] font-bold text-amber-100 block truncate">বকেয়া লোডিং বিল</span>
+                <span className="text-base sm:text-2xl font-black block font-mono truncate">
                   ৳ {toBengaliDigits(pendingAmount.toLocaleString('en-IN'))}
                 </span>
-                <span className="text-[10px] text-amber-200 font-semibold block">
-                  পরিশোধের অপেক্ষায়: {toBengaliDigits(pendingCount)} টি চালান
+                <span className="text-[10px] text-amber-200 font-semibold block truncate">
+                  অপেক্ষায়: {toBengaliDigits(pendingCount)} টি
                 </span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center font-bold">
-                <Clock className="w-5 h-5" />
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white/20 text-white flex items-center justify-center font-bold shrink-0">
+                <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
             </CardContent>
           </Card>
 
           {/* Settled / Paid Bills */}
           <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 block">পরিশোধিত লোডিং বিল</span>
-                <span className="text-xl font-black text-emerald-600 block font-mono">
+            <CardContent className="p-3 sm:p-4 flex items-center justify-between gap-2">
+              <div className="space-y-0.5 sm:space-y-1 min-w-0">
+                <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 block truncate">পরিশোধিত বিল</span>
+                <span className="text-base sm:text-xl font-black text-emerald-600 block font-mono truncate">
                   ৳ {toBengaliDigits(paidAmount.toLocaleString('en-IN'))}
                 </span>
-                <span className="text-[10px] text-slate-400 font-semibold block">
-                  পরিশোধ সম্পন্ন: {toBengaliDigits(paidCount)} টি
+                <span className="text-[10px] text-slate-400 font-semibold block truncate">
+                  সম্পন্ন: {toBengaliDigits(paidCount)} টি
                 </span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                <CheckCircle2 className="w-5 h-5" />
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shrink-0">
+                <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
             </CardContent>
           </Card>
 
           {/* Total Cement Bags */}
           <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 block">মোট লোডকৃত সিমেন্ট</span>
-                <span className="text-xl font-black text-purple-700 block font-mono">
+            <CardContent className="p-3 sm:p-4 flex items-center justify-between gap-2">
+              <div className="space-y-0.5 sm:space-y-1 min-w-0">
+                <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 block truncate">মোট সিমেন্ট</span>
+                <span className="text-base sm:text-xl font-black text-purple-700 block font-mono truncate">
                   {toBengaliDigits(totalBagsLoaded.toLocaleString('en-IN'))} বস্তা
                 </span>
-                <span className="text-[10px] text-slate-400 font-semibold block">
-                  গড় লোডিং রেট: ৳{toBengaliDigits((totalAmount / (totalBagsLoaded || 1)).toFixed(2))}
+                <span className="text-[10px] text-slate-400 font-semibold block truncate">
+                  গড়: ৳{toBengaliDigits((totalAmount / (totalBagsLoaded || 1)).toFixed(2))}
                 </span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
-                <HardHat className="w-5 h-5" />
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold shrink-0">
+                <HardHat className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
             </CardContent>
           </Card>
@@ -573,7 +573,104 @@ export default function LoadingChargesPage() {
 
         {/* 4. MAIN LOADING CHARGES TABLE */}
         <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Mobile Card List (md:hidden) */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {loading ? (
+              <div className="py-12 text-center text-slate-400 font-bold text-xs flex items-center justify-center gap-2">
+                <RefreshCw className="w-4 h-4 animate-spin text-amber-600" />
+                <span>লোডিং চার্জের তথ্য লোড হচ্ছে...</span>
+              </div>
+            ) : filteredEntries.length > 0 ? (
+              filteredEntries.map(entry => (
+                <div key={entry.id} className="p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => setViewInvoice(entry.rawTx)}
+                          className="font-mono font-black text-blue-600 text-xs flex items-center gap-1"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-blue-500" />
+                          <span>{entry.invoiceNo}</span>
+                        </button>
+                        <span className="text-[11px] text-slate-500 font-medium">
+                          {format(new Date(entry.date), 'dd MMMM yyyy', { locale: bn })}
+                        </span>
+                      </div>
+                      <p className="font-black text-slate-900 text-sm mt-1 truncate">{entry.customerName}</p>
+                      {entry.deliveryAddress && (
+                        <p className="text-[11px] text-slate-400 truncate">{entry.deliveryAddress}</p>
+                      )}
+                    </div>
+
+                    <div className="text-right flex-shrink-0">
+                      <span className="font-black text-amber-900 font-mono text-sm block">
+                        ৳ {toBengaliDigits(entry.loadingAmount.toLocaleString('en-IN'))}
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-500">
+                        {toBengaliDigits(entry.cementBags)} বস্তা
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                    <div>
+                      {entry.isPaid ? (
+                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 font-black text-[10px] px-2.5 py-0.5 rounded-full border border-emerald-200">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          পরিশোধিত
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 font-black text-[10px] px-2.5 py-0.5 rounded-full border border-amber-300">
+                          <Clock className="w-3 h-3 text-amber-700" />
+                          বকেয়া / প্রদেয়
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {!entry.isPaid ? (
+                        <Button
+                          onClick={() => openPayModal(entry)}
+                          size="sm"
+                          className="h-7 px-3 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg flex items-center gap-1 cursor-pointer"
+                        >
+                          <DollarSign className="w-3.5 h-3.5" />
+                          <span>পরিশোধ</span>
+                        </Button>
+                      ) : (
+                        <Button
+                          onClick={() => handlePrintSlip(entry)}
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2.5 border-slate-200 text-slate-700 font-bold text-[11px] rounded-lg flex items-center gap-1"
+                        >
+                          <Printer className="w-3 h-3 text-slate-500" />
+                          <span>রশিদ</span>
+                        </Button>
+                      )}
+                      <Button
+                        onClick={() => setViewInvoice(entry.rawTx)}
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0 text-slate-500 hover:text-slate-700 rounded-lg"
+                        title="চালান দেখুন"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="text-center py-12 text-slate-400 font-bold text-xs">
+                কোনো লোডিং চার্জের রেকর্ড পাওয়া যায়নি
+              </div>
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <Table>
               <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                 <TableRow className="text-xs text-slate-700 font-black">

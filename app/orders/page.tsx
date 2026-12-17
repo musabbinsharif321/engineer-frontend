@@ -776,20 +776,20 @@ export default function OrdersPage() {
   return (
     <Shell>
       {!isCreateOrderOpen ? (
-        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="space-y-4 md:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         {/* Top Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
           <div>
-            <h2 className="text-3xl font-black text-slate-900 font-bengali flex items-center gap-2">
-              <ShoppingCart className="w-8 h-8 text-orange-500" /> বিক্রয় অর্ডার ইতিহাস
+            <h2 className="text-xl md:text-3xl font-black text-slate-900 font-bengali flex items-center gap-2">
+              <ShoppingCart className="w-6 h-6 md:w-8 md:h-8 text-orange-500 shrink-0" /> বিক্রয় অর্ডার ইতিহাস
             </h2>
-            <p className="text-slate-500 font-bengali mt-1">দোকানের সকল বিক্রয় অর্ডারের তালিকা ও চালান ব্যবস্থাপনা</p>
+            <p className="text-xs md:text-base text-slate-500 font-bengali mt-0.5 md:mt-1">দোকানের সকল বিক্রয় অর্ডারের তালিকা ও চালান ব্যবস্থাপনা</p>
           </div>
           
           {canCreateInvoice && (
             <Button 
               onClick={handleOpenCreateModal}
-              className="bg-orange-600 hover:bg-orange-700 text-white font-bengali h-12 px-6 rounded-md font-bold shadow-md shadow-orange-600/20 active:scale-95 transition-all cursor-pointer"
+              className="w-full md:w-auto justify-center bg-orange-600 hover:bg-orange-700 text-white font-bengali h-11 md:h-12 px-5 md:px-6 rounded-xl md:rounded-md font-bold shadow-md shadow-orange-600/20 active:scale-95 transition-all cursor-pointer"
             >
               <Plus className="w-5 h-5 mr-2" />নতুন অর্ডার তৈরি করুন
             </Button>
@@ -797,39 +797,39 @@ export default function OrdersPage() {
         </div>
 
         {/* Summary Widgets */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card className="border-2 border-orange-100 bg-orange-50/50 shadow-sm rounded-md">
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-md flex items-center justify-center bg-orange-600 text-white shadow-xs">
-                <Clock className="w-6 h-6" />
+        <div className="grid grid-cols-3 md:grid-cols-3 gap-2 md:gap-6">
+          <Card className="border-2 border-orange-100 bg-orange-50/50 shadow-sm rounded-2xl md:rounded-md">
+            <CardContent className="p-3 md:p-6 flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-4 min-w-0">
+              <div className="w-8 h-8 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-orange-600 text-white shadow-xs shrink-0">
+                <Clock className="w-4 h-4 md:w-6 md:h-6" />
               </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-widest font-black text-slate-500 font-bengali">চালান অপেক্ষমাণ অর্ডার</p>
-                <p className="text-2xl font-black font-bengali text-orange-700 mt-0.5">{toBengaliDigits(pendingOrdersCount)} টি</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-2 border-emerald-100 bg-emerald-50/50 shadow-sm rounded-md">
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-md flex items-center justify-center bg-emerald-600 text-white shadow-xs">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-widest font-black text-slate-500 font-bengali">চালান সম্পন্ন অর্ডার</p>
-                <p className="text-2xl font-black font-bengali text-emerald-700 mt-0.5">{toBengaliDigits(invoicedOrdersCount)} টি</p>
+              <div className="min-w-0">
+                <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">অপেক্ষমাণ</p>
+                <p className="text-base md:text-2xl font-black font-bengali text-orange-700 mt-0.5">{toBengaliDigits(pendingOrdersCount)} টি</p>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-2 border-slate-100 bg-white shadow-sm rounded-md">
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-md flex items-center justify-center bg-slate-900 text-white shadow-xs">
-                <Receipt className="w-6 h-6" />
+          <Card className="border-2 border-emerald-100 bg-emerald-50/50 shadow-sm rounded-2xl md:rounded-md">
+            <CardContent className="p-3 md:p-6 flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-4 min-w-0">
+              <div className="w-8 h-8 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-emerald-600 text-white shadow-xs shrink-0">
+                <CheckCircle2 className="w-4 h-4 md:w-6 md:h-6" />
               </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-widest font-black text-slate-500 font-bengali">সর্বমোট অর্ডার রেকর্ড</p>
-                <p className="text-2xl font-black font-bengali text-slate-900 mt-0.5">{toBengaliDigits(orders.length)} টি</p>
+              <div className="min-w-0">
+                <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">চালান সম্পন্ন</p>
+                <p className="text-base md:text-2xl font-black font-bengali text-emerald-700 mt-0.5">{toBengaliDigits(invoicedOrdersCount)} টি</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-2 border-slate-100 bg-white shadow-sm rounded-2xl md:rounded-md">
+            <CardContent className="p-3 md:p-6 flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-4 min-w-0">
+              <div className="w-8 h-8 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-slate-900 text-white shadow-xs shrink-0">
+                <Receipt className="w-4 h-4 md:w-6 md:h-6" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">মোট অর্ডার</p>
+                <p className="text-base md:text-2xl font-black font-bengali text-slate-900 mt-0.5">{toBengaliDigits(orders.length)} টি</p>
               </div>
             </CardContent>
           </Card>
@@ -1605,7 +1605,49 @@ export default function OrdersPage() {
                     <div className="space-y-3 pt-2">
                       <h3 className="text-xs font-bold text-slate-800">অর্ডারে যোগ করা পণ্যসমূহ</h3>
                       
-                      <div className="border border-slate-200/80 rounded-md overflow-hidden bg-white">
+                      {/* Mobile Order Cart Cards (md:hidden) */}
+                      <div className="md:hidden space-y-2.5">
+                        {cart.length > 0 ? (
+                          cart.map((item, idx) => (
+                            <div
+                              key={item.id || idx}
+                              className="p-3 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-2"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-xs font-black text-slate-900">
+                                    {toBengaliDigits(idx + 1)}. {item.name}
+                                  </p>
+                                  <span className="inline-block mt-1 bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-md">
+                                    মজুদ: {toBengaliDigits((item as any).stock || 0)} {item.unit || 'বস্তা'}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveCartItem(item.id)}
+                                  className="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-500 flex items-center justify-center shrink-0 transition-colors"
+                                  title="সরিয়ে ফেলুন"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                                <span className="text-[11px] font-bold text-slate-500">পরিমাণ ({item.unit || 'বস্তা'})</span>
+                                <CartItemQtyInput
+                                  value={item.quantity}
+                                  onChange={(val) => handleUpdateCartQty(item.id || idx, val, idx)}
+                                />
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="border border-dashed border-slate-200 rounded-2xl py-8 px-4 text-center text-xs text-slate-400 font-semibold bg-white">
+                            কোনো পণ্য যোগ করা হয়নি। উপর থেকে পণ্য নির্বাচন করে &quot;+ যোগ করুন&quot; বাটনে ক্লিক করুন।
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="hidden md:block border border-slate-200/80 rounded-md overflow-x-auto bg-white">
                         <Table>
                           <TableHeader className="bg-slate-50 border-b border-slate-200">
                             <TableRow>
@@ -2160,8 +2202,8 @@ export default function OrdersPage() {
             </div>
 
             {/* PROGRESS STEPPER BAR */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
-              <div className="grid grid-cols-5 gap-2 relative text-center">
+            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto custom-scrollbar">
+              <div className="grid grid-cols-5 gap-2 relative text-center min-w-[500px]">
                 <div className="flex flex-col items-center space-y-2 z-10">
                   <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 border-2 border-emerald-500 flex items-center justify-center font-bold">
                     <CheckCircle2 className="w-5 h-5" />
@@ -2363,7 +2405,7 @@ export default function OrdersPage() {
                     </Table>
                   </div>
 
-                  <div className="p-4 bg-emerald-50/50 border border-emerald-100 rounded-xl grid grid-cols-3 gap-4 text-xs font-bengali">
+                  <div className="p-4 bg-emerald-50/50 border border-emerald-100 rounded-xl grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-xs font-bengali">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
                         <Package className="w-4 h-4" />

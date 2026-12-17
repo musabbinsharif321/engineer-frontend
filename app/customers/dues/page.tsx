@@ -309,8 +309,8 @@ export default function CustomerDuesPage() {
               <span>&gt;</span>
               <span className="text-slate-700">বাকী ও জমার তালিকা</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2.5 mt-1">
-              <Receipt className="w-7 h-7 text-rose-600" /> গ্রাহকদের বাকী তালিকা
+            <h1 className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2 sm:gap-2.5 mt-1">
+              <Receipt className="w-6 h-6 sm:w-7 sm:h-7 text-rose-600 shrink-0" /> গ্রাহকদের বাকী তালিকা
             </h1>
             <p className="text-xs text-slate-500 font-semibold mt-1">
               সকল কাস্টমারের বর্তমান বকেয়া ও অগ্রিম জমার হিসাব বিবরণী
@@ -318,35 +318,35 @@ export default function CustomerDuesPage() {
           </div>
 
           {/* ACTION BUTTONS */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <Button
               onClick={handlePrint}
-              className="bg-slate-900 hover:bg-slate-800 text-white font-bold h-11 px-5 rounded-xl shadow-md shadow-slate-900/20 active:scale-95 transition-all text-xs cursor-pointer"
+              className="bg-slate-900 hover:bg-slate-800 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-md shadow-slate-900/20 active:scale-95 transition-all text-xs cursor-pointer"
             >
-              <Printer className="w-4 h-4 mr-1.5" /> তালিকা প্রিন্ট করুন
+              <Printer className="w-4 h-4 mr-1.5" /> প্রিন্ট
             </Button>
 
             <Button
               onClick={handlePrint}
               variant="outline"
-              className="h-11 px-4 rounded-xl border-slate-300 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
+              className="h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-300 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
             >
-              <FileDown className="w-4 h-4 mr-1.5 text-rose-600" /> পিডিএফ ডাউনলোড
+              <FileDown className="w-4 h-4 mr-1.5 text-rose-600" /> পিডিএফ
             </Button>
 
             <Button
               onClick={handleExportCSV}
               variant="outline"
-              className="h-11 px-4 rounded-xl border-slate-300 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
+              className="h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-300 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4 mr-1.5 text-emerald-600" /> এক্সেল / সিএসভি
+              <FileSpreadsheet className="w-4 h-4 mr-1.5 text-emerald-600" /> এক্সেল
             </Button>
 
             <Button
               onClick={loadDuesData}
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
+              className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
               title="রিফ্রেশ করুন"
             >
               <RefreshCw className={cn("w-4 h-4", loading && "animate-spin text-blue-600")} />
@@ -355,31 +355,31 @@ export default function CustomerDuesPage() {
         </div>
 
         {/* 4 TOP SUMMARY STAT CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {/* CARD 1: মোট বাকি গ্রাহক */}
-          <Card className="bg-white border-2 border-slate-100 rounded-2xl p-4 shadow-2xs hover:border-rose-200 transition-all">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold flex-shrink-0">
-                <Users className="w-6 h-6" />
+          <Card className="bg-white border-2 border-slate-100 rounded-2xl p-3 sm:p-4 shadow-2xs hover:border-rose-200 transition-all">
+            <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold flex-shrink-0">
+                <Users className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
               </div>
-              <div>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">মোট বাকি গ্রাহক</p>
-                <h3 className="text-2xl font-black text-rose-600 mt-0.5">
-                  {toBengaliDigits(dueCustomers.length)} <span className="text-xs font-bold text-slate-400">জন</span>
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">মোট বাকি গ্রাহক</p>
+                <h3 className="text-base sm:text-2xl font-black text-rose-600 mt-0.5 truncate">
+                  {toBengaliDigits(dueCustomers.length)} <span className="text-[11px] sm:text-xs font-bold text-slate-400">জন</span>
                 </h3>
               </div>
             </div>
           </Card>
 
           {/* CARD 2: সর্বমোট বাকি */}
-          <Card className="bg-white border-2 border-slate-100 rounded-2xl p-4 shadow-2xs hover:border-rose-300 transition-all">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-rose-100/70 text-rose-700 flex items-center justify-center font-bold flex-shrink-0">
-                <Wallet className="w-6 h-6" />
+          <Card className="bg-white border-2 border-slate-100 rounded-2xl p-3 sm:p-4 shadow-2xs hover:border-rose-300 transition-all">
+            <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-rose-100/70 text-rose-700 flex items-center justify-center font-bold flex-shrink-0">
+                <Wallet className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
               </div>
-              <div>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">সর্বমোট পাওনা (বাকি)</p>
-                <h3 className="text-2xl font-black text-rose-700 mt-0.5">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">সর্বমোট পাওনা</p>
+                <h3 className="text-base sm:text-2xl font-black text-rose-700 mt-0.5 truncate">
                   ৳ {formatBnCurrency(totalDueSum)}
                 </h3>
               </div>
@@ -387,29 +387,29 @@ export default function CustomerDuesPage() {
           </Card>
 
           {/* CARD 3: অগ্রিম জমা গ্রাহক */}
-          <Card className="bg-white border-2 border-slate-100 rounded-2xl p-4 shadow-2xs hover:border-emerald-200 transition-all">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
-                <ArrowUpRight className="w-6 h-6" />
+          <Card className="bg-white border-2 border-slate-100 rounded-2xl p-3 sm:p-4 shadow-2xs hover:border-emerald-200 transition-all">
+            <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
+                <ArrowUpRight className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
               </div>
-              <div>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">অগ্রিম জমা গ্রাহক</p>
-                <h3 className="text-2xl font-black text-emerald-600 mt-0.5">
-                  {toBengaliDigits(advanceCustomers.length)} <span className="text-xs font-bold text-slate-400">জন</span>
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">অগ্রিম গ্রাহক</p>
+                <h3 className="text-base sm:text-2xl font-black text-emerald-600 mt-0.5 truncate">
+                  {toBengaliDigits(advanceCustomers.length)} <span className="text-[11px] sm:text-xs font-bold text-slate-400">জন</span>
                 </h3>
               </div>
             </div>
           </Card>
 
           {/* CARD 4: সর্বমোট অগ্রিম জমা */}
-          <Card className="bg-white border-2 border-slate-100 rounded-2xl p-4 shadow-2xs hover:border-emerald-300 transition-all">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100/70 text-emerald-700 flex items-center justify-center font-bold flex-shrink-0">
-                <Receipt className="w-6 h-6" />
+          <Card className="bg-white border-2 border-slate-100 rounded-2xl p-3 sm:p-4 shadow-2xs hover:border-emerald-300 transition-all">
+            <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-100/70 text-emerald-700 flex items-center justify-center font-bold flex-shrink-0">
+                <Receipt className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
               </div>
-              <div>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">মোট অগ্রিম জমা</p>
-                <h3 className="text-2xl font-black text-emerald-700 mt-0.5">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">মোট অগ্রিম জমা</p>
+                <h3 className="text-base sm:text-2xl font-black text-emerald-700 mt-0.5 truncate">
                   ৳ {formatBnCurrency(totalAdvanceSum)}
                 </h3>
               </div>
@@ -498,7 +498,73 @@ export default function CustomerDuesPage() {
         {/* DATA TABLE CONTAINER */}
         <Card className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            {/* Mobile Card List (md:hidden) */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {loading ? (
+                <div className="text-center py-16 text-slate-400 font-bold text-sm">লোড হচ্ছে...</div>
+              ) : displayedCustomers.length === 0 ? (
+                <div className="text-center py-16 text-slate-400">
+                  <Receipt className="w-10 h-10 mx-auto mb-2 opacity-20" />
+                  <p className="font-bold text-sm">কোনো রেকর্ড পাওয়া যায়নি</p>
+                </div>
+              ) : (
+                paginatedCustomers.map((c, idx) => (
+                  <div key={c.id} className="p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-mono font-bold text-slate-400">
+                            #{toBengaliDigits(startIndex + idx + 1)}
+                          </span>
+                          <span className="font-black text-slate-900 text-sm truncate">{c.name}</span>
+                        </div>
+                        {c.businessName && c.businessName !== c.name && (
+                          <p className="text-[11px] text-slate-500 font-semibold truncate">{c.businessName}</p>
+                        )}
+                      </div>
+                      <div className="text-right flex-shrink-0 font-mono font-black text-sm">
+                        {c.dueAmount > 0 ? (
+                          <span className="text-rose-600">৳ {formatBnCurrency(c.dueAmount)}</span>
+                        ) : c.advanceAmount > 0 ? (
+                          <span className="text-emerald-600">৳ {formatBnCurrency(c.advanceAmount)} (জমা)</span>
+                        ) : (
+                          <span className="text-slate-400">০.০০</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                      <span className="truncate">{c.address || 'ঠিকানা নেই'}</span>
+                      <span className="font-mono font-bold text-slate-800 flex-shrink-0">
+                        {toBengaliDigits(c.phone)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      {c.dueAmount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenWaive(c)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold text-xs transition-colors border border-rose-200/80 cursor-pointer active:scale-95"
+                        >
+                          <DollarSign className="w-3.5 h-3.5 text-rose-600" />
+                          <span>মওকুফ</span>
+                        </button>
+                      )}
+                      <Link
+                        href={`/customers/${c.id}`}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-xs transition-colors border border-blue-200/70 active:scale-95"
+                      >
+                        <Eye className="w-3.5 h-3.5" /> লেজার দেখুন
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table (hidden md:block) */}
+            <div className="hidden md:block overflow-x-auto">
               <Table>
                 <TableHeader className="bg-slate-50 border-b border-slate-200 text-slate-700">
                   <TableRow>
@@ -730,6 +796,7 @@ export default function CustomerDuesPage() {
           </div>
 
           {/* TABLE: BAKI LIST */}
+          <div className="overflow-x-auto">
           <table 
             style={{ 
               width: '100%', 
@@ -816,6 +883,7 @@ export default function CustomerDuesPage() {
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
 
         {/* ========================================================= */}

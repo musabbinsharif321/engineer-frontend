@@ -1999,18 +1999,18 @@ function InvoicesContent() {
             </div>
           )}
         {/* Top Title & Header Action */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
           <div>
-            <h2 className="text-3xl font-black text-slate-900 font-bengali flex items-center gap-2">
-              <Receipt className="w-8 h-8 text-emerald-600" /> বিক্রয় চালান ও নগদ ক্যাশ ড্যাশবোর্ড
+            <h2 className="text-xl md:text-3xl font-black text-slate-900 font-bengali flex items-center gap-2">
+              <Receipt className="w-6 h-6 md:w-8 md:h-8 text-emerald-600 shrink-0" /> বিক্রয় চালান ও নগদ ক্যাশ ড্যাশবোর্ড
             </h2>
-            <p className="text-slate-500 font-bengali mt-1">চুড়ান্ত চালানের তালিকা, নগদ প্রাপ্তি ও বকেয়া চালানের হিসাব</p>
+            <p className="text-xs md:text-base text-slate-500 font-bengali mt-0.5 md:mt-1">চুড়ান্ত চালানের তালিকা, নগদ প্রাপ্তি ও বকেয়া চালানের হিসাব</p>
           </div>
           
           {canCreateInvoice && (
             <Button 
               onClick={() => { resetCreateForm(); setIsCreateInvoiceOpen(true); }}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bengali h-12 px-6 rounded-md font-bold shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer"
+              className="w-full md:w-auto justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-bengali h-11 md:h-12 px-5 md:px-6 rounded-xl md:rounded-md font-bold shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer"
             >
               <Plus className="w-5 h-5 mr-2" />সরাসরি চালান তৈরি করুন
             </Button>
@@ -2018,20 +2018,20 @@ function InvoicesContent() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-6">
           {[
             { label: 'মোট ইনভয়েস বিক্রয়', value: `৳ ${toBengaliDigits(totalSales.toLocaleString('en-IN'))}`, icon: Receipt, color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-100' },
             { label: 'মোট ক্যাশ প্রাপ্তি', value: `৳ ${toBengaliDigits(totalPaid.toLocaleString('en-IN'))}`, icon: Banknote, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-100' },
             { label: 'মোট বকেয়া চালান', value: `৳ ${toBengaliDigits(totalDue.toLocaleString('en-IN'))}`, icon: AlertCircle, color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-100' },
           ].map((s, i) => (
-            <Card key={i} className={cn("border-2 shadow-sm rounded-md transition-all hover:shadow-md", s.border, s.bg)}>
-              <CardContent className="p-6 flex items-center gap-4">
-                <div className={cn("w-12 h-12 rounded-md flex items-center justify-center bg-white shadow-sm", s.color)}>
-                  <s.icon className="w-6 h-6" />
+            <Card key={i} className={cn("border-2 shadow-sm rounded-2xl md:rounded-md transition-all hover:shadow-md", i === 0 && "col-span-2 md:col-span-1", s.border, s.bg)}>
+              <CardContent className="p-3.5 md:p-6 flex items-center gap-3 md:gap-4 min-w-0">
+                <div className={cn("w-9 h-9 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-white shadow-sm shrink-0", s.color)}>
+                  <s.icon className="w-4.5 h-4.5 md:w-6 md:h-6" />
                 </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-widest font-black text-slate-500 font-bengali opacity-80">{s.label}</p>
-                  <p className={cn("text-2xl font-black font-bengali mt-0.5", s.color)}>{s.value}</p>
+                <div className="min-w-0">
+                  <p className="text-[10px] md:text-[11px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 font-bengali opacity-80 truncate">{s.label}</p>
+                  <p className={cn("text-base md:text-2xl font-black font-bengali mt-0.5 truncate", s.color)}>{s.value}</p>
                 </div>
               </CardContent>
             </Card>
@@ -3170,8 +3170,72 @@ function InvoicesContent() {
                       )}
                     </div>
 
-                    {/* Table matching screenshot columns */}
-                    <div className="border border-slate-200 rounded-md overflow-x-auto">
+                    {/* Mobile POS Cart Cards (md:hidden) */}
+                    <div className="md:hidden space-y-2.5">
+                      {cart.length === 0 ? (
+                        <div className="border border-dashed border-slate-200 rounded-2xl py-8 px-4 text-center text-xs text-slate-400 font-semibold bg-slate-50/50">
+                          কার্ট খালি। উপর থেকে পণ্য নির্বাচন করে যোগ করুন।
+                        </div>
+                      ) : (
+                        cart.map((item, idx) => {
+                          const parsed = parseProductDetails(item);
+                          return (
+                            <div
+                              key={item.id ? `${item.id}-${idx}` : `${item.name}-${idx}`}
+                              className="p-3 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-2.5"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-xs font-black text-slate-900 leading-snug">
+                                    {toBengaliDigits(idx + 1)}. {item.name || parsed.categoryName}
+                                  </p>
+                                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                    {parsed.brandName && (
+                                      <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">
+                                        {parsed.brandName}
+                                      </span>
+                                    )}
+                                    {(item.category || parsed.sizeName) && (
+                                      <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-bold border border-amber-200/70">
+                                        {item.category || parsed.sizeName}
+                                      </span>
+                                    )}
+                                    <span className="text-[11px] font-semibold text-slate-500">
+                                      @ ৳{toBengaliDigits((item.price || 0).toLocaleString('en-IN'))}
+                                    </span>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveCartItem(item.id, idx)}
+                                  className="p-1.5 text-rose-500 bg-rose-50 hover:bg-rose-100 rounded-xl cursor-pointer transition-colors shrink-0"
+                                  title="আইটেম বাদ দিন"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                <CartItemQtyInput
+                                  value={item.quantity}
+                                  unit={item.unit}
+                                  onChange={(val) => handleUpdateCartQty(item.id || idx, val, idx)}
+                                />
+                                <div className="text-right">
+                                  <span className="text-[10px] text-slate-400 font-semibold block">মোট মূল্য</span>
+                                  <span className="text-sm font-black text-slate-900">
+                                    ৳{toBengaliDigits(((item.price || 0) * item.quantity).toLocaleString('en-IN'))}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {/* Desktop Table matching screenshot columns */}
+                    <div className="hidden md:block border border-slate-200 rounded-md overflow-x-auto">
                       <Table>
                         <TableHeader className="bg-slate-50">
                           <TableRow className="text-[11px]">
@@ -3262,7 +3326,7 @@ function InvoicesContent() {
                         মোট বিল, ছাড় ও অতিরিক্ত খরচ
                       </Label>
 
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="space-y-1">
                           <Label className="text-[11px] font-bold text-slate-600">ছাড়ের ধরণ</Label>
                           <Select value={discountType} onValueChange={(v: any) => setDiscountType(v)}>

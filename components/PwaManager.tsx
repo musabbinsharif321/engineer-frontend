@@ -103,7 +103,7 @@ export function PwaManager() {
     <>
       {/* 1. Success message after installation */}
       {isInstalled && (
-        <div className="fixed bottom-6 right-6 z-50 bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-5 font-bengali border border-emerald-500">
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 md:bottom-6 md:right-6 z-50 bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-5 font-bengali border border-emerald-500">
           <CheckCircle2 className="w-5 h-5 text-white" />
           <div>
             <p className="font-bold text-sm">অ্যাপ সফলভাবে ইনস্টল হয়েছে!</p>
@@ -114,7 +114,7 @@ export function PwaManager() {
 
       {/* 2. Floating Quick Install Button / Toast if prompt is available or on iPhone/iPad */}
       {(deferredPrompt || isIosDevice) && !isDismissed && (
-        <div className="fixed bottom-5 right-5 z-40 max-w-sm w-[calc(100vw-2.5rem)] sm:w-auto bg-gradient-to-r from-amber-900 to-slate-900 text-white p-4 rounded-2xl shadow-2xl border border-amber-500/30 font-bengali animate-in fade-in slide-in-from-bottom-4">
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 md:bottom-5 md:right-5 z-40 max-w-sm w-[calc(100vw-1.5rem)] sm:w-auto bg-gradient-to-r from-amber-900 to-slate-900 text-white p-4 rounded-2xl shadow-2xl border border-amber-500/30 font-bengali animate-in fade-in slide-in-from-bottom-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -132,6 +132,11 @@
   button, a, [role="button"] {
     touch-action: manipulation;
   }
+  @media (max-width: 767px) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+  }
 
   /* Chrome, Safari, Edge, Opera: Hide number input spinner arrows */
   input::-webkit-outer-spin-button,

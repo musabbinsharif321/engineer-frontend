@@ -4,9 +4,10 @@ import { ReactNode, useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
+import { MobileAppMenuSheet } from './MobileAppMenuSheet';
 import { api, TransactionData } from '@/lib/api';
 import { Button } from './ui/button';
-import { HardHat, Truck, Search, Bell, Landmark, CheckCircle2, Calendar, FileText, ShoppingCart, ArrowRight, NotebookPen, Plus, Trash2, X, Info, Menu, LayoutDashboard, Receipt, ArrowRightLeft } from 'lucide-react';
+import { HardHat, Truck, Search, Bell, Landmark, CheckCircle2, Calendar, FileText, ShoppingCart, ArrowRight, NotebookPen, Plus, Trash2, X, Info, Menu, LayoutDashboard, Receipt, ArrowRightLeft, LayoutGrid } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
@@ -1240,7 +1241,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="relative flex min-h-screen bg-[#faf8f5] text-[#2e2316] font-sans antialiased selection:bg-[#b88e2d] selection:text-white overflow-x-hidden">
       {isImpersonating && (
-        <div className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-3 rounded-2xl border border-amber-300 bg-slate-900 px-4 py-2.5 text-white shadow-xl font-bengali max-w-[95vw]">
+        <div className="hidden md:flex fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] items-center gap-3 rounded-2xl border border-amber-300 bg-slate-900 px-4 py-2.5 text-white shadow-xl font-bengali max-w-[95vw]">
           <span className="text-xs font-bold truncate">
             ডেভেলপার মোড: <span className="text-amber-300">{user?.shop?.name || 'ক্লায়েন্ট দোকান'}</span>
           </span>
@@ -1259,9 +1260,12 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-gradient-to-br from-[#d4af37]/15 via-[#b88e2d]/5 to-transparent rounded-full blur-3xl pointer-events-none z-0" />
       <div className="fixed bottom-0 left-0 w-[700px] h-[700px] bg-gradient-to-tr from-[#8c6b1c]/10 via-[#c59b27]/5 to-transparent rounded-full blur-3xl pointer-events-none z-0" />
 
-      {/* Sidebar Component */}
+      {/* Desktop Sidebar Component */}
       <Suspense fallback={null}>
-        <Sidebar mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
+        <div className="hidden md:block">
+          <Sidebar mobileOpen={false} onCloseMobile={() => setMobileMenuOpen(false)} />
+        </div>
+        <MobileAppMenuSheet open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
       </Suspense>
 
       {/* Main Wrapper */}
@@ -1297,7 +1301,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {/* Shipping Charges Drawer Trigger */}
             <button
               onClick={() => setShowShippingDrawer(!showShippingDrawer)}
-              className="relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-blue-50 md:border md:border-slate-200 hover:border-blue-300 rounded-xl transition-all flex items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs cursor-pointer"
+              className="hidden sm:flex relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-blue-50 md:border md:border-slate-200 hover:border-blue-300 rounded-xl transition-all items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs cursor-pointer"
               title="গাড়ি ভাড়া খাতা (ট্রাক / পরিবহন খরচ)"
             >
               <Truck className="h-4.5 w-4.5 text-blue-600" />
@@ -1312,7 +1316,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {/* Labor Charges Drawer Trigger */}
             <button
               onClick={() => setShowLaborDrawer(!showLaborDrawer)}
-              className="relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-amber-50 md:border md:border-slate-200 hover:border-amber-300 rounded-xl transition-all flex items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs cursor-pointer"
+              className="hidden sm:flex relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-amber-50 md:border md:border-slate-200 hover:border-amber-300 rounded-xl transition-all items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs cursor-pointer"
               title="লেবার খরচ খাতা (আনলোডিং / শ্রমিক মজুরি)"
             >
               <HardHat className="h-4.5 w-4.5 text-amber-600" />
@@ -1341,7 +1345,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {/* Hawlat Drawer Trigger */}
             <button
               onClick={() => setShowHawlatDrawer(!showHawlatDrawer)}
-              className="relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-emerald-50 md:border md:border-slate-200 hover:border-emerald-300 rounded-xl transition-all flex items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs"
+              className="hidden sm:flex relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-emerald-50 md:border md:border-slate-200 hover:border-emerald-300 rounded-xl transition-all items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs"
               title="হাওলাত খাতা (নোট মেমো)"
             >
               <NotebookPen className="h-4.5 w-4.5 text-emerald-600" />
@@ -1395,8 +1399,24 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
+        {/* Mobile Impersonation Top Strip (never overlaps bottom nav, chatbot, or page inputs) */}
+        {isImpersonating && (
+          <div className="md:hidden bg-slate-900 border-b border-amber-400/40 px-3 py-1.5 text-white flex items-center justify-between gap-2 font-bengali print:hidden">
+            <span className="text-[11px] font-bold truncate">
+              🛠️ ডেভেলপার: <span className="text-amber-300">{user?.shop?.name || 'ক্লায়েন্ট দোকান'}</span>
+            </span>
+            <button
+              type="button"
+              onClick={exitImpersonation}
+              className="shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-[10px] font-black text-slate-950 active:scale-95 transition cursor-pointer"
+            >
+              সুপার অ্যাডমিন →
+            </button>
+          </div>
+        )}
+
         {/* Page Content Container - Widescreen Optimized with mobile bottom-nav safe padding */}
-        <main className="flex-1 p-3 sm:p-4 md:p-6 pb-24 md:pb-6 w-full max-w-[1700px] mx-auto min-w-0">
+        <main className="flex-1 p-3 sm:p-4 md:p-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6 w-full max-w-[1700px] mx-auto min-w-0">
           {user?.shop?.plan_type === 'trial' && user.shop.is_subscription_valid && !isDeveloper && (
             <div className="mb-3 rounded-2xl bg-amber-50 border border-amber-200/80 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bengali print:hidden">
               <span className="font-bold text-amber-900">
@@ -1449,17 +1469,20 @@ export function Shell({ children }: { children: ReactNode }) {
         {/* Mobile App Bottom Navigation Bar */}
         <nav
           aria-label="Mobile navigation"
-          className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white/95 backdrop-blur-lg border-t border-[#e8dfd0] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)] print:hidden font-bengali"
+          className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white/95 backdrop-blur-xl border-t border-[#e5dac8] shadow-[0_-8px_28px_rgba(15,41,58,0.08)] pb-[env(safe-area-inset-bottom)] print:hidden font-bengali"
         >
-          <div className="grid grid-cols-5 h-16 items-center px-1">
+          <div className="grid grid-cols-5 h-[62px] items-center px-1.5">
             <Link
               href="/"
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all active:scale-95",
-                pathname === '/' ? "text-[#9a741c] font-black" : "text-slate-500 font-semibold"
+                "relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all active:scale-92",
+                pathname === '/' ? "text-[#8c6b1c] font-black" : "text-slate-500 font-semibold"
               )}
             >
-              <div className={cn("p-1 rounded-lg transition-colors", pathname === '/' && "bg-amber-100/80")}>
+              {pathname === '/' && (
+                <span className="absolute top-0 w-6 h-0.5 rounded-full bg-[#b88e2d]" />
+              )}
+              <div className={cn("px-2.5 py-1 rounded-xl transition-colors", pathname === '/' && "bg-amber-100/85")}>
                 <LayoutDashboard className="w-5 h-5" />
               </div>
               <span className="text-[10px] leading-none">হোম</span>
@@ -1468,11 +1491,14 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link
               href="/invoices"
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all active:scale-95",
-                pathname?.startsWith('/invoices') || pathname?.startsWith('/orders') || pathname?.startsWith('/pos') ? "text-[#9a741c] font-black" : "text-slate-500 font-semibold"
+                "relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all active:scale-92",
+                pathname?.startsWith('/invoices') || pathname?.startsWith('/orders') || pathname?.startsWith('/pos') ? "text-[#8c6b1c] font-black" : "text-slate-500 font-semibold"
               )}
             >
-              <div className={cn("p-1 rounded-lg transition-colors", (pathname?.startsWith('/invoices') || pathname?.startsWith('/orders') || pathname?.startsWith('/pos')) && "bg-amber-100/80")}>
+              {(pathname?.startsWith('/invoices') || pathname?.startsWith('/orders') || pathname?.startsWith('/pos')) && (
+                <span className="absolute top-0 w-6 h-0.5 rounded-full bg-[#b88e2d]" />
+              )}
+              <div className={cn("px-2.5 py-1 rounded-xl transition-colors", (pathname?.startsWith('/invoices') || pathname?.startsWith('/orders') || pathname?.startsWith('/pos')) && "bg-amber-100/85")}>
                 <Receipt className="w-5 h-5" />
               </div>
               <span className="text-[10px] leading-none">বিক্রয়</span>
@@ -1481,13 +1507,15 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link
               href="/purchases"
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-all active:scale-95",
-                pathname?.startsWith('/purchases') ? "text-[#9a741c] font-black" : "text-slate-600 font-bold"
+                "flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl transition-all active:scale-92",
+                pathname?.startsWith('/purchases') ? "text-[#8c6b1c] font-black" : "text-slate-600 font-bold"
               )}
             >
               <div className={cn(
                 "w-12 h-12 -mt-6 rounded-full flex items-center justify-center shadow-lg border-4 border-[#faf8f5] transition-all",
-                "bg-gradient-to-br from-[#8c6b1c] via-[#b88e2d] to-[#d4af37] text-white shadow-amber-600/30"
+                pathname?.startsWith('/purchases')
+                  ? "bg-gradient-to-br from-[#0f293a] via-[#1c3b4d] to-[#8c6b1c] text-white shadow-slate-900/30 scale-105"
+                  : "bg-gradient-to-br from-[#8c6b1c] via-[#b88e2d] to-[#d4af37] text-white shadow-amber-600/30"
               )}>
                 <Truck className="w-5 h-5" />
               </div>
@@ -1497,11 +1525,14 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link
               href="/transactions"
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all active:scale-95",
-                pathname?.startsWith('/transactions') ? "text-[#9a741c] font-black" : "text-slate-500 font-semibold"
+                "relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all active:scale-92",
+                pathname?.startsWith('/transactions') ? "text-[#8c6b1c] font-black" : "text-slate-500 font-semibold"
               )}
             >
-              <div className={cn("p-1 rounded-lg transition-colors", pathname?.startsWith('/transactions') && "bg-amber-100/80")}>
+              {pathname?.startsWith('/transactions') && (
+                <span className="absolute top-0 w-6 h-0.5 rounded-full bg-[#b88e2d]" />
+              )}
+              <div className={cn("px-2.5 py-1 rounded-xl transition-colors", pathname?.startsWith('/transactions') && "bg-amber-100/85")}>
                 <ArrowRightLeft className="w-5 h-5" />
               </div>
               <span className="text-[10px] leading-none">লেনদেন</span>
@@ -1511,14 +1542,17 @@ export function Shell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all active:scale-95 cursor-pointer",
-                mobileMenuOpen ? "text-[#9a741c] font-black" : "text-slate-500 font-semibold"
+                "relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all active:scale-92 cursor-pointer",
+                mobileMenuOpen ? "text-[#8c6b1c] font-black" : "text-slate-500 font-semibold"
               )}
             >
-              <div className={cn("p-1 rounded-lg transition-colors", mobileMenuOpen && "bg-amber-100/80")}>
-                <Menu className="w-5 h-5" />
+              {mobileMenuOpen && (
+                <span className="absolute top-0 w-6 h-0.5 rounded-full bg-[#b88e2d]" />
+              )}
+              <div className={cn("px-2.5 py-1 rounded-xl transition-colors", mobileMenuOpen && "bg-amber-100/85")}>
+                <LayoutGrid className="w-5 h-5" />
               </div>
-              <span className="text-[10px] leading-none">মেনু</span>
+              <span className="text-[10px] leading-none">সব মেনু</span>
             </button>
           </div>
         </nav>

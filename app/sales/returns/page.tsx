@@ -763,10 +763,10 @@ export default function SalesReturnsPage() {
           )}
           
           {/* Top Title & Header Action */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
             <div>
-              <h2 className="text-2xl font-black text-slate-900 flex items-center gap-2">
-                <RotateCcw className="w-7 h-7 text-blue-600" /> বিক্রয় ফেরত (Sales Return) ড্যাশবোর্ড
+              <h2 className="text-lg md:text-2xl font-black text-slate-900 flex items-center gap-2">
+                <RotateCcw className="w-6 h-6 md:w-7 md:h-7 text-blue-600 shrink-0" /> বিক্রয় ফেরত (Sales Return) ড্যাশবোর্ড
               </h2>
               <p className="text-slate-500 text-xs mt-0.5">পণ্য ফেরত, স্টক পুনঃসংযোজন ও কাস্টমার বকেয়া সামঞ্জস্যের হিসাব</p>
             </div>
@@ -785,7 +785,7 @@ export default function SalesReturnsPage() {
                   setBankAccountId('');
                   setIsOpen(true);
                 }}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-bengali h-10 px-5 rounded-md font-bold shadow-md shadow-blue-600/20 active:scale-95 transition-all text-xs cursor-pointer"
+                className="w-full md:w-auto justify-center bg-blue-600 hover:bg-blue-700 text-white font-bengali h-10 px-5 rounded-xl md:rounded-md font-bold shadow-md shadow-blue-600/20 active:scale-95 transition-all text-xs cursor-pointer"
               >
                 <Plus className="w-4 h-4 mr-1.5" />নতুন বিক্রয় রিটার্ন তৈরি করুন
               </Button>
@@ -793,27 +793,27 @@ export default function SalesReturnsPage() {
           </div>
 
           {/* Summary Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card className="border border-slate-200/80 shadow-2xs rounded-md bg-white">
-              <CardContent className="p-4 flex items-center gap-4">
-                <div className="w-11 h-11 rounded-md flex items-center justify-center bg-blue-50 text-blue-600 shrink-0">
-                  <Package className="w-5 h-5" />
+          <div className="grid grid-cols-2 md:grid-cols-2 gap-2.5 md:gap-4">
+            <Card className="border border-slate-200/80 shadow-2xs rounded-2xl md:rounded-md bg-white">
+              <CardContent className="p-3 md:p-4 flex items-center gap-2.5 md:gap-4 min-w-0">
+                <div className="w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-md flex items-center justify-center bg-blue-50 text-blue-600 shrink-0">
+                  <Package className="w-4.5 h-4.5 md:w-5 md:h-5" />
                 </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-widest font-black text-slate-500">মোট সেলস রিটার্ন সংখ্যা</p>
-                  <p className="text-xl font-black mt-0.5 text-slate-900">{returns.length} টি</p>
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 truncate">মোট সেলস রিটার্ন</p>
+                  <p className="text-base md:text-xl font-black mt-0.5 text-slate-900 truncate">{returns.length} টি</p>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="border border-slate-200/80 shadow-2xs rounded-md bg-white">
-              <CardContent className="p-4 flex items-center gap-4">
-                <div className="w-11 h-11 rounded-md flex items-center justify-center bg-rose-50 text-rose-600 shrink-0">
-                  <DollarSign className="w-5 h-5" />
+            <Card className="border border-slate-200/80 shadow-2xs rounded-2xl md:rounded-md bg-white">
+              <CardContent className="p-3 md:p-4 flex items-center gap-2.5 md:gap-4 min-w-0">
+                <div className="w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-md flex items-center justify-center bg-rose-50 text-rose-600 shrink-0">
+                  <DollarSign className="w-4.5 h-4.5 md:w-5 md:h-5" />
                 </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-widest font-black text-slate-500">মোট ফেরত মূল্য (রিফান্ড / বকেয়া এডজাস্ট)</p>
-                  <p className="text-xl font-black mt-0.5 text-rose-600">৳ {totalRefundAmountSum.toLocaleString()}</p>
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 truncate">মোট ফেরত মূল্য</p>
+                  <p className="text-base md:text-xl font-black mt-0.5 text-rose-600 truncate">৳ {totalRefundAmountSum.toLocaleString()}</p>
                 </div>
               </CardContent>
             </Card>
@@ -945,6 +945,94 @@ export default function SalesReturnsPage() {
           {/* TABLE OF RETURNS */}
           <Card className="border border-slate-200/80 shadow-2xs rounded-md bg-white overflow-hidden">
             <CardContent className="p-0">
+              {/* Mobile Card List (md:hidden) */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {loading ? (
+                  <div className="text-center py-12 text-slate-500 text-xs font-bold">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
+                    রিটার্ন তালিকা লোড হচ্ছে...
+                  </div>
+                ) : filteredReturns.length === 0 ? (
+                  <div className="text-center py-12 text-slate-400 text-xs font-bold">
+                    কোনো বিক্রয় ফেরত রেকর্ড পাওয়া যায়নি।
+                  </div>
+                ) : (
+                  paginatedReturns.map((r) => (
+                    <div
+                      key={r.id}
+                      onClick={() => setSelectedReturn(r)}
+                      className="p-3.5 space-y-2.5 active:bg-blue-50/50 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono text-[10px] text-blue-600 font-bold bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                              #{r.id.slice(0, 8).toUpperCase()}
+                            </span>
+                            <span className="text-[11px] font-bold text-slate-500">{formatDate(r.createdAt)}</span>
+                          </div>
+                          <p className="font-black text-slate-900 text-sm mt-1 truncate">{r.customerName}</p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                          {r.status === 'pending' || r.status === 'draft' || r.status === 'অপেক্ষমান' ? (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                              অপেক্ষমান
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              অনুমোদিত
+                            </span>
+                          )}
+                          <TableRowActionMenu
+                            onView={() => setSelectedReturn(r)}
+                            onPrint={() => handleDirectPrintReturn(r)}
+                            onEdit={() => handleEditReturn(r)}
+                            onDelete={() => { setDeletingReturn(r); setIsDeleteDialogOpen(true); }}
+                            onApprove={canApproveInvoice ? () => handleApproveReturn(r) : undefined}
+                            isPending={r.status === 'pending' || r.status === 'draft' || r.status === 'অপেক্ষমান'}
+                            canEdit={canEditInvoice}
+                            canDelete={canDeleteInvoice}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="bg-slate-50/80 rounded-xl p-2.5 space-y-1 border border-slate-100">
+                        {r.returnedItems.map((item, idx) => (
+                          <div key={idx} className="text-xs font-bold text-rose-600">
+                            • ফেরত: {item.name} ({item.quantity} {item.unit})
+                          </div>
+                        ))}
+                        {r.newTakenItems && r.newTakenItems.length > 0 && r.newTakenItems.map((item, idx) => (
+                          <div key={idx} className="text-xs font-bold text-emerald-700">
+                            + নতুন: {item.name} ({item.quantity} {item.unit})
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
+                        <div>
+                          {r.dueAdjusted > 0 && (
+                            <span className="font-bold text-blue-700 mr-2">বকেয়া কাটা: ৳ {r.dueAdjusted.toLocaleString()}</span>
+                          )}
+                          {r.cashRefundPaid > 0 && (
+                            <span className="font-bold text-rose-600">ক্যাশ ফেরত: ৳ {r.cashRefundPaid.toLocaleString()}</span>
+                          )}
+                          {r.dueAdjusted === 0 && r.cashRefundPaid === 0 && (
+                            <span className="font-bold text-emerald-600">সমপরিমাণ অ্যাডজাস্ট</span>
+                          )}
+                        </div>
+                        <span className="font-black text-rose-600 text-sm">
+                          ৳ {(r.totalReturnValue || r.netRefundValue || 0).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Desktop Table (hidden md:block) */}
+              <div className="hidden md:block">
               <Table>
                 <TableHeader className="bg-slate-50/70 border-b border-slate-200">
                   <TableRow>
@@ -1060,6 +1148,7 @@ export default function SalesReturnsPage() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             </CardContent>
 
             {/* PAGINATION FOOTER NAVBAR */}
@@ -1396,8 +1485,8 @@ export default function SalesReturnsPage() {
                       </div>
 
                       {/* Return Table & Inline Item Editor */}
-                      <div className="border border-slate-200 rounded-xl overflow-hidden mt-4 bg-white shadow-2xs">
-                        <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                      <div className="border border-slate-200 rounded-xl overflow-x-auto mt-4 bg-white shadow-2xs">
+                        <div className="bg-slate-50 px-3 sm:px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-1.5">
                           <div className="flex items-center gap-2">
                             <span className="font-black text-slate-900 text-xs flex items-center gap-1.5">
                               <RotateCcw className="w-4 h-4 text-rose-600" />
@@ -1693,7 +1782,7 @@ export default function SalesReturnsPage() {
                       </div>
 
                       {/* New Taken Table */}
-                      <div className="border border-slate-200 rounded-md overflow-hidden">
+                      <div className="border border-slate-200 rounded-md overflow-x-auto">
                         <Table>
                           <TableHeader className="bg-emerald-50/50 text-slate-700 text-xs">
                             <TableRow>

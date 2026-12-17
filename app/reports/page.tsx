@@ -1030,7 +1030,7 @@ function MasterReportsContent() {
         </div>
 
         {/* TOP TABS NAVIGATION */}
-        <div className="bg-slate-100/90 p-1.5 rounded-2xl flex flex-wrap gap-1 border border-slate-200/80">
+        <div className="bg-slate-100/90 p-1.5 rounded-2xl flex flex-nowrap md:flex-wrap overflow-x-auto custom-scrollbar gap-1 border border-slate-200/80">
           {[
             { id: 'hub', label: 'সকল রিপোর্ট হাব', icon: Layers },
             { id: 'sales', label: 'বিক্রয় ও লাভ', icon: ShoppingBag },
@@ -1047,7 +1047,7 @@ function MasterReportsContent() {
                 key={tab.id}
                 onClick={() => handleTabChange(tab.id)}
                 className={cn(
-                  "flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer select-none",
+                  "flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer select-none whitespace-nowrap shrink-0",
                   isActive
                     ? "bg-white text-orange-600 shadow-sm shadow-slate-200"
                     : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
@@ -1093,7 +1093,7 @@ function MasterReportsContent() {
             </div>
 
             {/* Custom Range Inputs */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-xl border border-slate-200">
                 <span className="text-[11px] font-bold text-slate-400">শুরু:</span>
                 <input

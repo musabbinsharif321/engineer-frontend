@@ -2,7 +2,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { X, Send, Trash2, ArrowRight, Loader2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, Send, Trash2, ArrowRight, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ChatMessage {
@@ -12,7 +13,20 @@ interface ChatMessage {
   suggestedRoute?: { label: string; href: string } | null;
 }
 
-function HtsAssistantAvatar({ className = 'w-7 h-7' }: { className?: string }) {
+const QUICK_PROMPTS = [
+  'নতুন বিক্রয় মেমো কিভাবে তৈরি করবো?',
+  'কাস্টমারের বকেয়া কিভাবে দেখবো?',
+  'লো-স্টক পণ্য কোথায় দেখবো?',
+  'খরচের হিসাব কিভাবে যোগ করবো?',
+];
+
+function HtsAssistantAvatar({
+  className = 'w-7 h-7',
+  animated = false,
+}: {
+  className?: string;
+  animated?: boolean;
+}) {
   return (
     <svg
       viewBox="0 0 64 64"
@@ -25,7 +39,19 @@ function HtsAssistantAvatar({ className = 'w-7 h-7' }: { className?: string }) {
       <circle cx="32" cy="32" r="30" fill="url(#htsBotBg)" stroke="#FDE68A" strokeWidth="2.5" />
       {/* Antenna */}
       <line x1="32" y1="8" x2="32" y2="15" stroke="#FCD34D" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="32" cy="7" r="3" fill="#34D399" />
+      {animated ? (
+        <motion.circle
+          cx="32"
+          cy="7"
+          r="3"
+          fill="#34D399"
+          animate={{ scale: [1, 1.3, 1], opacity: [0.85, 1, 0.85] }}
+          transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+          style={{ transformOrigin: '32px 7px' }}
+        />
+      ) : (
+        <circle cx="32" cy="7" r="3" fill="#34D399" />
+      )}
       {/* Headset band & earpieces */}
       <path d="M13 33C13 22.5 21.5 14 32 14C42.5 14 51 22.5 51 33" stroke="#E2E8F0" strokeWidth="3" strokeLinecap="round" />
       <rect x="9" y="29" width="6" height="12" rx="3" fill="#F59E0B" />
@@ -35,8 +61,33 @@ function HtsAssistantAvatar({ className = 'w-7 h-7' }: { className?: string }) {
       {/* Screen / Visor */}
       <rect x="20" y="24" width="24" height="13" rx="6" fill="#0F172A" />
       {/* Friendly Eyes */}
-      <circle cx="27" cy="30.5" r="2.4" fill="#38BDF8" />
-      <circle cx="37" cy="30.5" r="2.4" fill="#38BDF8" />
+      {animated ? (
+        <>
+          <motion.circle
+            cx="27"
+            cy="30.5"
+            r="2.4"
+            fill="#38BDF8"
+            animate={{ scaleY: [1, 1, 0.12, 1] }}
+            transition={{ duration: 3.6, repeat: Infinity, times: [0, 0.92, 0.96, 1], ease: 'easeInOut' }}
+            style={{ transformOrigin: '27px 30.5px' }}
+          />
+          <motion.circle
+            cx="37"
+            cy="30.5"
+            r="2.4"
+            fill="#38BDF8"
+            animate={{ scaleY: [1, 1, 0.12, 1] }}
+            transition={{ duration: 3.6, repeat: Infinity, times: [0, 0.92, 0.96, 1], ease: 'easeInOut' }}
+            style={{ transformOrigin: '37px 30.5px' }}
+          />
+        </>
+      ) : (
+        <>
+          <circle cx="27" cy="30.5" r="2.4" fill="#38BDF8" />
+          <circle cx="37" cy="30.5" r="2.4" fill="#38BDF8" />
+        </>
+      )}
       {/* Friendly Smile */}
       <path d="M27 41.5C29 43.2 35 43.2 37 41.5" stroke="#B88E2D" strokeWidth="2.4" strokeLinecap="round" />
       {/* Mic boom */}
@@ -63,20 +114,22 @@ export function ErpAssistantWidget() {
 
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
     }
   }, [messages, isLoading, isOpen]);
 
   useEffect(() => {
     if (isOpen) {
-      const t = setTimeout(() => inputRef.current?.focus(), 120);
+      const t = setTimeout(() => inputRef.current?.focus(), 180);
       return () => clearTimeout(t);
     }
   }, [isOpen]);
 
-  const handleSend = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const trimmed = input.trim();
+  const sendMessage = async (text: string) => {
+    const trimmed = text.trim();
     if (!trimmed || isLoading) return;
 
     const userMsg: ChatMessage = {
@@ -128,160 +181,304 @@ export function ErpAssistantWidget() {
     }
   };
 
+  const handleSend = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    void sendMessage(input);
+  };
+
   return (
     <div className="print:hidden font-bengali">
       {/* Floating Chat Panel */}
-      {isOpen && (
-        <div className="fixed bottom-20 right-3 md:bottom-24 md:right-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[390px] h-[min(72dvh,520px)] bg-white border border-[#e2d7c5] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
-          {/* Header */}
-          <div className="px-4 py-3 bg-gradient-to-r from-[#0f293a] via-[#1c3b4d] to-[#594414] text-white flex items-center justify-between gap-2 flex-shrink-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="relative flex-shrink-0">
-                <HtsAssistantAvatar className="w-10 h-10" />
-                <span className="absolute bottom-0 right-0 flex h-3 w-3" title="অনলাইন">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border-2 border-[#0f293a]" />
-                </span>
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs sm:text-sm font-black leading-tight truncate">HTS Assistant</h3>
-                <p className="text-[10px] text-emerald-300 font-bold flex items-center gap-1.5 mt-0.5 truncate">
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  অনলাইন • সার্বক্ষণিক সহায়তায়
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1 flex-shrink-0">
-              {messages.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setMessages([])}
-                  title="চ্যাট মুছুন"
-                  className="p-1.5 rounded-lg text-amber-100/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                title="বন্ধ করুন"
-                className="p-1.5 rounded-lg text-amber-100/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Messages Area */}
-          <div
-            ref={scrollRef}
-            className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#faf8f5] custom-scrollbar"
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="erp-chat-panel"
+            initial={{ opacity: 0, scale: 0.88, y: 24 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            style={{ transformOrigin: 'bottom right' }}
+            className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 md:bottom-24 md:right-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[400px] h-[min(74dvh,540px)] bg-white/95 backdrop-blur-xl border border-[#e2d7c5] rounded-3xl shadow-[0_24px_60px_-15px_rgba(15,41,58,0.28)] flex flex-col overflow-hidden"
           >
-            {messages.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center px-4">
-                <div className="relative mb-3">
-                  <HtsAssistantAvatar className="w-16 h-16 drop-shadow-md" />
-                  <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4">
+            {/* Header */}
+            <div className="relative px-4 py-3.5 bg-gradient-to-r from-[#0f293a] via-[#1c3b4d] to-[#594414] text-white flex items-center justify-between gap-2 flex-shrink-0 overflow-hidden">
+              {/* Subtle ambient header shimmer */}
+              <motion.div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-y-10 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-amber-200/10 to-transparent skew-x-12"
+                animate={{ x: ['0%', '420%'] }}
+                transition={{ duration: 5.5, repeat: Infinity, repeatDelay: 4, ease: 'easeInOut' }}
+              />
+
+              <div className="relative flex items-center gap-2.5 min-w-0">
+                <motion.div
+                  whileHover={{ rotate: [0, -6, 6, 0] }}
+                  transition={{ duration: 0.45 }}
+                  className="relative flex-shrink-0"
+                >
+                  <HtsAssistantAvatar className="w-10 h-10 drop-shadow-sm" animated />
+                  <span className="absolute bottom-0 right-0 flex h-3 w-3" title="অনলাইন">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-[#faf8f5]" />
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border-2 border-[#0f293a]" />
                   </span>
-                </div>
-                <p className="text-sm font-black text-slate-900">HTS Assistant</p>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  সফটওয়্যারের যেকোনো কাজ বা নিয়ম বুঝতে না পারলে নিচে লিখে প্রশ্ন করুন।
-                </p>
-              </div>
-            ) : (
-              messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={cn(
-                    'flex flex-col gap-1.5 max-w-[88%]',
-                    msg.role === 'user' ? 'ml-auto items-end' : 'mr-auto items-start'
-                  )}
-                >
-                  <div
-                    className={cn(
-                      'px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-line shadow-2xs',
-                      msg.role === 'user'
-                        ? 'bg-gradient-to-br from-[#8c6b1c] to-[#b88e2d] text-white rounded-br-sm font-semibold'
-                        : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm font-medium'
-                    )}
-                  >
-                    {msg.content}
+                </motion.div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="text-xs sm:text-sm font-black leading-tight truncate tracking-wide">
+                      HTS Assistant
+                    </h3>
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/30 text-[9px] font-bold text-amber-200">
+                      <Sparkles className="w-2.5 h-2.5" />
+                      AI
+                    </span>
                   </div>
-
-                  {msg.role === 'assistant' && msg.suggestedRoute && (
-                    <Link
-                      href={msg.suggestedRoute.href}
-                      onClick={() => setIsOpen(false)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#8c6b1c] border border-amber-200 text-[11px] font-bold transition-colors"
-                    >
-                      <span>{msg.suggestedRoute.label}</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  )}
+                  <p className="text-[10px] text-emerald-300 font-bold flex items-center gap-1.5 mt-0.5 truncate">
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    অনলাইন • সার্বক্ষণিক সহায়তায়
+                  </p>
                 </div>
-              ))
-            )}
-
-            {isLoading && (
-              <div className="mr-auto flex items-center gap-2 px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-white border border-slate-200/80 text-xs text-slate-500 font-semibold shadow-2xs">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#b88e2d]" />
-                <span>উত্তর তৈরি হচ্ছে...</span>
               </div>
-            )}
-          </div>
 
-          {/* Input Bar */}
-          <form
-            onSubmit={handleSend}
-            className="p-2.5 bg-white border-t border-[#e8dfd0] flex items-center gap-2 flex-shrink-0"
-          >
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="HTS Assistant-কে প্রশ্ন করুন..."
-              className="flex-1 min-w-0 px-3.5 py-2 text-xs sm:text-sm bg-[#faf8f5] border border-[#e2d7c5] rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#b88e2d]/30 focus:border-[#b88e2d]"
-            />
-            <button
-              type="submit"
-              disabled={!input.trim() || isLoading}
-              aria-label="Send message"
-              className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8c6b1c] to-[#b88e2d] text-white flex items-center justify-center shadow-sm disabled:opacity-40 active:scale-95 transition-all flex-shrink-0 cursor-pointer"
+              <div className="relative flex items-center gap-1 flex-shrink-0">
+                <AnimatePresence>
+                  {messages.length > 0 && (
+                    <motion.button
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.8 }}
+                      whileHover={{ scale: 1.08 }}
+                      whileTap={{ scale: 0.92 }}
+                      type="button"
+                      onClick={() => setMessages([])}
+                      title="চ্যাট মুছুন"
+                      className="p-1.5 rounded-xl text-amber-100/80 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </motion.button>
+                  )}
+                </AnimatePresence>
+                <motion.button
+                  whileHover={{ scale: 1.08, rotate: 90 }}
+                  whileTap={{ scale: 0.92 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  title="বন্ধ করুন"
+                  className="p-1.5 rounded-xl text-amber-100/80 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </motion.button>
+              </div>
+            </div>
+
+            {/* Messages Area */}
+            <div
+              ref={scrollRef}
+              className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-gradient-to-b from-[#faf8f5] to-[#f4efe6]/70 custom-scrollbar"
             >
-              <Send className="w-4 h-4" />
-            </button>
-          </form>
-        </div>
-      )}
+              {messages.length === 0 ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35 }}
+                  className="h-full flex flex-col items-center justify-center text-center px-3 py-2"
+                >
+                  <motion.div
+                    animate={{ y: [0, -5, 0] }}
+                    transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+                    className="relative mb-3"
+                  >
+                    <div className="absolute inset-0 rounded-full bg-amber-400/20 blur-xl scale-110" />
+                    <HtsAssistantAvatar className="relative w-16 h-16 drop-shadow-md" animated />
+                    <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-[#faf8f5]" />
+                    </span>
+                  </motion.div>
 
-      {/* Floating Toggle Button with Always-On Green Online Dot */}
-      <button
+                  <p className="text-sm font-black text-slate-900">HTS Assistant</p>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-[270px]">
+                    সফটওয়্যারের যেকোনো কাজ বা নিয়ম বুঝতে না পারলে নিচে লিখে প্রশ্ন করুন।
+                  </p>
+
+                  {/* Quick Prompt Chips */}
+                  <div className="mt-4 w-full flex flex-wrap items-center justify-center gap-1.5">
+                    {QUICK_PROMPTS.map((prompt, idx) => (
+                      <motion.button
+                        key={prompt}
+                        type="button"
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.1 + idx * 0.06, duration: 0.25 }}
+                        whileHover={{ scale: 1.03, y: -1 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => void sendMessage(prompt)}
+                        className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50/90 text-[#594414] border border-[#e2d7c5] hover:border-[#b88e2d]/60 text-[11px] font-semibold shadow-2xs transition-colors cursor-pointer text-left"
+                      >
+                        {prompt}
+                      </motion.button>
+                    ))}
+                  </div>
+                </motion.div>
+              ) : (
+                <AnimatePresence initial={false}>
+                  {messages.map((msg) => (
+                    <motion.div
+                      key={msg.id}
+                      initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+                      className={cn(
+                        'flex flex-col gap-1.5 max-w-[88%]',
+                        msg.role === 'user' ? 'ml-auto items-end' : 'mr-auto items-start'
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          'px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-line shadow-xs',
+                          msg.role === 'user'
+                            ? 'bg-gradient-to-br from-[#8c6b1c] via-[#a37d24] to-[#b88e2d] text-white rounded-br-sm font-semibold shadow-amber-900/10'
+                            : 'bg-white text-slate-800 border border-[#e6dccb] rounded-bl-sm font-medium'
+                        )}
+                      >
+                        {msg.content}
+                      </div>
+
+                      {msg.role === 'assistant' && msg.suggestedRoute && (
+                        <motion.div
+                          initial={{ opacity: 0, x: -6 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.12 }}
+                          whileHover={{ x: 2 }}
+                        >
+                          <Link
+                            href={msg.suggestedRoute.href}
+                            onClick={() => setIsOpen(false)}
+                            className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#8c6b1c] border border-amber-200/90 text-[11px] font-bold transition-colors shadow-2xs"
+                          >
+                            <span>{msg.suggestedRoute.label}</span>
+                            <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+                          </Link>
+                        </motion.div>
+                      )}
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              )}
+
+              {/* Animated 3-dot Typing Indicator */}
+              <AnimatePresence>
+                {isLoading && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ duration: 0.2 }}
+                    aria-label="HTS Assistant লিখছে"
+                    className="mr-auto flex items-center gap-2"
+                  >
+                    <HtsAssistantAvatar className="w-6 h-6 flex-shrink-0 drop-shadow-2xs" animated />
+                    <div className="flex items-center gap-1.5 px-4 py-3 rounded-2xl rounded-bl-sm bg-white border border-[#e6dccb] shadow-xs">
+                      {[0, 1, 2].map((dot) => (
+                        <motion.span
+                          key={dot}
+                          className="w-2 h-2 rounded-full bg-gradient-to-tr from-[#8c6b1c] to-[#d4af37]"
+                          animate={{ y: [0, -5, 0], opacity: [0.4, 1, 0.4], scale: [0.9, 1.1, 0.9] }}
+                          transition={{
+                            duration: 0.8,
+                            repeat: Infinity,
+                            delay: dot * 0.15,
+                            ease: 'easeInOut',
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Input Bar */}
+            <form
+              onSubmit={handleSend}
+              className="p-2.5 bg-white border-t border-[#e8dfd0] flex items-center gap-2 flex-shrink-0"
+            >
+              <input
+                ref={inputRef}
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="HTS Assistant-কে প্রশ্ন করুন..."
+                className="flex-1 min-w-0 px-3.5 py-2 text-xs sm:text-sm bg-[#faf8f5] border border-[#e2d7c5] rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#b88e2d]/30 focus:border-[#b88e2d] transition-all"
+              />
+              <motion.button
+                type="submit"
+                disabled={!input.trim() || isLoading}
+                aria-label="Send message"
+                whileHover={input.trim() && !isLoading ? { scale: 1.06 } : undefined}
+                whileTap={input.trim() && !isLoading ? { scale: 0.92 } : undefined}
+                className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8c6b1c] to-[#b88e2d] text-white flex items-center justify-center shadow-sm disabled:opacity-40 transition-opacity flex-shrink-0 cursor-pointer"
+              >
+                <Send className="w-4 h-4" />
+              </motion.button>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Floating Toggle Button with Ambient Glow & Online Dot */}
+      <motion.button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="HTS Assistant খুলুন"
         title="HTS Assistant (অনলাইন)"
-        className="fixed bottom-20 right-3.5 md:bottom-6 md:right-6 z-50 w-13 h-13 md:w-14 md:h-14 rounded-full shadow-xl flex items-center justify-center text-white transition-all active:scale-95 hover:scale-105 cursor-pointer bg-white border-2 border-amber-300/80 p-0.5"
+        whileHover={{ scale: 1.07 }}
+        whileTap={{ scale: 0.92 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3.5 md:bottom-6 md:right-6 z-50 w-13 h-13 md:w-14 md:h-14 rounded-full shadow-[0_10px_28px_-4px_rgba(15,41,58,0.4)] flex items-center justify-center text-white cursor-pointer bg-white border-2 border-amber-300/90 p-0.5"
       >
-        {isOpen ? (
-          <div className="w-full h-full rounded-full bg-gradient-to-br from-[#0f293a] to-[#594414] flex items-center justify-center">
-            <X className="w-5 h-5 text-white" />
-          </div>
-        ) : (
-          <HtsAssistantAvatar className="w-full h-full" />
+        {/* Subtle breathing halo when closed */}
+        {!isOpen && (
+          <motion.span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-1 rounded-full bg-gradient-to-tr from-[#0f4c5c]/30 via-amber-400/35 to-emerald-400/25 blur-sm"
+            animate={{ scale: [1, 1.12, 1], opacity: [0.45, 0.8, 0.45] }}
+            transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+          />
         )}
+
+        <AnimatePresence mode="wait" initial={false}>
+          {isOpen ? (
+            <motion.div
+              key="close-icon"
+              initial={{ opacity: 0, rotate: -90, scale: 0.6 }}
+              animate={{ opacity: 1, rotate: 0, scale: 1 }}
+              exit={{ opacity: 0, rotate: 90, scale: 0.6 }}
+              transition={{ duration: 0.18 }}
+              className="relative w-full h-full rounded-full bg-gradient-to-br from-[#0f293a] to-[#594414] flex items-center justify-center"
+            >
+              <X className="w-5 h-5 text-white" />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="avatar-icon"
+              initial={{ opacity: 0, rotate: 20, scale: 0.7 }}
+              animate={{ opacity: 1, rotate: 0, scale: 1 }}
+              exit={{ opacity: 0, rotate: -20, scale: 0.7 }}
+              transition={{ duration: 0.2 }}
+              className="relative w-full h-full"
+            >
+              <HtsAssistantAvatar className="w-full h-full" animated />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Always-on Green Online Indicator */}
         <span className="absolute top-0 right-0 flex h-3.5 w-3.5">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80" />
           <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-white shadow-xs" />
         </span>
-      </button>
+      </motion.button>
     </div>
   );
 }

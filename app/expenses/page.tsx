@@ -447,9 +447,9 @@ export default function ExpensePage() {
       <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 font-bengali">
         
         {/* TOP HEADER BAR */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
           <div>
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <h1 className="text-xl md:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
               খরচ ব্যবস্থাপনা
             </h1>
             <p className="text-xs text-slate-500 font-semibold mt-1">
@@ -458,55 +458,55 @@ export default function ExpensePage() {
           </div>
 
           {/* RIGHT TOP ACTION BUTTONS */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             {canModifyData && (
               <Button 
                 onClick={handleOpenCreateExpense}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 px-5 rounded-xl shadow-lg shadow-emerald-600/20 active:scale-95 transition-all text-xs cursor-pointer"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-emerald-600/20 active:scale-95 transition-all text-xs cursor-pointer"
               >
-                <Plus className="w-4 h-4 mr-1.5" /> + নতুন খরচ যোগ করুন
+                <Plus className="w-4 h-4 mr-1" /> + নতুন খরচ যোগ করুন
               </Button>
             )}
 
             <Button 
               variant="outline" 
               onClick={() => setIsUploadReceiptOpen(true)}
-              className="h-11 px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
+              className="h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
             >
-              <Camera className="w-4 h-4 mr-1.5 text-blue-600" /> বিলের ছবি আপলোড
+              <Camera className="w-4 h-4 mr-1 text-blue-600" /> বিলের ছবি
             </Button>
 
             <Button 
               variant="outline" 
               onClick={() => toast.info('নিয়মিত খরচের তালিকা দেখানো হচ্ছে')}
-              className="h-11 px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
+              className="h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
             >
-              <RefreshCcw className="w-4 h-4 mr-1.5 text-indigo-600" /> নিয়মিত খরচ
+              <RefreshCcw className="w-4 h-4 mr-1 text-indigo-600" /> নিয়মিত খরচ
             </Button>
 
             <Button 
               variant="outline" 
               onClick={() => window.print()}
-              className="h-11 px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
+              className="h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
             >
-              <BarChart3 className="w-4 h-4 mr-1.5 text-slate-600" /> খরচের রিপোর্ট <ChevronDown className="w-3.5 h-3.5 ml-1" />
+              <BarChart3 className="w-4 h-4 mr-1 text-slate-600" /> রিপোর্ট <ChevronDown className="w-3.5 h-3.5 ml-1" />
             </Button>
           </div>
         </div>
 
         {/* TOP 4 STAT CARDS ROW */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
           
           {/* CARD 1: আজকের মোট খরচ */}
-          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-5 shadow-xs hover:border-emerald-200 transition-all">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
-                <Wallet className="w-6 h-6" />
+          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-emerald-200 transition-all">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
+                <Wallet className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
               </div>
-              <div>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">আজকের মোট খরচ</p>
-                <h3 className="text-2xl font-black text-slate-900 mt-0.5">৳ {toBengaliDigits(todaySum.toLocaleString('bn-BD'))}</h3>
-                <div className="flex items-center gap-2 mt-1">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">আজকের মোট খরচ</p>
+                <h3 className="text-base sm:text-2xl font-black text-slate-900 mt-0.5 truncate">৳ {toBengaliDigits(todaySum.toLocaleString('bn-BD'))}</h3>
+                <div className="hidden sm:flex items-center gap-2 mt-1">
                   <span className="text-[11px] text-slate-500 font-semibold">মোট {toBengaliDigits(todayCount)}টি এন্ট্রি</span>
                 </div>
               </div>
@@ -514,15 +514,15 @@ export default function ExpensePage() {
           </Card>
 
           {/* CARD 2: এই মাসের খরচ */}
-          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-5 shadow-xs hover:border-blue-200 transition-all">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
-                <Calendar className="w-6 h-6" />
+          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-blue-200 transition-all">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
+                <Calendar className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
               </div>
-              <div>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">এই মাসের খরচ</p>
-                <h3 className="text-2xl font-black text-blue-700 mt-0.5">৳ {toBengaliDigits(monthSum.toLocaleString('bn-BD'))}</h3>
-                <div className="flex items-center gap-2 mt-1">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">এই মাসের খরচ</p>
+                <h3 className="text-base sm:text-2xl font-black text-blue-700 mt-0.5 truncate">৳ {toBengaliDigits(monthSum.toLocaleString('bn-BD'))}</h3>
+                <div className="hidden sm:flex items-center gap-2 mt-1">
                   <span className="text-[11px] text-slate-500 font-semibold">মোট {toBengaliDigits(monthCount)}টি এন্ট্রি</span>
                 </div>
               </div>
@@ -530,15 +530,15 @@ export default function ExpensePage() {
           </Card>
 
           {/* CARD 3: এই বছরের খরচ */}
-          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-5 shadow-xs hover:border-purple-200 transition-all">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold flex-shrink-0">
-                <TrendingUp className="w-6 h-6" />
+          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-purple-200 transition-all">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold flex-shrink-0">
+                <TrendingUp className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
               </div>
-              <div>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">এই বছরের খরচ</p>
-                <h3 className="text-2xl font-black text-purple-700 mt-0.5">৳ {toBengaliDigits(yearSum.toLocaleString('bn-BD'))}</h3>
-                <div className="flex items-center gap-2 mt-1">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">এই বছরের খরচ</p>
+                <h3 className="text-base sm:text-2xl font-black text-purple-700 mt-0.5 truncate">৳ {toBengaliDigits(yearSum.toLocaleString('bn-BD'))}</h3>
+                <div className="hidden sm:flex items-center gap-2 mt-1">
                   <span className="text-[11px] text-slate-500 font-semibold">মোট {toBengaliDigits(yearCount)}টি এন্ট্রি</span>
                 </div>
               </div>
@@ -546,26 +546,26 @@ export default function ExpensePage() {
           </Card>
 
           {/* CARD 4: বাজেট বনাম খরচ (এই মাস) */}
-          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-5 shadow-xs hover:border-amber-200 transition-all">
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">বাজেট বনাম খরচ (এই মাস)</p>
-                <span className="text-xl font-black text-amber-500">{toBengaliDigits(budgetPercentage)}%</span>
+          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-amber-200 transition-all">
+            <div className="space-y-1.5 sm:space-y-2 min-w-0">
+              <div className="flex justify-between items-center gap-1">
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">বাজেট (এই মাস)</p>
+                <span className="text-sm sm:text-xl font-black text-amber-500 shrink-0">{toBengaliDigits(budgetPercentage)}%</span>
               </div>
               
-              <p className="text-xs font-bold text-slate-800">
+              <p className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">
                 ৳ {toBengaliDigits(monthSum.toLocaleString('bn-BD'))} / ৳ {toBengaliDigits(monthlyBudget.toLocaleString('bn-BD'))}
               </p>
 
               {/* PROGRESS BAR */}
-              <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+              <div className="w-full bg-slate-100 h-2 sm:h-2.5 rounded-full overflow-hidden">
                 <div 
                   className="bg-amber-500 h-full rounded-full transition-all duration-500" 
                   style={{ width: `${budgetPercentage}%` }}
                 ></div>
               </div>
 
-              <p className="text-[11px] font-bold text-emerald-600 pt-1">
+              <p className="hidden sm:block text-[11px] font-bold text-emerald-600 pt-1">
                 অবশিষ্ট বাজেট: ৳ {toBengaliDigits(remainingBudget.toLocaleString('bn-BD'))}
               </p>
             </div>

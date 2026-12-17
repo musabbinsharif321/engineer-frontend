@@ -625,17 +625,27 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            {canModifyData && (
+              <Button
+                onClick={handleOpenAdd}
+                className="h-9 px-3.5 sm:px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl sm:rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer sm:order-last"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isEngineer ? 'নতুন ইঞ্জিনিয়ার' : isCustomer ? 'নতুন কাস্টমার' : 'নতুন সরবরাহকারী'}</span>
+              </Button>
+            )}
+
             {isCustomer && (
               <Link href="/customers/dues">
-                <Button variant="outline" className="h-9 px-3.5 border-rose-200 text-rose-600 bg-rose-50/50 hover:bg-rose-100/50 font-bold text-xs rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer">
+                <Button variant="outline" className="h-9 px-3 sm:px-3.5 border-rose-200 text-rose-600 bg-rose-50/50 hover:bg-rose-100/50 font-bold text-xs rounded-xl sm:rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer">
                   <Receipt className="w-3.5 h-3.5 text-rose-600" />
                   <span>বাকী তালিকা</span>
                 </Button>
               </Link>
             )}
 
-            <Button variant="outline" className="h-9 px-3.5 border-slate-200 text-blue-600 bg-white hover:bg-slate-50 font-bold text-xs rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer">
+            <Button variant="outline" className="h-9 px-3 sm:px-3.5 border-slate-200 text-blue-600 bg-white hover:bg-slate-50 font-bold text-xs rounded-xl sm:rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer">
               <Receipt className="w-3.5 h-3.5 text-blue-600" />
               <span>রিপোর্ট এক্সপোর্ট</span>
             </Button>
@@ -644,81 +654,71 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
               <Button
                 variant="outline"
                 onClick={() => setIsImportOpen(true)}
-                className="h-9 px-3.5 border-orange-200 text-orange-700 bg-orange-50/50 hover:bg-orange-100/50 font-bold text-xs rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3 sm:px-3.5 border-orange-200 text-orange-700 bg-orange-50/50 hover:bg-orange-100/50 font-bold text-xs rounded-xl sm:rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-orange-600" />
                 <span>এক্সেল ইমপোর্ট</span>
-              </Button>
-            )}
-
-            {canModifyData && (
-              <Button
-                onClick={handleOpenAdd}
-                className="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{isEngineer ? 'নতুন ইঞ্জিনিয়ার' : isCustomer ? 'নতুন কাস্টমার' : 'নতুন সরবরাহকারী'}</span>
               </Button>
             )}
           </div>
         </div>
 
         {/* 2. 4 TOP METRIC CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           
           {/* CARD 1: সর্বমোট কাস্টমার/সরবরাহকারী/ইঞ্জিনিয়ার */}
-          <div className="bg-white border border-blue-100 rounded-md p-4 shadow-2xs flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
-              <Users className="w-5 h-5" />
+          <div className="bg-white border border-blue-100 rounded-2xl sm:rounded-md p-3 sm:p-4 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-md bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+              <Users className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500">{isEngineer ? 'সর্বমোট ইঞ্জিনিয়ার' : isCustomer ? 'সর্বমোট কাস্টমার' : 'সর্বমোট সরবরাহকারী'}</p>
-              <p className="text-xl font-black text-slate-900 mt-0.5">
-                {toBnDigits(parties.length)} <span className="text-xs font-medium text-slate-500">জন</span>
+            <div className="min-w-0">
+              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? 'সর্বমোট ইঞ্জিনিয়ার' : isCustomer ? 'সর্বমোট কাস্টমার' : 'সর্বমোট সরবরাহকারী'}</p>
+              <p className="text-base sm:text-xl font-black text-slate-900 mt-0.5 truncate">
+                {toBnDigits(parties.length)} <span className="text-[11px] sm:text-xs font-medium text-slate-500">জন</span>
               </p>
-              <p className="text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? 'তালিকাভুক্ত ইঞ্জিনিয়ার' : isCustomer ? 'সকল কাস্টমারের সংখ্যা' : 'সকল সরবরাহকারীর সংখ্যা'}</p>
+              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? 'তালিকাভুক্ত ইঞ্জিনিয়ার' : isCustomer ? 'সকল কাস্টমারের সংখ্যা' : 'সকল সরবরাহকারীর সংখ্যা'}</p>
             </div>
           </div>
 
           {/* CARD 2: সক্রিয় কাস্টমার/সরবরাহকারী/প্রজেক্ট */}
-          <div className="bg-white border border-emerald-100 rounded-md p-4 shadow-2xs flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
-              <ShieldCheck className="w-5 h-5" />
+          <div className="bg-white border border-emerald-100 rounded-2xl sm:rounded-md p-3 sm:p-4 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+              <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500">{isEngineer ? 'সক্রিয় প্রজেক্ট / সাইট' : isCustomer ? 'সক্রিয় কাস্টমার' : 'সক্রিয় সরবরাহকারী'}</p>
-              <p className="text-xl font-black text-slate-900 mt-0.5">
-                {toBnDigits(parties.length)} <span className="text-xs font-medium text-slate-500">{isEngineer ? 'টি' : 'জন'}</span>
+            <div className="min-w-0">
+              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? 'সক্রিয় প্রজেক্ট / সাইট' : isCustomer ? 'সক্রিয় কাস্টমার' : 'সক্রিয় সরবরাহকারী'}</p>
+              <p className="text-base sm:text-xl font-black text-slate-900 mt-0.5 truncate">
+                {toBnDigits(parties.length)} <span className="text-[11px] sm:text-xs font-medium text-slate-500">{isEngineer ? 'টি' : 'জন'}</span>
               </p>
-              <p className="text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? 'চলমান কনস্ট্রাকশন' : 'লেনদেন করেছেন'}</p>
+              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? 'চলমান কনস্ট্রাকশন' : 'লেনদেন করেছেন'}</p>
             </div>
           </div>
 
           {/* CARD 3: মোট বাকি/পাওনা */}
-          <div className="bg-white border border-amber-100 rounded-md p-4 shadow-2xs flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-md bg-rose-50 text-rose-600 flex items-center justify-center flex-shrink-0 font-bold text-lg">
+          <div className="bg-white border border-amber-100 rounded-2xl sm:rounded-md p-3 sm:p-4 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-md bg-rose-50 text-rose-600 flex items-center justify-center flex-shrink-0 font-bold text-base sm:text-lg">
               ৳
             </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500">{isEngineer ? 'মোট কমিশন / পাওনা' : 'মোট বাকি'}</p>
-              <p className="text-xl font-black text-rose-600 mt-0.5">
+            <div className="min-w-0">
+              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? 'মোট কমিশন / পাওনা' : 'মোট বাকি'}</p>
+              <p className="text-base sm:text-xl font-black text-rose-600 mt-0.5 truncate">
                 ৳ {toBnDigits(totalDue.toLocaleString('en-IN'))}
               </p>
-              <p className="text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? 'ইঞ্জিনিয়ারদের পাওনা ব্যালেন্স' : isCustomer ? 'সকল কাস্টমারের বাকি' : 'সকল পাওয়া পাওনা'}</p>
+              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? 'ইঞ্জিনিয়ারদের পাওনা ব্যালেন্স' : isCustomer ? 'সকল কাস্টমারের বাকি' : 'সকল পাওয়া পাওনা'}</p>
             </div>
           </div>
 
           {/* CARD 4: মোট অগ্রিম জমা */}
-          <div className="bg-white border border-emerald-100 rounded-md p-4 shadow-2xs flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
-              <Wallet className="w-5 h-5" />
+          <div className="bg-white border border-emerald-100 rounded-2xl sm:rounded-md p-3 sm:p-4 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+              <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500">{isEngineer ? 'মোট অগ্রিম কমিশন' : 'মোট অগ্রিম জমা'}</p>
-              <p className="text-xl font-black text-emerald-600 mt-0.5">
+            <div className="min-w-0">
+              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? 'মোট অগ্রিম কমিশন' : 'মোট অগ্রিম জমা'}</p>
+              <p className="text-base sm:text-xl font-black text-emerald-600 mt-0.5 truncate">
                 ৳ {toBnDigits(totalAdvance.toLocaleString('en-IN'))}
               </p>
-              <p className="text-[10px] text-slate-400 font-medium mt-0.5">গ্রাহকদের অগ্রিম জমার পরিমাণ</p>
+              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">গ্রাহকদের অগ্রিম জমার পরিমাণ</p>
             </div>
           </div>
 
@@ -1387,9 +1387,92 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
         ) : (
         /* 3. TABLE CONTAINER CARD */
         <Card className="bg-white border border-slate-200/80 rounded-md shadow-xs overflow-hidden">
-          <CardContent className="p-4 sm:p-5 space-y-4">
-            {/* Table */}
-            <div className="border border-slate-200/80 rounded-md overflow-hidden">
+          <CardContent className="p-3 sm:p-5 space-y-4">
+            {/* Mobile Card List (md:hidden) */}
+            <div className="md:hidden space-y-2.5">
+              {loading ? (
+                <div className="text-center py-12 text-slate-400 font-bold text-xs">লোড হচ্ছে...</div>
+              ) : filtered.length === 0 ? (
+                <div className="text-center py-12 text-slate-400 font-bold text-xs">কোনো তথ্য পাওয়া যায়নি</div>
+              ) : (
+                paginatedParties.map((p) => {
+                  const isWholesale = p.customerType === 'পাইকারি গ্রাহক';
+                  const isContractor = p.customerType === 'কন্ট্রাকটর';
+                  const suppType = p.customerType || p.supplyType || 'রড';
+                  const engRole = p.customerType || 'সিভিল ইঞ্জিনিয়ার';
+                  const profileRoute = isEngineer ? `/engineers/${p.id}` : isCustomer ? `/customers/${p.id}` : `/suppliers/${p.id}`;
+
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => router.push(profileRoute)}
+                      className="p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-2.5 active:scale-[0.99] transition-transform cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-600 font-bold text-sm flex items-center justify-center border border-blue-200 flex-shrink-0 overflow-hidden">
+                            {p.photoUrl ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img src={p.photoUrl} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              p.name?.charAt(0) || 'ই'
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-black text-slate-900 text-sm truncate">{p.name}</p>
+                            <p className="text-[11px] text-slate-500 font-semibold truncate">
+                              {p.phone ? toBnDigits(p.phone) : 'ফোন নেই'}
+                              {p.businessName ? ` • ${p.businessName}` : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                          <TableRowActionMenu
+                            onView={() => router.push(profileRoute)}
+                            onEdit={() => openEdit(p)}
+                            onDelete={() => handleDelete(p.id)}
+                            canEdit={canModifyData}
+                            canDelete={canModifyData}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                        <span className="inline-block font-bold text-[11px] px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">
+                          {isEngineer
+                            ? engRole
+                            : isCustomer
+                            ? (isContractor ? 'ঠিকাদার' : isWholesale ? 'পাইকারি' : 'খুচরা ক্রেতা')
+                            : suppType}
+                        </span>
+                        <div className="text-right">
+                          <span className="text-[10px] text-slate-400 font-semibold block">
+                            {isEngineer ? 'পাওনা / ব্যালেন্স' : 'মোট বকেয়া'}
+                          </span>
+                          <span className={cn(
+                            "font-black text-sm",
+                            isEngineer
+                              ? "text-emerald-700"
+                              : (p.totalDue || 0) < 0 ? "text-emerald-600" : "text-rose-600"
+                          )}>
+                            {isEngineer
+                              ? `৳ ${toBnDigits((p.totalDue || 0).toLocaleString('en-IN'))}`
+                              : (p.totalDue || 0) < 0
+                                ? `-৳ ${toBnDigits(Math.abs(p.totalDue || 0).toLocaleString('en-IN'))}`
+                                : `৳ ${toBnDigits((p.totalDue || 0).toLocaleString('en-IN'))}`
+                            }
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Table (hidden md:block) */}
+            <div className="hidden md:block border border-slate-200/80 rounded-md overflow-hidden">
               <Table>
                 <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                   <TableRow className="text-xs text-slate-700 font-black">

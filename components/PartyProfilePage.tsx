@@ -2160,8 +2160,115 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 </div>
               )}
 
-              {/* 2. LEDGER TABLE */}
-              <div className="border border-slate-200/80 rounded-xl overflow-hidden">
+              {/* 2. MOBILE LEDGER CARD LIST (md:hidden) */}
+              <div className="md:hidden space-y-2.5">
+                {paginatedEntries.length > 0 ? (
+                  paginatedEntries.map(entry => {
+                    const isSale = entry.type === 'SALE' || entry.type === 'PURCHASE';
+                    const matchingTx = transactions.find(t => t.id === entry.orderId);
+                    const isLoan = entry.description.includes('লোন গ্রহণ');
+
+                    return (
+                      <div
+                        key={entry.id}
+                        onClick={() => {
+                          if (matchingTx) {
+                            setSelectedInvoiceTx(matchingTx);
+                          } else {
+                            const isPayment = entry.type === 'PAYMENT';
+                            setSelectedInvoiceTx({
+                              id: entry.orderId || entry.refNo || entry.id,
+                              orderId: entry.refNo,
+                              invoiceNo: entry.invoiceNo || entry.refNo,
+                              customerName: party?.name || 'সম্মানিত গ্রাহক',
+                              customerPhone: party?.phone || '',
+                              customerAddress: party?.address || '',
+                              supplierName: party?.name || 'সরবরাহকারী',
+                              supplierPhone: party?.phone || '',
+                              supplierAddress: party?.address || '',
+                              totalAmount: entry.debit > 0 ? entry.debit : entry.credit,
+                              paidAmount: isPayment ? entry.credit : (entry.debit - (entry.dueAmount || 0)),
+                              dueAmount: isPayment ? 0 : (entry.dueAmount !== undefined ? entry.dueAmount : entry.debit),
+                              items: [],
+                              paymentMethod: entry.paymentMethod || 'cash',
+                              transactionType: isLoan ? 'loan_in' : (isPayment ? 'payment' : (isCustomer ? 'sale' : 'purchase')),
+                              createdAt: entry.date,
+                              description: entry.description
+                            });
+                          }
+                        }}
+                        className="p-3.5 rounded-2xl border border-slate-200/90 bg-white shadow-2xs space-y-2 active:bg-slate-50 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="inline-flex items-center gap-1 font-mono font-bold text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                                {isSale ? <FileText className="w-3 h-3 text-emerald-600" /> : <CreditCard className="w-3 h-3 text-blue-600" />}
+                                <span>{entry.refNo}</span>
+                              </span>
+                              <span className="text-[11px] font-semibold text-slate-500">
+                                {formatBnDate(entry.date, 'dd MMMM yyyy')}
+                              </span>
+                            </div>
+                            <p className="text-xs font-bold text-slate-800 mt-1.5 leading-snug break-words">
+                              {entry.description}
+                            </p>
+                          </div>
+
+                          <div className="shrink-0">
+                            {isLoan ? (
+                              <span className="inline-flex items-center gap-1 bg-purple-100/90 text-purple-800 font-bold text-[10px] px-2 py-0.5 rounded-full">
+                                লোন গ্রহণ
+                              </span>
+                            ) : isSale ? (
+                              <span className="inline-flex items-center gap-1 bg-emerald-100/90 text-emerald-800 font-bold text-[10px] px-2 py-0.5 rounded-full">
+                                {isCustomer ? 'বিক্রি' : 'ক্রয়'}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 bg-blue-100/90 text-blue-800 font-bold text-[10px] px-2 py-0.5 rounded-full">
+                                জমা
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-semibold block">ডেবিট</span>
+                            <span className="font-bold text-rose-600">
+                              {entry.debit > 0 ? `৳ ${toBnDigits(entry.debit.toLocaleString('en-IN'))}` : '—'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-semibold block">ক্রেডিট</span>
+                            <span className="font-bold text-emerald-600">
+                              {entry.credit > 0 ? `৳ ${toBnDigits(entry.credit.toLocaleString('en-IN'))}` : '—'}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[10px] text-slate-400 font-semibold block">ব্যালেন্স</span>
+                            <span className={cn(
+                              "font-black",
+                              entry.runningBalance < 0 ? "text-emerald-700" : "text-rose-600"
+                            )}>
+                              {entry.runningBalance < 0
+                                ? `-৳ ${toBnDigits(Math.abs(entry.runningBalance).toLocaleString('en-IN'))}`
+                                : `৳ ${toBnDigits(entry.runningBalance.toLocaleString('en-IN'))}`}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="text-center py-12 text-slate-400 font-bold text-xs border border-dashed border-slate-200 rounded-2xl">
+                    কোনো লেনদেনের রেকর্ড পাওয়া যায়নি
+                  </div>
+                )}
+              </div>
+
+              {/* 2. DESKTOP LEDGER TABLE */}
+              <div className="hidden md:block border border-slate-200/80 rounded-xl overflow-x-auto">
                 <Table>
                   <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                     <TableRow className="text-xs text-slate-700 font-black">
@@ -2444,7 +2551,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               </div>
 
               {/* 2. SALES TABLE */}
-              <div className="border border-slate-200/80 rounded-xl overflow-hidden">
+              <div className="border border-slate-200/80 rounded-xl overflow-x-auto">
                 <Table>
                   <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                     <TableRow className="text-xs text-slate-700 font-black">
@@ -2664,8 +2771,35 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 </Button>
               </div>
 
-              {/* 2. PAYMENTS TABLE */}
-              <div className="border border-slate-200/80 rounded-xl overflow-hidden">
+              {/* 2. MOBILE PAYMENTS CARDS (md:hidden) */}
+              <div className="md:hidden space-y-2.5">
+                {ledgerEntries.filter(e => e.type === 'PAYMENT').length > 0 ? (
+                  ledgerEntries.filter(e => e.type === 'PAYMENT').map(p => (
+                    <div key={p.id} className="p-3.5 rounded-2xl border border-slate-200/90 bg-white shadow-2xs space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-xs text-blue-600">{p.refNo}</span>
+                        <span className="font-black text-sm text-emerald-600">
+                          ৳ {p.credit.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                        <span>{formatBnDate(p.date, 'dd MMMM yyyy')}</span>
+                        <span className="font-bold text-slate-700">{p.paymentMethod || 'ক্যাশ'} {p.account ? `• ${p.account}` : ''}</span>
+                      </div>
+                      {p.description && (
+                        <p className="text-xs text-slate-700 font-medium pt-1 border-t border-slate-100">{p.description}</p>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-10 text-slate-400 font-bold text-xs border border-dashed border-slate-200 rounded-2xl">
+                    কোনো পেমেন্টের রেকর্ড পাওয়া যায়নি
+                  </div>
+                )}
+              </div>
+
+              {/* 2. DESKTOP PAYMENTS TABLE */}
+              <div className="hidden md:block border border-slate-200/80 rounded-xl overflow-x-auto">
                 <Table>
                   <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                     <TableRow className="text-xs text-slate-700 font-black">
