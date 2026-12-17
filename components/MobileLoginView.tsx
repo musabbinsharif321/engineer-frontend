@@ -68,12 +68,13 @@ interface MobileLoginViewProps {
   otpCooldown: number;
   handleSendRegistrationOtp: () => void;
   handleBackToRegisterForm: () => void;
+  onOpenForgotPassword: (lang: 'bn' | 'en') => void;
 }
 
 const TRANSLATIONS = {
   bn: {
     systemTag: 'রড ও সিমেন্ট',
-    tagline: 'স্বপ্নের বাড়ি, এখন আরও কাছে',
+    tagline: 'স্মার্ট বিজনেস ও হিসাব ব্যবস্থাপনা',
     tabLogin: 'লগইন করুন',
     tabSignup: 'নতুন অ্যাকাউন্ট',
     namePlaceholder: 'আপনার পূর্ণ নাম (Full Name)',
@@ -110,7 +111,7 @@ const TRANSLATIONS = {
   },
   en: {
     systemTag: 'Rod & Cement',
-    tagline: 'Your dream home, closer now',
+    tagline: 'Smart Business & Accounting ERP',
     tabLogin: 'Login',
     tabSignup: 'Create Account',
     namePlaceholder: 'Your Full Name',
@@ -188,6 +189,7 @@ export function MobileLoginView({
   otpCooldown,
   handleSendRegistrationOtp,
   handleBackToRegisterForm,
+  onOpenForgotPassword,
 }: MobileLoginViewProps) {
   const [lang, setLang] = useState<'bn' | 'en'>('bn');
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -441,32 +443,56 @@ export function MobileLoginView({
                   />
                 </div>
 
-                {/* Password */}
-                <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-50/90 border border-slate-200 focus-within:border-[#D49A1A] focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(245,195,59,0.22)] transition-all duration-200">
-                  <Lock className="w-5 h-5 text-slate-500 flex-shrink-0" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    onKeyUp={handleKeyUp}
-                    onKeyDown={handleKeyUp}
-                    placeholder={t.passwordPlaceholder}
-                    data-no-bangla="true"
-                    lang="en"
-                    dir="ltr"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    className="no-bangla w-full bg-transparent text-sm text-[#0F1B2E] placeholder-slate-400 outline-none font-sans"
-                  />
+                {/* Password + Compact Fingerprint Button */}
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-50/90 border border-slate-200 focus-within:border-[#D49A1A] focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(245,195,59,0.22)] transition-all duration-200">
+                    <Lock className="w-5 h-5 text-slate-500 flex-shrink-0" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      onKeyUp={handleKeyUp}
+                      onKeyDown={handleKeyUp}
+                      placeholder={t.passwordPlaceholder}
+                      data-no-bangla="true"
+                      lang="en"
+                      dir="ltr"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      className="no-bangla w-full bg-transparent text-sm text-[#0F1B2E] placeholder-slate-400 outline-none font-sans"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="p-1 text-slate-400 hover:text-[#B87B0A] transition shrink-0"
+                    >
+                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="p-1 text-slate-400 hover:text-[#B87B0A] transition shrink-0"
+                    onClick={handleFingerprintTrigger}
+                    disabled={isBiometricLoading || isSubmitting}
+                    title={savedBiometric ? `${t.fpTitle} (${savedBiometric.identifier})` : t.fpTitle}
+                    aria-label={t.fpTitle}
+                    className={cn(
+                      'w-12 h-12 rounded-full flex items-center justify-center shrink-0 border transition-all active:scale-95 shadow-xs',
+                      savedBiometric
+                        ? 'bg-gradient-to-br from-[#0f293a] via-[#1c3b4d] to-[#594414] text-amber-300 border-amber-400/60 shadow-md'
+                        : enableBiometricOnLogin
+                          ? 'bg-gradient-to-br from-[#8c6b1c] to-[#d4af37] text-white border-amber-500 shadow-md'
+                          : 'bg-amber-50 hover:bg-amber-100 text-[#8c6b1c] border-[#e2d7c2]'
+                    )}
                   >
-                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    {isBiometricLoading ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <Fingerprint className="w-5 h-5" />
+                    )}
                   </button>
                 </div>
 
@@ -490,8 +516,8 @@ export function MobileLoginView({
                   </label>
                   <button
                     type="button"
-                    onClick={() => toast.info(t.forgotToast)}
-                    className="font-semibold text-[#B87B0A] hover:underline"
+                    onClick={() => onOpenForgotPassword(lang)}
+                    className="font-semibold text-[#B87B0A] hover:underline cursor-pointer"
                   >
                     {t.forgotPass}
                   </button>
@@ -629,78 +655,18 @@ export function MobileLoginView({
             </button>
           </form>
 
-          {/* Divider + Animated Fingerprint Sensor (Login tab) */}
-          {isLogin && (
-            <>
-              <div
-                className="flex items-center gap-3 my-5 hts-login-fade-up"
-                style={{ animationDelay: '0.32s' }}
+          {isLogin && savedBiometric && (
+            <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-bold text-emerald-700">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{t.fpSaved}</span>
+              <button
+                type="button"
+                onClick={handleRemoveBiometric}
+                className="text-rose-500 underline ml-1"
               >
-                <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-xs font-semibold text-slate-400">{t.orText}</span>
-                <div className="h-px flex-1 bg-slate-200" />
-              </div>
-
-              <div className="hts-login-fade-up" style={{ animationDelay: '0.40s' }}>
-                <button
-                  type="button"
-                  onClick={handleFingerprintTrigger}
-                  disabled={isBiometricLoading || isSubmitting}
-                  className="w-full p-3 rounded-2xl bg-gradient-to-r from-amber-50/80 via-white to-amber-50/80 border border-[#D49A1A]/25 hover:border-[#D49A1A]/50 shadow-sm active:scale-[0.99] transition flex items-center justify-center gap-4"
-                >
-                  <div
-                    className={cn(
-                      'relative w-14 h-14 flex items-center justify-center shrink-0',
-                      isBiometricLoading && 'hts-login-scanning'
-                    )}
-                  >
-                    <span className="hts-login-radar-ring" />
-                    <span className="hts-login-radar-ring" style={{ animationDelay: '1.2s' }} />
-                    <div className="relative z-10 p-2.5 rounded-full bg-gradient-to-br from-[#FFF4CC] to-[#F5C33B]/45 border-2 border-[#D49A1A] shadow-inner flex items-center justify-center overflow-hidden">
-                      <Fingerprint
-                        className={cn(
-                          'w-7 h-7 transition-colors duration-300',
-                          isBiometricLoading ? 'text-emerald-600' : 'text-[#8A5A00]'
-                        )}
-                      />
-                      <div className="hts-login-scan-line" />
-                    </div>
-                  </div>
-
-                  <div className="text-left">
-                    <h3 className="text-sm font-bold text-[#0F1B2E] leading-tight">{t.fpTitle}</h3>
-                    <p
-                      className={cn(
-                        'text-[11px] font-medium mt-0.5',
-                        isBiometricLoading ? 'text-[#B87B0A] font-semibold' : 'text-slate-500'
-                      )}
-                    >
-                      {isBiometricLoading
-                        ? t.fpScanning
-                        : savedBiometric
-                          ? savedBiometric.identifier
-                          : enableBiometricOnLogin
-                            ? t.fpReadyOnLogin
-                            : t.fpSub}
-                    </p>
-                  </div>
-                </button>
-
-                {savedBiometric && (
-                  <div className="mt-2.5 flex items-center justify-center gap-2 text-[11px] font-bold text-emerald-700">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>{t.fpSaved}</span>
-                    <button
-                      type="button"
-                      onClick={handleRemoveBiometric}
-                      className="text-rose-500 underline ml-1"
-                    >
-                      {t.fpRemove}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </>
+                {t.fpRemove}
+              </button>
+            </div>
           )}
         </div>
       </main>

@@ -296,7 +296,7 @@ export interface AuthLoginResponse {
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   
-  const token = typeof window !== 'undefined' ? localStorage.getItem('dokan_auth_token') : null;
+  const token = typeof window !== 'undefined' ? sessionStorage.getItem('dokan_auth_token') : null;
   const authHeaders: Record<string, string> = {};
   if (token && /^[a-f0-9]{30,}$/i.test(token.trim())) {
     authHeaders['Authorization'] = `Token ${token.trim()}`;
@@ -324,6 +324,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
       if (response.status === 401 && (errorJson?.detail === 'Invalid token.' || errorText.includes('Invalid token') || response.status === 401)) {
         if (typeof window !== 'undefined') {
+          sessionStorage.removeItem('dokan_auth_token');
+          sessionStorage.removeItem('dokan_auth_user');
+          sessionStorage.removeItem('dokan_last_activity');
           localStorage.removeItem('dokan_auth_token');
           localStorage.removeItem('dokan_auth_user');
           window.dispatchEvent(new Event('dokan:unauthorized'));
@@ -789,6 +792,25 @@ export const api = {
       business_name?: string;
     }): Promise<{ message: string; cooldown?: number; smtp_configured?: boolean }> => {
       return request<{ message: string; cooldown?: number; smtp_configured?: boolean }>('/auth/send-registration-otp/', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
+    sendPasswordResetOtp: async (data: {
+      email: string;
+    }): Promise<{ message: string; cooldown?: number; smtp_configured?: boolean }> => {
+      return request<{ message: string; cooldown?: number; smtp_configured?: boolean }>('/auth/forgot-password/send-otp/', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
+    resetPasswordWithOtp: async (data: {
+      email: string;
+      otp: string;
+      new_password: string;
+      confirm_password?: string;
+    }): Promise<{ message: string }> => {
+      return request<{ message: string }>('/auth/forgot-password/reset/', {
         method: 'POST',
         body: JSON.stringify(data),
       });

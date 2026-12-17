@@ -33,6 +33,7 @@ import { toast } from 'sonner';
 import { toEnglishDigits } from '@/lib/bengaliUtils';
 import { cn } from '@/lib/utils';
 import { MobileLoginView } from '@/components/MobileLoginView';
+import { ForgotPasswordModal } from '@/components/ForgotPasswordModal';
 
 const SAVED_IDENTIFIER_KEY = 'dokan_saved_identifier';
 const REMEMBER_ME_KEY = 'dokan_remember_me';
@@ -106,6 +107,8 @@ export default function LoginPage() {
 
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [savedBiometric, setSavedBiometric] = useState<SavedBiometricData | null>(null);
+  const [forgotModalOpen, setForgotModalOpen] = useState(false);
+  const [forgotModalLang, setForgotModalLang] = useState<'bn' | 'en'>('bn');
 
   useEffect(() => {
     try {
@@ -146,7 +149,7 @@ export default function LoginPage() {
   const navigateAfterLogin = () => {
     let targetPath = '/';
     try {
-      const saved = localStorage.getItem('dokan_auth_user');
+      const saved = sessionStorage.getItem('dokan_auth_user');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed?.role === 'developer' && !parsed?.shop) {
@@ -333,8 +336,9 @@ export default function LoginPage() {
         otp: cleanOtp,
       });
       if (res.token && res.user) {
-        localStorage.setItem('dokan_auth_token', res.token);
-        localStorage.setItem('dokan_auth_user', JSON.stringify(res.user));
+        sessionStorage.setItem('dokan_auth_token', res.token);
+        sessionStorage.setItem('dokan_auth_user', JSON.stringify(res.user));
+        sessionStorage.setItem('dokan_last_activity', String(Date.now()));
         await ensureHasanahPaySession(res.user);
         toast.success(res.message || 'আপনার দোকান তৈরি হয়েছে (৭ দিনের ফ্রি ট্রায়াল চালু)!');
         window.location.href = '/';
@@ -449,6 +453,10 @@ export default function LoginPage() {
         otpCooldown={otpCooldown}
         handleSendRegistrationOtp={handleSendRegistrationOtp}
         handleBackToRegisterForm={handleBackToRegisterForm}
+        onOpenForgotPassword={(selectedLang) => {
+          setForgotModalLang(selectedLang);
+          setForgotModalOpen(true);
+        }}
       />
       <div className="hidden lg:flex relative min-h-screen bg-[#faf6ee] text-[#1e293b] flex-col justify-between overflow-hidden font-bengali">
       {/* Desktop Full-Bleed Construction Hero Background */}
@@ -622,7 +630,7 @@ export default function LoginPage() {
                 </motion.div>
                 <h2 className="text-xl font-black text-slate-900 tracking-tight">{shopName}</h2>
                 <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                  স্বপ্নের বাড়ি, এখন আরও কাছে
+                  স্মার্ট বিজনেস ও হিসাব ব্যবস্থাপনা
                 </p>
                 <div className="flex items-center justify-center gap-2 mt-2.5">
                   <span className="h-px w-12 bg-gradient-to-r from-transparent to-[#d4af37]/60" />
@@ -810,9 +818,10 @@ export default function LoginPage() {
 
                         <button
                           type="button"
-                          onClick={() =>
-                            toast.info('পাসওয়ার্ড রিসেট করতে দোকানের অ্যাডমিন বা সাপোর্টের সাথে যোগাযোগ করুন।')
-                          }
+                          onClick={() => {
+                            setForgotModalLang('bn');
+                            setForgotModalOpen(true);
+                          }}
                           className="text-xs font-bold text-[#9a741c] hover:underline cursor-pointer"
                         >
                           পাসওয়ার্ড ভুলে গেছেন?
@@ -841,46 +850,8 @@ export default function LoginPage() {
                       </motion.div>
                     </form>
 
-                    {/* Divider "অথবা" + Glowing Circular Fingerprint Login */}
-                    <div className="mt-5">
-                      <div className="relative flex items-center justify-center mb-4">
-                        <span className="h-px flex-1 bg-slate-200" />
-                        <span className="px-3 text-[11px] font-bold text-slate-500">অথবা</span>
-                        <span className="h-px flex-1 bg-slate-200" />
-                      </div>
-
-                      <motion.button
-                        type="button"
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        onClick={handleFingerprintTrigger}
-                        disabled={isBiometricLoading || isSubmitting}
-                        className="w-full flex items-center justify-center gap-3.5 py-2.5 px-4 rounded-2xl bg-[#faf6ec] hover:bg-amber-50/90 border border-[#ead9b4] transition-all cursor-pointer group"
-                      >
-                        <div className="relative w-12 h-12 rounded-full bg-gradient-to-br from-[#f8e6b8] to-[#ebd089] border-2 border-[#d4af37]/60 flex items-center justify-center shadow-sm shrink-0">
-                          {isBiometricLoading ? (
-                            <Loader2 className="w-6 h-6 animate-spin text-[#8c6b1c]" />
-                          ) : (
-                            <Fingerprint className="w-7 h-7 text-[#8c6b1c] group-hover:scale-110 transition-transform" />
-                          )}
-                          <span className="absolute -inset-1 rounded-full border border-[#d4af37]/50 animate-ping opacity-25 pointer-events-none" />
-                        </div>
-                        <div className="text-left">
-                          <p className="text-xs sm:text-sm font-black text-slate-900 font-sans">
-                            Fingerprint Login
-                          </p>
-                          <p className="text-[11px] text-slate-500 font-semibold">
-                            {savedBiometric
-                              ? `টাচ করুন (${savedBiometric.identifier})`
-                              : enableBiometricOnLogin
-                                ? 'লগইন করলেই ফিঙ্গারপ্রিন্ট সেভ হবে ✓'
-                                : 'Touch the sensor to login'}
-                          </p>
-                        </div>
-                      </motion.button>
-
                       {savedBiometric && (
-                        <div className="mt-2 flex items-center justify-center gap-2 text-[11px] font-bold text-emerald-700">
+                        <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-bold text-emerald-700">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           <span>ফিঙ্গারপ্রিন্ট সক্রিয়</span>
                           <button
@@ -892,7 +863,6 @@ export default function LoginPage() {
                           </button>
                         </div>
                       )}
-                    </div>
                   </motion.div>
                 ) : (
                   <motion.div
@@ -1087,6 +1057,17 @@ export default function LoginPage() {
         © ২০২৬ {shopName}. All rights reserved. &nbsp;|&nbsp; Privacy Policy &nbsp;|&nbsp; Terms of Service &nbsp;|&nbsp; Help
       </footer>
     </div>
+    <ForgotPasswordModal
+      open={forgotModalOpen}
+      initialEmail={identifier}
+      lang={forgotModalLang}
+      onClose={() => setForgotModalOpen(false)}
+      onResetSuccess={(resetEmail) => {
+        setIdentifier(resetEmail);
+        setPassword('');
+        setErrorMessage(null);
+      }}
+    />
     </>
   );
 }

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Image from 'next/image';
+import { toast } from 'sonner';
 import { api, AuthUserData } from '@/lib/api';
 
 export type UserRole = 'developer' | 'admin' | 'manager' | 'staff';
@@ -35,9 +36,11 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const TOKEN_KEY = 'dokan_auth_token';
 const USER_KEY = 'dokan_auth_user';
+const LAST_ACTIVITY_KEY = 'dokan_last_activity';
 const LAST_SHOP_KEY = 'dokan_last_shop_id';
 const DEV_BACKUP_TOKEN_KEY = 'dokan_dev_backup_token';
 const DEV_BACKUP_USER_KEY = 'dokan_dev_backup_user';
+const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes auto-logout
 
 function clearShopScopedCaches() {
   if (typeof window === 'undefined') return;
@@ -74,13 +77,48 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Hydrate from localStorage on client side after initial mount and sync with backend
+  const clearStoredAuth = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(USER_KEY);
+      sessionStorage.removeItem(LAST_ACTIVITY_KEY);
+      sessionStorage.removeItem(DEV_BACKUP_TOKEN_KEY);
+      sessionStorage.removeItem(DEV_BACKUP_USER_KEY);
+      // Also clear any legacy persistent localStorage tokens
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(DEV_BACKUP_TOKEN_KEY);
+      localStorage.removeItem(DEV_BACKUP_USER_KEY);
+    } catch {}
+  }, []);
+
+  // Hydrate from sessionStorage on client side (requires fresh login on new browser session)
   useEffect(() => {
     const initAuth = async () => {
       try {
-        const savedToken = localStorage.getItem(TOKEN_KEY);
-        const savedUser = localStorage.getItem(USER_KEY);
+        // Clean up any legacy persistent localStorage auth tokens
+        try {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(USER_KEY);
+          localStorage.removeItem(DEV_BACKUP_TOKEN_KEY);
+          localStorage.removeItem(DEV_BACKUP_USER_KEY);
+        } catch {}
+
+        const savedToken = sessionStorage.getItem(TOKEN_KEY);
+        const savedUser = sessionStorage.getItem(USER_KEY);
+        const lastActivityRaw = sessionStorage.getItem(LAST_ACTIVITY_KEY);
+        const lastActivity = lastActivityRaw ? Number(lastActivityRaw) : 0;
+
         if (savedToken && savedUser) {
+          // Check if current tab session expired due to inactivity
+          if (lastActivity && Date.now() - lastActivity > INACTIVITY_TIMEOUT_MS) {
+            clearStoredAuth();
+            setToken(null);
+            setUser(null);
+            return;
+          }
+
           // Verify with backend before confirming state
           try {
             const verifyPromise = api.auth.me();
@@ -92,24 +130,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             if (freshUser) {
               setToken(savedToken);
               setUser(freshUser);
-              setIsImpersonating(Boolean(localStorage.getItem(DEV_BACKUP_TOKEN_KEY)));
-              localStorage.setItem(USER_KEY, JSON.stringify(freshUser));
+              setIsImpersonating(Boolean(sessionStorage.getItem(DEV_BACKUP_TOKEN_KEY)));
+              sessionStorage.setItem(USER_KEY, JSON.stringify(freshUser));
+              sessionStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
             }
           } catch (e: any) {
-            // If token invalid, clear state
-            if (e?.message?.includes('Invalid token') || e?.message?.includes('401')) {
-              setToken(null);
-              setUser(null);
-              localStorage.removeItem(TOKEN_KEY);
-              localStorage.removeItem(USER_KEY);
-            } else {
-              // Network timeout or temporary backend wake-up delay: fallback to cached user
+            if (e?.message === 'AUTH_TIMEOUT') {
+              // Temporary backend wake-up delay: fallback to active sessionStorage user
               setToken(savedToken);
               try {
                 setUser(JSON.parse(savedUser));
+                sessionStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
               } catch {
+                clearStoredAuth();
+                setToken(null);
                 setUser(null);
               }
+            } else {
+              // Invalid / expired / unauthorized token -> require login
+              clearStoredAuth();
+              setToken(null);
+              setUser(null);
             }
           }
         } else {
@@ -117,7 +158,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setUser(null);
         }
       } catch (e) {
-        console.error('Error reading auth from localStorage:', e);
+        console.error('Error reading auth from sessionStorage:', e);
+        clearStoredAuth();
         setToken(null);
         setUser(null);
       } finally {
@@ -126,15 +168,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
 
     initAuth();
-  }, []);
+  }, [clearStoredAuth]);
 
   // Listen for unauthorized 401 events dispatched from API calls
   useEffect(() => {
     const handleUnauthorized = () => {
       setToken(null);
       setUser(null);
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
+      setIsImpersonating(false);
+      clearStoredAuth();
       if (pathname !== '/login') {
         router.replace('/login');
       }
@@ -142,7 +184,60 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     window.addEventListener('dokan:unauthorized', handleUnauthorized);
     return () => window.removeEventListener('dokan:unauthorized', handleUnauthorized);
-  }, [pathname, router]);
+  }, [pathname, router, clearStoredAuth]);
+
+  // Inactivity Auto-Logout (30 minutes of no user interaction)
+  useEffect(() => {
+    if (!user || !token) return;
+
+    let lastRecorded = Date.now();
+    try {
+      sessionStorage.setItem(LAST_ACTIVITY_KEY, String(lastRecorded));
+    } catch {}
+
+    const recordActivity = () => {
+      const now = Date.now();
+      if (now - lastRecorded >= 15000) {
+        lastRecorded = now;
+        try {
+          sessionStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+        } catch {}
+      }
+    };
+
+    const checkInactivity = () => {
+      try {
+        const raw = sessionStorage.getItem(LAST_ACTIVITY_KEY);
+        const last = raw ? Number(raw) : lastRecorded;
+        if (Date.now() - last >= INACTIVITY_TIMEOUT_MS) {
+          api.auth.logout().catch(() => {});
+          setToken(null);
+          setUser(null);
+          setIsImpersonating(false);
+          clearStoredAuth();
+          clearShopScopedCaches();
+          toast.info('দীর্ঘ সময় কোনো কাজ না করায় নিরাপত্তার স্বার্থে অটো-লগআউট করা হয়েছে। অনুগ্রহ করে আবার লগইন করুন।');
+          router.replace('/login');
+        }
+      } catch {}
+    };
+
+    const events: (keyof WindowEventMap)[] = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'];
+    events.forEach((ev) => window.addEventListener(ev, recordActivity, { passive: true }));
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkInactivity();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    const intervalId = window.setInterval(checkInactivity, 30000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, recordActivity));
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(intervalId);
+    };
+  }, [user, token, router, clearStoredAuth]);
 
   // Route Protection: Redirect to /login if unauthenticated
   useEffect(() => {
@@ -170,8 +265,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         localStorage.setItem(LAST_SHOP_KEY, nextShopId);
         setToken(res.token);
         setUser(res.user);
-        localStorage.setItem(TOKEN_KEY, res.token);
-        localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        sessionStorage.setItem(TOKEN_KEY, res.token);
+        sessionStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        sessionStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
         return true;
       }
       return false;
@@ -191,10 +287,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setToken(null);
       setUser(null);
       setIsImpersonating(false);
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
-      localStorage.removeItem(DEV_BACKUP_TOKEN_KEY);
-      localStorage.removeItem(DEV_BACKUP_USER_KEY);
+      clearStoredAuth();
       clearShopScopedCaches();
       setIsLoading(false);
       router.push('/login');
@@ -202,16 +295,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const enterShopSession = (newToken: string, newUser: AuthUserData) => {
-    const curToken = localStorage.getItem(TOKEN_KEY);
-    const curUser = localStorage.getItem(USER_KEY);
-    if (curToken && curUser && !localStorage.getItem(DEV_BACKUP_TOKEN_KEY)) {
-      localStorage.setItem(DEV_BACKUP_TOKEN_KEY, curToken);
-      localStorage.setItem(DEV_BACKUP_USER_KEY, curUser);
+    const curToken = sessionStorage.getItem(TOKEN_KEY);
+    const curUser = sessionStorage.getItem(USER_KEY);
+    if (curToken && curUser && !sessionStorage.getItem(DEV_BACKUP_TOKEN_KEY)) {
+      sessionStorage.setItem(DEV_BACKUP_TOKEN_KEY, curToken);
+      sessionStorage.setItem(DEV_BACKUP_USER_KEY, curUser);
     }
     clearShopScopedCaches();
     localStorage.setItem(LAST_SHOP_KEY, String(newUser.shop?.id || ''));
-    localStorage.setItem(TOKEN_KEY, newToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(newUser));
+    sessionStorage.setItem(TOKEN_KEY, newToken);
+    sessionStorage.setItem(USER_KEY, JSON.stringify(newUser));
+    sessionStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
     setToken(newToken);
     setUser(newUser);
     setIsImpersonating(true);
@@ -219,17 +313,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const exitImpersonation = () => {
-    const devToken = localStorage.getItem(DEV_BACKUP_TOKEN_KEY);
-    const devUserStr = localStorage.getItem(DEV_BACKUP_USER_KEY);
+    const devToken = sessionStorage.getItem(DEV_BACKUP_TOKEN_KEY);
+    const devUserStr = sessionStorage.getItem(DEV_BACKUP_USER_KEY);
     if (!devToken || !devUserStr) return;
     try {
       const devUser = JSON.parse(devUserStr) as AuthUserData;
       clearShopScopedCaches();
       localStorage.setItem(LAST_SHOP_KEY, String(devUser.shop?.id || ''));
-      localStorage.setItem(TOKEN_KEY, devToken);
-      localStorage.setItem(USER_KEY, devUserStr);
-      localStorage.removeItem(DEV_BACKUP_TOKEN_KEY);
-      localStorage.removeItem(DEV_BACKUP_USER_KEY);
+      sessionStorage.setItem(TOKEN_KEY, devToken);
+      sessionStorage.setItem(USER_KEY, devUserStr);
+      sessionStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+      sessionStorage.removeItem(DEV_BACKUP_TOKEN_KEY);
+      sessionStorage.removeItem(DEV_BACKUP_USER_KEY);
       setToken(devToken);
       setUser(devUser);
       setIsImpersonating(false);
@@ -244,7 +339,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const userData = await api.auth.me();
       if (userData) {
         setUser(userData);
-        localStorage.setItem(USER_KEY, JSON.stringify(userData));
+        sessionStorage.setItem(USER_KEY, JSON.stringify(userData));
       }
     } catch (e) {
       console.warn('Failed to refresh user:', e);
