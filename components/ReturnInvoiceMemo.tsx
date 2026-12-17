@@ -156,12 +156,12 @@ export const ReturnInvoiceMemo: React.FC<ReturnInvoiceMemoProps> = ({
   const payMethodLabel = paymentMethod === 'bank' ? 'ব্যাংক' : paymentMethod === 'mobile_banking' ? 'মোবাইল ব্যাংকিং' : 'নগদ ক্যাশ';
 
   return (
-    <div className="w-full font-bengali">
+    <div className="w-full font-bengali overflow-x-auto print:overflow-visible">
       {/* Top Action Bar for Web Preview */}
       {showPrintButton && (
-        <div className="flex items-center justify-between bg-[#1f1910] text-white p-3.5 px-6 rounded-t-2xl print:hidden shadow-md">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#1f1910] text-white p-3 px-3.5 sm:px-6 rounded-t-2xl print:hidden shadow-md">
           <div className="flex items-center gap-2 text-xs font-bold">
-            <FileText className="w-4 h-4 text-[#d4af37]" />
+            <FileText className="w-4 h-4 text-[#d4af37] shrink-0" />
             <span>বিক্রয় ফেরত মেমো প্রিভিউ (A4 Print Copy)</span>
           </div>
           <button
@@ -179,7 +179,7 @@ export const ReturnInvoiceMemo: React.FC<ReturnInvoiceMemoProps> = ({
       <div 
         id="printable-memo-wrapper" 
         className={cn(
-          "w-full max-w-[820px] mx-auto bg-white text-black p-8 space-y-6 print:shadow-none print:border-none print:p-0 print:m-0 print:w-full print:max-w-none print:rounded-none min-h-[275mm] flex flex-col justify-between",
+          "w-full min-w-[680px] max-w-[820px] mx-auto bg-white text-black p-8 space-y-6 print:min-w-0 print:shadow-none print:border-none print:p-0 print:m-0 print:w-full print:max-w-none print:rounded-none min-h-[275mm] flex flex-col justify-between",
           !showPrintButton && "rounded-2xl"
         )}
       >

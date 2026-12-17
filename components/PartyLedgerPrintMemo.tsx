@@ -696,9 +696,10 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
   const hasSelectedSite = Boolean(selectedSite && selectedSite !== 'all');
 
   return (
+    <div className="w-full overflow-x-auto print:overflow-visible">
     <div 
       id="printable-memo-wrapper" 
-      className="printable-memo font-bengali text-black bg-white w-full max-w-[850px] mx-auto p-4 leading-tight print:p-0 print:m-0 print:w-full print:max-w-none flex flex-col justify-between min-h-[275mm]"
+      className="printable-memo font-bengali text-black bg-white w-full min-w-[680px] max-w-[850px] mx-auto p-4 leading-tight print:min-w-0 print:p-0 print:m-0 print:w-full print:max-w-none flex flex-col justify-between min-h-[275mm]"
     >
       {/* 1. TOP COLORFUL SHOP BANNER (MATCHES USER'S UPLOADED FILE EXACTLY) */}
       <div className="relative overflow-hidden border border-slate-300 rounded-sm mb-1.5 p-2.5 text-center bg-gradient-to-r from-blue-50/50 via-white to-sky-50/50">
@@ -896,6 +897,7 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
           </span>
         </div>
       </div>
+    </div>
     </div>
   );
 };

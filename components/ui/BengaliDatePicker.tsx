@@ -109,8 +109,8 @@ export const BengaliDatePicker: React.FC<BengaliDatePickerProps> = ({
       {/* Calendar Popover */}
       {isOpen && (
         <div
-          className={`absolute top-full mt-2 z-[100] bg-white border border-slate-200 rounded-2xl shadow-xl p-4 w-[290px] animate-in fade-in zoom-in-95 duration-150 ${
-            align === 'right' ? 'right-0' : 'left-0'
+          className={`fixed sm:absolute left-1/2 -translate-x-1/2 sm:translate-x-0 top-1/2 -translate-y-1/2 sm:top-full sm:translate-y-0 sm:mt-2 z-[100] bg-white border border-slate-200 rounded-2xl shadow-2xl sm:shadow-xl p-4 w-[min(300px,calc(100vw-2rem))] sm:w-[290px] animate-in fade-in zoom-in-95 duration-150 ${
+            align === 'right' ? 'sm:left-auto sm:right-0' : 'sm:left-0'
           }`}
         >
           {/* Header */}

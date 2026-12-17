@@ -114,7 +114,7 @@ export function PwaManager() {
 
       {/* 2. Floating Quick Install Button / Toast if prompt is available or on iPhone/iPad */}
       {(deferredPrompt || isIosDevice) && !isDismissed && (
-        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 md:bottom-5 md:right-5 z-40 max-w-sm w-[calc(100vw-1.5rem)] sm:w-auto bg-gradient-to-r from-amber-900 to-slate-900 text-white p-4 rounded-2xl shadow-2xl border border-amber-500/30 font-bengali animate-in fade-in slide-in-from-bottom-4">
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 md:bottom-5 md:right-5 z-[45] max-w-sm w-[calc(100vw-1.5rem)] sm:w-auto bg-gradient-to-r from-amber-900 to-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-2xl border border-amber-500/30 font-bengali animate-in fade-in slide-in-from-bottom-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}

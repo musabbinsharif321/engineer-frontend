@@ -1192,7 +1192,7 @@ export default function ExpensePage() {
               )}
             </div>
 
-            <DialogFooter className="grid grid-cols-3 gap-2">
+            <DialogFooter className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <Button 
                 type="button"
                 variant="outline"

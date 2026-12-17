@@ -1353,8 +1353,8 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
         {/* ==================== TOP ANALYSIS ROW: WEEKLY CHART + TALL DAILY REPORT ==================== */}
         <div className="grid grid-cols-12 gap-6 items-stretch">
           {/* Main Area Chart: Weekly Trends */}
-          <div className="col-span-12 lg:col-span-7 bg-white rounded-[2.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-200/80 font-bengali flex flex-col justify-between">
-            <div className="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="col-span-12 lg:col-span-7 bg-white rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-200/80 font-bengali flex flex-col justify-between">
+            <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div>
                 <h3 className="font-black text-slate-800 text-base">সাপ্তাহিক লেনদেন বিশ্লেষণ</h3>
                 <p className="text-xs font-semibold text-slate-400">গত ৭ দিনের বিক্রি ও ক্রয়ের তুলনামূলক চার্ট</p>
@@ -1527,7 +1527,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-4 gap-1.5 text-center">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
                       <div className="bg-white border border-blue-100 rounded-xl p-1.5 shadow-2xs">
                         <p className="text-[8.5px] font-bold text-slate-500 leading-none">বিক্রয়</p>
                         <p className="text-xs sm:text-sm font-black text-blue-700 mt-1">
@@ -1581,7 +1581,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-4 gap-1.5 text-center">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
                       <div className="bg-white border border-orange-100 rounded-xl p-1.5 shadow-2xs">
                         <p className="text-[8.5px] font-bold text-slate-500 leading-none">বিক্রয়</p>
                         <p className="text-xs sm:text-sm font-black text-orange-700 mt-1">
@@ -1666,9 +1666,9 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
         {/* ==================== MIDDLE ROW: RECENT SALES + CURRENT STOCK ==================== */}
         <div className="grid grid-cols-12 gap-6 items-stretch">
           {/* Recent Sales Table */}
-          <div className="col-span-12 lg:col-span-7 bg-white rounded-[2.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-200/80 font-bengali flex flex-col justify-between">
+          <div className="col-span-12 lg:col-span-7 bg-white rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-200/80 font-bengali flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between p-6 border-b border-slate-100">
+              <div className="flex items-center justify-between p-4 sm:p-6 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center shadow-md shadow-orange-500/20">
                     <History className="w-4 h-4 text-white" />
@@ -1718,7 +1718,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
           </div>
 
           {/* Product Purchase Price List (from Stock/Inventory Page) */}
-          <div className="col-span-12 lg:col-span-5 bg-white rounded-[2.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-200/80 flex flex-col font-bengali">
+          <div className="col-span-12 lg:col-span-5 bg-white rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-200/80 flex flex-col font-bengali">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-md shadow-blue-600/20 text-white flex-shrink-0">
@@ -1813,7 +1813,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
         {/* ==================== LOWER ROW: FINANCIAL SUMMARY + STOCK ALERTS ==================== */}
         <div className="grid grid-cols-12 gap-6">
           {/* Monthly Financial Donut Chart Widget (Gol Chart) */}
-          <div className="col-span-12 lg:col-span-6 bg-white rounded-[2.5rem] shadow-xl shadow-slate-200/50 border border-slate-200/80 p-6 flex flex-col justify-between font-bengali">
+          <div className="col-span-12 lg:col-span-6 bg-white rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-200/50 border border-slate-200/80 p-4 sm:p-6 flex flex-col justify-between font-bengali">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-2">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-500/20">

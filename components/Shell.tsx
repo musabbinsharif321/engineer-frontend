@@ -120,6 +120,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, role, isAdmin, isStaff, isViewer, isDeveloper, isImpersonating, exitImpersonation, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showMobileQuickTools, setShowMobileQuickTools] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showChequeDrawer, setShowChequeDrawer] = useState(false);
@@ -1357,10 +1358,10 @@ export function Shell({ children }: { children: ReactNode }) {
               )}
             </button>
 
-            {/* Cheque Drawer Trigger */}
+            {/* Cheque Drawer Trigger (Desktop & Tablet) */}
             <button
               onClick={() => setShowChequeDrawer(!showChequeDrawer)}
-              className="relative p-1.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all flex items-center gap-1"
+              className="hidden sm:flex relative p-1.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all items-center gap-1 cursor-pointer"
               title="চেক ব্যবস্থাপনা"
             >
               <Landmark className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-indigo-600" />
@@ -1370,6 +1371,103 @@ export function Shell({ children }: { children: ReactNode }) {
                 </span>
               )}
             </button>
+
+            {/* Mobile Compact Quick Khata Dropdown (keeps search bar spacious & all 4 drawers 1 tap away) */}
+            <div className="relative sm:hidden">
+              <button
+                type="button"
+                onClick={() => setShowMobileQuickTools((prev) => !prev)}
+                className={cn(
+                  "relative p-1.5 px-2 text-slate-700 hover:text-slate-900 rounded-xl transition-all flex items-center gap-1 font-bengali font-bold text-[11px] border cursor-pointer",
+                  showMobileQuickTools
+                    ? "bg-amber-50 border-amber-300 text-amber-900"
+                    : "bg-[#f5f0e6]/70 border-[#e2d7c5]"
+                )}
+                title="দ্রুত খাতাসমূহ (গাড়ি, লেবার, হাওলাত, চেক)"
+              >
+                <NotebookPen className="h-4 w-4 text-[#8c6b1c]" />
+                <span>খাতা</span>
+                {(pendingShippingItems.length + pendingLaborItems.length + hawlatItems.length + pendingCheques.length) > 0 && (
+                  <span className="flex items-center justify-center px-1 text-[9px] font-black bg-[#b88e2d] text-white rounded-full min-w-[16px] h-4">
+                    {toBnDigits(pendingShippingItems.length + pendingLaborItems.length + hawlatItems.length + pendingCheques.length)}
+                  </span>
+                )}
+              </button>
+
+              {showMobileQuickTools && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowMobileQuickTools(false)}
+                  />
+                  <div className="absolute right-0 top-full mt-2 z-50 w-56 rounded-2xl bg-white border border-slate-200 shadow-2xl p-1.5 font-bengali animate-in fade-in zoom-in-95 duration-150">
+                    <p className="px-2.5 py-1.5 text-[10px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 mb-1">
+                      দ্রুত খাতা ও ব্যবস্থাপনা
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => { setShowMobileQuickTools(false); setShowShippingDrawer(true); }}
+                      className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl hover:bg-blue-50 text-xs font-bold text-slate-800 transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Truck className="w-4 h-4 text-blue-600" />
+                        গাড়ি ভাড়া খাতা
+                      </span>
+                      {pendingShippingItems.length > 0 && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-black bg-blue-600 text-white rounded-full">
+                          {toBnDigits(pendingShippingItems.length)}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShowMobileQuickTools(false); setShowLaborDrawer(true); }}
+                      className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl hover:bg-amber-50 text-xs font-bold text-slate-800 transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <HardHat className="w-4 h-4 text-amber-600" />
+                        লেবার খরচ খাতা
+                      </span>
+                      {pendingLaborItems.length > 0 && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-black bg-amber-600 text-white rounded-full">
+                          {toBnDigits(pendingLaborItems.length)}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShowMobileQuickTools(false); setShowHawlatDrawer(true); }}
+                      className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl hover:bg-emerald-50 text-xs font-bold text-slate-800 transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <NotebookPen className="w-4 h-4 text-emerald-600" />
+                        হাওলাত খাতা
+                      </span>
+                      {hawlatItems.length > 0 && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-black bg-emerald-600 text-white rounded-full">
+                          {toBnDigits(hawlatItems.length)}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShowMobileQuickTools(false); setShowChequeDrawer(true); }}
+                      className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl hover:bg-indigo-50 text-xs font-bold text-slate-800 transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Landmark className="w-4 h-4 text-indigo-600" />
+                        চেক ব্যবস্থাপনা
+                      </span>
+                      {pendingCheques.length > 0 && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-black bg-indigo-600 text-white rounded-full">
+                          {toBnDigits(pendingCheques.length)}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
 
             {/* User Avatar & Name & Role */}
             <div className="flex items-center gap-2 sm:gap-2.5 pl-1 sm:pl-3 md:border-l border-slate-200">
@@ -1567,14 +1665,14 @@ export function Shell({ children }: { children: ReactNode }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowChequeDrawer(false)}
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+              className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-sm"
             />
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-md bg-slate-900 border-l border-slate-800 p-6 overflow-y-auto shadow-2xl flex flex-col"
+              className="fixed right-0 top-0 bottom-0 z-[60] w-full max-w-md bg-slate-900 border-l border-slate-800 p-4 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col"
             >
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
                 <div className="flex items-center gap-2">
@@ -1633,14 +1731,14 @@ export function Shell({ children }: { children: ReactNode }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowOrdersDrawer(false)}
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs"
+              className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs"
             />
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-md bg-slate-900 border-l border-slate-800 p-6 overflow-y-auto shadow-2xl flex flex-col font-bengali"
+              className="fixed right-0 top-0 bottom-0 z-[60] w-full max-w-md bg-slate-900 border-l border-slate-800 p-4 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col font-bengali"
             >
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
                 <div className="flex items-center gap-2">
@@ -1729,14 +1827,14 @@ export function Shell({ children }: { children: ReactNode }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowHawlatDrawer(false)}
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs"
+              className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs"
             />
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-lg bg-slate-900 border-l border-slate-800 p-5 md:p-6 overflow-y-auto shadow-2xl flex flex-col font-bengali text-slate-100"
+              className="fixed right-0 top-0 bottom-0 z-[60] w-full max-w-lg bg-slate-900 border-l border-slate-800 p-4 sm:p-5 md:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col font-bengali text-slate-100"
             >
               {/* Drawer Header */}
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
@@ -2094,14 +2192,14 @@ export function Shell({ children }: { children: ReactNode }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowShippingDrawer(false)}
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs font-bengali"
+              className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs font-bengali"
             />
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 right-0 z-50 h-full w-full max-w-xl bg-slate-900 text-white shadow-2xl flex flex-col border-l border-slate-800 font-bengali"
+              className="fixed top-0 right-0 z-[60] h-full w-full max-w-xl bg-slate-900 text-white shadow-2xl flex flex-col border-l border-slate-800 font-bengali pb-[env(safe-area-inset-bottom)]"
             >
               <div className="p-5 bg-gradient-to-r from-blue-900/40 via-slate-900 to-slate-900 border-b border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -2123,7 +2221,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 </button>
               </div>
 
-              <div className="p-4 bg-slate-800/50 border-b border-slate-800 flex items-center justify-between gap-2">
+              <div className="p-3.5 sm:p-4 bg-slate-800/50 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs">
                   <button
                     onClick={() => setShippingFilterTab('pending')}
@@ -2281,14 +2379,14 @@ export function Shell({ children }: { children: ReactNode }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowLaborDrawer(false)}
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs font-bengali"
+              className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs font-bengali"
             />
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 right-0 z-50 h-full w-full max-w-xl bg-slate-900 text-white shadow-2xl flex flex-col border-l border-slate-800 font-bengali"
+              className="fixed top-0 right-0 z-[60] h-full w-full max-w-xl bg-slate-900 text-white shadow-2xl flex flex-col border-l border-slate-800 font-bengali pb-[env(safe-area-inset-bottom)]"
             >
               <div className="p-5 bg-gradient-to-r from-amber-900/40 via-slate-900 to-slate-900 border-b border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-3">

@@ -58,11 +58,12 @@ export const TableRowActionMenu: React.FC<TableRowActionMenuProps> = ({
       top = rect.top - menuHeight - 4;
     }
 
+    const menuWidth = 192;
     if (align === 'right') {
-      const right = window.innerWidth - rect.right;
+      const right = Math.max(8, Math.min(window.innerWidth - rect.right, window.innerWidth - menuWidth - 8));
       setMenuPosition({ top, right });
     } else {
-      const left = rect.left;
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
       setMenuPosition({ top, left });
     }
   }, [align]);
@@ -116,7 +117,7 @@ export const TableRowActionMenu: React.FC<TableRowActionMenuProps> = ({
               e.stopPropagation();
               onApprove();
             }}
-            className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-md cursor-pointer transition-colors shadow-2xs"
+            className="h-9 w-9 sm:h-8 sm:w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-md cursor-pointer transition-colors shadow-2xs"
           >
             <CheckCircle2 className="w-4 h-4" />
           </Button>
@@ -129,7 +130,7 @@ export const TableRowActionMenu: React.FC<TableRowActionMenuProps> = ({
           variant="ghost"
           onClick={handleToggle}
           className={cn(
-            "h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer transition-colors",
+            "h-9 w-9 sm:h-8 sm:w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer transition-colors",
             isOpen && "bg-slate-100 text-slate-900 shadow-2xs"
           )}
           title="মেনু অপশন"

@@ -210,12 +210,12 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
   }
 
   return (
-    <div className="w-full font-bengali">
+    <div className="w-full font-bengali overflow-x-auto print:overflow-visible">
       {/* Top action preview bar */}
       {showPrintButton && (
-        <div className="flex items-center justify-between bg-slate-900 text-white p-3.5 px-6 rounded-t-2xl print:hidden shadow-md">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-white p-3 px-3.5 sm:px-6 rounded-t-2xl print:hidden shadow-md">
           <div className="flex items-center gap-2 text-xs font-bold">
-            <FileText className="w-4 h-4 text-emerald-400" />
+            <FileText className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{voucherTitle} প্রিভিউ (A4 প্রিন্ট কপি)</span>
           </div>
           <button
@@ -232,7 +232,7 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
       {/* --- EXACT REPLICA PAYMENT VOUCHER / MONEY RECEIPT SHEET --- */}
       <div 
         id="printable-memo-wrapper" 
-        className="w-full max-w-[210mm] mx-auto bg-white p-6 md:p-8 space-y-4 text-slate-800 border border-slate-300 shadow-xl print:shadow-none print:border-none print:m-0 print:p-4 text-xs min-h-[275mm] flex flex-col justify-between"
+        className="w-full min-w-[680px] max-w-[210mm] mx-auto bg-white p-6 md:p-8 space-y-4 text-slate-800 border border-slate-300 shadow-xl print:min-w-0 print:shadow-none print:border-none print:m-0 print:p-4 text-xs min-h-[275mm] flex flex-col justify-between"
       >
         {/* --- 1. HEADER (LOGO, SHOP DETAILS & VOUCHER META BOX) --- */}
         <div className="grid grid-cols-12 gap-2 items-center border-b pb-3 border-slate-300">

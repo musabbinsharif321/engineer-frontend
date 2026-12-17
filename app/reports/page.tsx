@@ -1479,8 +1479,66 @@ function MasterReportsContent() {
                   </span>
                 </div>
 
-                {/* Sales Table */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+                {/* Sales Mobile Card View */}
+                <div className="md:hidden space-y-2.5">
+                  {filteredOrders.length === 0 ? (                           
+                    <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
+                      নির্বাচিত সময়কালে কোনো বিক্রয় চালান পাওয়া যায়নি
+                    </div>
+                  ) : (
+                    <>
+                      {filteredOrders.map((o) => (
+                        <div key={o.id} className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono text-xs font-black text-indigo-600">#{toBengaliDigits(o.invoiceNo || o.id.slice(0, 8))}</span>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                  {o.paymentMethod === 'bank' ? 'ব্যাংক' : o.paymentMethod === 'Split' ? 'মিক্সড' : 'নগদ'}
+                                </span>
+                              </div>
+                              <p className="text-sm font-black text-slate-900 truncate mt-0.5">{o.customerName}</p>
+                              <p className="text-[10px] text-slate-500 font-medium">
+                                {formatBnDate(o.createdAt, 'dd/MM/yyyy')} • {formatBnTime(o.createdAt)} • {toBengaliDigits(o.items?.length || 0)} টি আইটেম
+                              </p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="text-sm font-black text-slate-900 font-mono">৳{formatBnNum(o.totalAmount)}</p>
+                              <span className={cn(
+                                "inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-black font-mono",
+                                (o.profit || 0) >= 0 ? "text-emerald-700 bg-emerald-50" : "text-rose-700 bg-rose-50"
+                              )}>
+                                লাভ: {(o.profit || 0) >= 0 ? '+' : ''}৳{formatBnNum(o.profit)}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
+                            <div className="bg-emerald-50/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                              <span className="text-slate-600 font-semibold">আদায়:</span>
+                              <span className="font-black text-emerald-700 font-mono">৳{formatBnNum(o.paidAmount)}</span>
+                            </div>
+                            <div className="bg-rose-50/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                              <span className="text-slate-600 font-semibold">বকেয়া:</span>
+                              <span className="font-black text-rose-600 font-mono">{o.dueAmount > 0 ? `৳${formatBnNum(o.dueAmount)}` : '—'}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="bg-slate-900 text-white rounded-xl p-3.5 space-y-2 text-xs">
+                        <p className="font-black text-amber-300">সর্বমোট ({toBengaliDigits(filteredOrders.length)} টি চালান)</p>
+                        <div className="grid grid-cols-2 gap-2 font-mono">
+                          <div><span className="text-slate-400 text-[10px] block font-bengali">মোট বিক্রয়</span><span className="font-black">৳{formatBnNum(salesMetrics.totalSales)}</span></div>
+                          <div><span className="text-slate-400 text-[10px] block font-bengali">মোট আদায়</span><span className="font-black text-emerald-400">৳{formatBnNum(salesMetrics.totalPaid)}</span></div>
+                          <div><span className="text-slate-400 text-[10px] block font-bengali">মোট বকেয়া</span><span className="font-black text-rose-400">৳{formatBnNum(salesMetrics.totalDue)}</span></div>
+                          <div><span className="text-slate-400 text-[10px] block font-bengali">মোট লাভ</span><span className="font-black text-emerald-300">+৳{formatBnNum(salesMetrics.totalProfit)}</span></div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Sales Table (Desktop) */}
+                <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
                   <Table>
                     <TableHeader className="bg-slate-50/80 text-[11px]">
                       <TableRow>
@@ -1622,7 +1680,56 @@ function MasterReportsContent() {
 
                 {/* Tab Content 1: Purchases Table */}
                 {purchaseSubTab === 'purchases' && (
-                  <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+                  <>
+                  {/* Purchases Mobile Card View */}
+                  <div className="md:hidden space-y-2.5">
+                    {filteredPurchases.length === 0 ? (
+                      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
+                        নির্বাচিত সময়কালে কোনো ক্রয় চালান পাওয়া যায়নি
+                      </div>
+                    ) : (
+                      <>
+                        {filteredPurchases.map((p) => (
+                          <div key={p.id} className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-mono text-xs font-black text-indigo-600">#{toBengaliDigits(p.invoiceNo || p.id.slice(0, 8))}</span>
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                    {p.paymentMethod === 'bank' ? 'ব্যাংক' : 'নগদ'}
+                                  </span>
+                                </div>
+                                <p className="text-sm font-black text-slate-900 truncate mt-0.5">{p.supplierName}</p>
+                                <p className="text-[10px] text-slate-500 font-medium">
+                                  {formatBnDate(p.createdAt, 'dd/MM/yyyy')} • {toBengaliDigits(p.items?.length || 0)} টি আইটেম
+                                </p>
+                              </div>
+                              <p className="text-sm font-black text-slate-900 font-mono shrink-0">৳{formatBnNum(p.totalAmount)}</p>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
+                              <div className="bg-emerald-50/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                                <span className="text-slate-600 font-semibold">পরিশোধ:</span>
+                                <span className="font-black text-emerald-700 font-mono">৳{formatBnNum(p.paidAmount)}</span>
+                              </div>
+                              <div className="bg-rose-50/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                                <span className="text-slate-600 font-semibold">বকেয়া:</span>
+                                <span className="font-black text-rose-600 font-mono">{p.dueAmount > 0 ? `৳${formatBnNum(p.dueAmount)}` : '—'}</span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                        <div className="bg-slate-900 text-white rounded-xl p-3.5 space-y-2 text-xs">
+                          <p className="font-black text-amber-300">সর্বমোট ক্রয় ({toBengaliDigits(filteredPurchases.length)} টি চালান)</p>
+                          <div className="grid grid-cols-3 gap-2 font-mono">
+                            <div><span className="text-slate-400 text-[10px] block font-bengali">মোট</span><span className="font-black">৳{formatBnNum(purchaseExpenseMetrics.totalPurchases)}</span></div>
+                            <div><span className="text-slate-400 text-[10px] block font-bengali">পরিশোধ</span><span className="font-black text-emerald-400">৳{formatBnNum(purchaseExpenseMetrics.purchasesPaid)}</span></div>
+                            <div><span className="text-slate-400 text-[10px] block font-bengali">বকেয়া</span><span className="font-black text-rose-400">৳{formatBnNum(purchaseExpenseMetrics.purchasesDue)}</span></div>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
                     <Table>
                       <TableHeader className="bg-slate-50/80 text-[11px]">
                         <TableRow>
@@ -1679,11 +1786,41 @@ function MasterReportsContent() {
                       )}
                     </Table>
                   </div>
+                  </>
                 )}
 
                 {/* Tab Content 2: Operating Expenses Table */}
                 {purchaseSubTab === 'expenses' && (
-                  <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+                  <>
+                  {/* Expenses Mobile Card View */}
+                  <div className="md:hidden space-y-2.5">
+                    {filteredExpenses.length === 0 ? (
+                      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
+                        নির্বাচিত সময়কালে কোনো পরিচালন খরচ পাওয়া যায়নি
+                      </div>
+                    ) : (
+                      <>
+                        {filteredExpenses.map((e) => (
+                          <div key={e.id} className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs flex items-center justify-between gap-3">
+                            <div className="min-w-0 space-y-1">
+                              <p className="text-sm font-black text-slate-900 truncate">{e.title}</p>
+                              <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                                <span className="text-slate-500 font-medium">{formatBnDate(e.date, 'dd/MM/yyyy')}</span>
+                                <span className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">{e.category}</span>
+                                <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full font-bold">{e.paymentMethod === 'bank' ? 'ব্যাংক' : 'ক্যাশ'}</span>
+                              </div>
+                            </div>
+                            <p className="text-sm font-black text-rose-600 font-mono shrink-0">৳{formatBnNum(e.amount)}</p>
+                          </div>
+                        ))}
+                        <div className="bg-slate-900 text-white rounded-xl p-3.5 flex items-center justify-between text-xs">
+                          <span className="font-black text-amber-300">সর্বমোট খরচ ({toBengaliDigits(filteredExpenses.length)} টি)</span>
+                          <span className="font-black text-rose-400 font-mono text-sm">৳{formatBnNum(purchaseExpenseMetrics.totalExpenses)}</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
                     <Table>
                       <TableHeader className="bg-slate-50/80 text-[11px]">
                         <TableRow>
@@ -1734,6 +1871,7 @@ function MasterReportsContent() {
                       )}
                     </Table>
                   </div>
+                  </>
                 )}
 
                 {/* Tab Content 3: Expense by Category Summary */}
@@ -2092,8 +2230,54 @@ function MasterReportsContent() {
                   </span>
                 </div>
 
-                {/* Stock Table */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+                {/* Stock Mobile Card View */}
+                <div className="md:hidden space-y-2.5">
+                  {filteredProducts.length === 0 ? (
+                    <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
+                      কোনো পণ্য পাওয়া যায়নি
+                    </div>
+                  ) : (
+                    filteredProducts.map((p) => {
+                      const costTotal = (p.stock || 0) * (p.buyPrice || 0);
+                      const retailTotal = (p.stock || 0) * (p.sellPrice || 0);
+                      const potProfit = retailTotal - costTotal;
+                      return (
+                        <div key={p.id} className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-black text-slate-900 truncate">{p.name}</p>
+                              <p className="text-[10px] text-slate-500 font-medium">
+                                {p.category}{p.brand ? ` • ${p.brand}` : ''}
+                              </p>
+                            </div>
+                            <span className={cn(
+                              "px-2 py-0.5 rounded-full text-[11px] font-black font-mono shrink-0",
+                              p.stock <= 0 ? "bg-rose-100 text-rose-700" :
+                              p.stock <= 5 ? "bg-amber-100 text-amber-700" :
+                              "bg-emerald-50 text-emerald-700"
+                            )}>
+                              {formatBnDec(p.stock, 1)} {p.unit}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
+                            <div className="bg-slate-50 rounded-lg px-2.5 py-1.5">
+                              <span className="text-[10px] text-slate-500 block">ক্রয় / বিক্রয় দর</span>
+                              <span className="font-bold text-slate-800 font-mono">৳{formatBnNum(p.buyPrice)} / ৳{formatBnNum(p.sellPrice)}</span>
+                            </div>
+                            <div className="bg-emerald-50/60 rounded-lg px-2.5 py-1.5">
+                              <span className="text-[10px] text-slate-500 block">স্টক মূল্য / লাভ</span>
+                              <span className="font-black text-slate-900 font-mono">৳{formatBnNum(costTotal)}</span>
+                              <span className="text-[10px] font-bold text-emerald-700 font-mono ml-1">(+৳{formatBnNum(potProfit)})</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Stock Table (Desktop) */}
+                <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
                   <Table>
                     <TableHeader className="bg-slate-50/80 text-[11px]">
                       <TableRow>
@@ -2231,7 +2415,37 @@ function MasterReportsContent() {
 
                 {/* Table: Customers with Dues */}
                 {duesSubTab === 'customers' && (
-                  <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+                  <>
+                  {/* Customers Dues Mobile Card View */}
+                  <div className="md:hidden space-y-2.5">
+                    {filteredDueCustomers.length === 0 ? (
+                      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
+                        কোনো কাস্টমারের বাকি নেই
+                      </div>
+                    ) : (
+                      filteredDueCustomers.map((c) => (
+                        <div key={c.id} className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-black text-slate-900 truncate">{c.name}</p>
+                              <p className="text-[11px] font-mono text-slate-500">{toBengaliDigits(c.phone || '—')}</p>
+                              {c.address && <p className="text-[10px] text-slate-400 truncate">{c.address}</p>}
+                            </div>
+                            <div className="text-right shrink-0">
+                              {c.totalDue > 0 && <p className="text-sm font-black text-rose-600 font-mono">৳{formatBnNum(c.totalDue)}</p>}
+                              {c.advanceBalance > 0 && <p className="text-[11px] font-bold text-emerald-600 font-mono">অগ্রিম: ৳{formatBnNum(c.advanceBalance)}</p>}
+                            </div>
+                          </div>
+                          <div className="pt-2 border-t border-slate-100 flex justify-end">
+                            <Link href="/customers" className="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+                              লেজার দেখুন →
+                            </Link>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
                     <Table>
                       <TableHeader className="bg-slate-50/80 text-[11px]">
                         <TableRow>
@@ -2277,11 +2491,39 @@ function MasterReportsContent() {
                       </TableBody>
                     </Table>
                   </div>
+                  </>
                 )}
 
                 {/* Table: Suppliers with Dues */}
                 {duesSubTab === 'suppliers' && (
-                  <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+                  <>
+                  {/* Suppliers Dues Mobile Card View */}
+                  <div className="md:hidden space-y-2.5">
+                    {filteredDueSuppliers.length === 0 ? (
+                      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
+                        কোনো সাপ্লায়ারের কাছে দেনা নেই
+                      </div>
+                    ) : (
+                      filteredDueSuppliers.map((s) => (
+                        <div key={s.id} className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-black text-slate-900 truncate">{s.name}</p>
+                              {s.businessName && <p className="text-[11px] text-slate-600 truncate">{s.businessName}</p>}
+                              <p className="text-[11px] font-mono text-slate-500">{toBengaliDigits(s.phone || '—')}</p>
+                            </div>
+                            <p className="text-sm font-black text-rose-600 font-mono shrink-0">৳{formatBnNum(s.totalDue)}</p>
+                          </div>
+                          <div className="pt-2 border-t border-slate-100 flex justify-end">
+                            <Link href="/suppliers" className="text-xs font-bold text-indigo-600 hover:text-indigo-800">
+                              লেজার দেখুন →
+                            </Link>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
                     <Table>
                       <TableHeader className="bg-slate-50/80 text-[11px]">
                         <TableRow>
@@ -2323,6 +2565,7 @@ function MasterReportsContent() {
                       </TableBody>
                     </Table>
                   </div>
+                  </>
                 )}
               </div>
             )}

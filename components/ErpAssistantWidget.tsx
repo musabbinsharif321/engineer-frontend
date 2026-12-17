@@ -435,7 +435,10 @@ export function ErpAssistantWidget() {
         whileHover={{ scale: 1.07 }}
         whileTap={{ scale: 0.92 }}
         transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3.5 md:bottom-6 md:right-6 z-50 w-13 h-13 md:w-14 md:h-14 rounded-full shadow-[0_10px_28px_-4px_rgba(15,41,58,0.4)] flex items-center justify-center text-white cursor-pointer bg-white border-2 border-amber-300/90 p-0.5"
+        className={cn(
+          "fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3.5 md:bottom-6 md:right-6 z-50 w-13 h-13 md:w-14 md:h-14 rounded-full shadow-[0_10px_28px_-4px_rgba(15,41,58,0.4)] flex items-center justify-center text-white cursor-pointer bg-white border-2 border-amber-300/90 p-0.5",
+          isOpen && "hidden md:flex"
+        )}
       >
         {/* Subtle breathing halo when closed */}
         {!isOpen && (

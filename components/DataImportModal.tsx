@@ -643,9 +643,9 @@ export function DataImportModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white">
+      <DialogContent className="w-[95vw] max-w-4xl max-h-[90dvh] flex flex-col p-0 overflow-hidden bg-white">
         {/* Header */}
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-100">
+        <DialogHeader className="px-4 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-slate-100">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-orange-600">
@@ -821,7 +821,7 @@ export function DataImportModal({
                 </span>
               </div>
 
-              <div className="border border-slate-200 rounded-xl overflow-hidden max-h-[220px] overflow-y-auto">
+              <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-[220px] overflow-y-auto">
                 <Table>
                   <TableHeader className="bg-slate-50">
                     <TableRow>
