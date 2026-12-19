@@ -13,7 +13,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Building2, Phone, Settings as SettingsIcon, Users, UserPlus, 
   Shield, ShieldCheck, KeyRound, Edit2, Trash2, CheckCircle2, 
-  Lock, Eye, EyeOff, User, Camera, Upload, Mail, Sparkles, Image as ImageIcon, ShieldAlert, MessageSquare
+  Lock, Eye, EyeOff, User, Camera, Upload, Mail, Sparkles, Image as ImageIcon, ShieldAlert, MessageSquare, Calculator
 } from 'lucide-react';
 import { api, UserData, PartyData } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
@@ -47,6 +47,27 @@ export default function SettingsPage() {
   const [isSavingSms, setIsSavingSms] = useState(false);
   const [testSmsPhone, setTestSmsPhone] = useState('');
   const [isTestingSms, setIsTestingSms] = useState(false);
+
+  // 0.3 Weighted Average Cost (WAC) Dynamic Toggle State
+  const [isSavingWac, setIsSavingWac] = useState(false);
+  const wacEnabled = shopSettings?.weighted_average_cost_enabled !== false;
+
+  const handleToggleWac = async () => {
+    const nextVal = !wacEnabled;
+    try {
+      setIsSavingWac(true);
+      await updateSettings({ weighted_average_cost_enabled: nextVal });
+      toast.success(
+        nextVal
+          ? 'ওয়েটেড এভারেজ কস্ট (গড় ক্রয়মূল্য) সিস্টেম চালু করা হয়েছে এবং সকল পণ্যের গড় ক্রয়মূল্য সিঙ্ক হয়েছে!'
+          : 'ওয়েটেড এভারেজ কস্ট বন্ধ করা হয়েছে — এখন ইনভেন্টরি থেকে ম্যানুয়ালি ক্রয়মূল্য পরিবর্তন করা যাবে।'
+      );
+    } catch (err: any) {
+      toast.error(err?.message || 'সেটিংস আপডেট করা যায়নি');
+    } finally {
+      setIsSavingWac(false);
+    }
+  };
 
   const smsEnabled = smsDraft.sms_enabled ?? shopSettings?.sms_enabled ?? false;
   const smsProvider = smsDraft.sms_provider ?? shopSettings?.sms_provider ?? 'bulksmsbd';
@@ -155,8 +176,20 @@ export default function SettingsPage() {
   }, [token]);
 
   useEffect(() => {
-    loadPartners();
-  }, [loadPartners]);
+    if (!token) return;
+    let cancelled = false;
+    api.parties
+      .list({ party_type: 'partner' })
+      .then((list) => {
+        if (!cancelled) setPartners(Array.isArray(list) ? list : []);
+      })
+      .catch((err) => {
+        console.error('Error loading partners:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   const handleAddPartner = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -202,25 +235,27 @@ export default function SettingsPage() {
   };
 
   // 1. Current User Profile State
-  const [profileName, setProfileName] = useState('');
-  const [profilePhone, setProfilePhone] = useState('');
-  const [profileEmail, setProfileEmail] = useState('');
-  const [profileAvatar, setProfileAvatar] = useState<string>('');
+  const [syncedUser, setSyncedUser] = useState<typeof currentUser>(currentUser);
+  const [profileName, setProfileName] = useState(currentUser?.full_name || currentUser?.first_name || '');
+  const [profilePhone, setProfilePhone] = useState(currentUser?.phone || '');
+  const [profileEmail, setProfileEmail] = useState(currentUser?.email || '');
+  const [profileAvatar, setProfileAvatar] = useState<string>(currentUser?.avatar || '');
   const [profileNewPassword, setProfileNewPassword] = useState('');
   const [profileConfirmPassword, setProfileConfirmPassword] = useState('');
   const [showProfilePassword, setShowProfilePassword] = useState(false);
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sync profile state when currentUser updates
-  useEffect(() => {
+  // Sync profile state when currentUser updates (without setState inside useEffect)
+  if (currentUser !== syncedUser) {
+    setSyncedUser(currentUser);
     if (currentUser) {
       setProfileName(currentUser.full_name || currentUser.first_name || '');
       setProfilePhone(currentUser.phone || '');
       setProfileEmail(currentUser.email || '');
       setProfileAvatar(currentUser.avatar || '');
     }
-  }, [currentUser]);
+  }
 
   // Image upload and resize handler (Max 300x300, JPEG 85% for lightweight base64 storage)
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -924,6 +959,42 @@ export default function SettingsPage() {
                 </div>
               </form>
             </CardContent>
+          </Card>
+        )}
+
+        {/* 1.15 WEIGHTED AVERAGE COST (WAC) DYNAMIC TOGGLE CARD */}
+        {isAdmin && (
+          <Card className="border-slate-200 shadow-sm rounded-3xl overflow-hidden bg-white">
+            <CardHeader className="bg-indigo-50/70 border-b border-indigo-100 py-4 px-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <CardTitle className="flex items-center gap-2 text-base font-black text-slate-900">
+                  <Calculator className="w-5 h-5 text-indigo-600" />
+                  ওয়েটেড এভারেজ কস্ট (গড় ক্রয়মূল্য) সিস্টেম
+                </CardTitle>
+                <button
+                  type="button"
+                  disabled={isSavingWac}
+                  onClick={handleToggleWac}
+                  className={cn(
+                    "px-4 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer border self-start sm:self-auto disabled:opacity-60",
+                    wacEnabled
+                      ? "bg-emerald-600 text-white border-emerald-700 shadow-xs hover:bg-emerald-700"
+                      : "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200"
+                  )}
+                >
+                  {isSavingWac
+                    ? 'আপডেট হচ্ছে...'
+                    : wacEnabled
+                      ? '✓ অটো গড় ক্রয়মূল্য চালু আছে (ON)'
+                      : 'ম্যানুয়াল ক্রয়মূল্য মোড (OFF)'}
+                </button>
+              </div>
+              <CardDescription className="text-xs text-slate-600 font-semibold mt-1">
+                {wacEnabled
+                  ? 'চালু আছে: প্রতি ক্রয় চালানে (এবং এডিট/ডিলিটে) আগের স্টকের সাথে সমন্বয় করে পণ্যের গড় ক্রয়মূল্য স্বয়ংক্রিয়ভাবে হিসাব হবে।'
+                  : 'বন্ধ আছে: ক্রয় চালান কাটলে, এডিট বা ডিলিট করলে পণ্যের ক্রয়মূল্য স্বয়ংক্রিয়ভাবে বদলাবে না — ইনভেন্টরি থেকে ম্যানুয়ালি ক্রয়মূল্য সেট/এডিট করতে পারবেন (স্টক আগের মতোই অটো আপডেট হবে)।'}
+              </CardDescription>
+            </CardHeader>
           </Card>
         )}
 

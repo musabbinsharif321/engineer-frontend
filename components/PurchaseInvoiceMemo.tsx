@@ -218,6 +218,11 @@ export const PurchaseInvoiceMemo: React.FC<PurchaseInvoiceMemoProps> = ({
       isStoredAsLandedCost = true;
     }
   }
+  const invoiceWacApplied = meta.wacApplied !== undefined
+    ? (meta.wacApplied !== false && meta.wacApplied !== 'false' && meta.wacApplied !== 0)
+    : true;
+  const isLandedAuto = meta.isLandedCostAuto !== false && meta.isLandedCostAuto !== 'false' && meta.isLandedCostAuto !== 0;
+  const showLandedBreakdown = extraPerUnit > 0 && ((invoiceWacApplied && isLandedAuto) || isStoredAsLandedCost);
 
   const subtotal = isStoredAsLandedCost 
     ? Math.max(0, storedItemsSum - totalExtra)
@@ -500,7 +505,7 @@ export const PurchaseInvoiceMemo: React.FC<PurchaseInvoiceMemoProps> = ({
                       <td className="border border-slate-300 py-1.5 px-2 text-center">{item.unit || 'পিস'}</td>
                       <td className="border border-slate-300 py-1.5 px-2 text-right font-mono">
                         <div className="font-bold">৳ {toBengaliDigits(baseUnitPrice.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</div>
-                        {extraPerUnit > 0 && (
+                        {showLandedBreakdown && (
                           <div className="text-[9px] text-blue-700 font-extrabold" title="লেবার ও শিপিং ভাড়া সহ কার্যকর একক দর">
                             (খরচসহ ৳ {toBengaliDigits(landedUnitPrice.toLocaleString('en-IN', { minimumFractionDigits: 2 }))})
                           </div>
@@ -508,7 +513,7 @@ export const PurchaseInvoiceMemo: React.FC<PurchaseInvoiceMemoProps> = ({
                       </td>
                       <td className="border border-slate-300 py-1.5 px-2 text-right font-mono font-bold">
                         <div className="font-bold">৳ {toBengaliDigits(baseItemTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</div>
-                        {extraPerUnit > 0 && (
+                        {showLandedBreakdown && (
                           <div className="text-[9px] text-blue-700 font-extrabold" title="লেবার ও শিপিং ভাড়া সহ কার্যকর মোট বিল">
                             (খরচসহ ৳ {toBengaliDigits(landedItemTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 }))})
                           </div>

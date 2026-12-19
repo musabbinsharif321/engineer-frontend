@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS: ShopSettingsData = {
   business_name: DEFAULT_SHOP_NAME,
   phone: '০১৭১২-০১৪২২৫',
   currency: '৳',
+  weighted_average_cost_enabled: true,
 };
 
 interface ShopSettingsContextType {

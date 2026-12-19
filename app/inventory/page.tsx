@@ -228,7 +228,8 @@ const formatGrandTotal = (value: number): string => {
 };
 
 export default function InventoryPage() {
-  const { shopName } = useShopSettings();
+  const { shopName, settings: shopSettings } = useShopSettings();
+  const isWacEnabled = shopSettings?.weighted_average_cost_enabled !== false;
   const { canModifyData } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -403,6 +404,7 @@ export default function InventoryPage() {
         category_name: finalCategory,
         brand: editProductForm.brand.trim() || undefined,
         unit: finalUnit,
+        ...(isWacEnabled ? {} : { purchase_price: Number(editProductForm.buyPrice) || 0 }),
         sell_price: Number(editProductForm.sellPrice) || 0,
         min_stock: Number(editProductForm.alertThreshold) || 5,
       });
@@ -438,25 +440,27 @@ export default function InventoryPage() {
       setIsSavingPrice(true);
       const newBuy = Number(editBuyPrice) || 0;
       const newSell = Number(editSellPrice) || 0;
-      await api.inventory.update(fixingPriceProduct.id, {
+      const updated = await api.inventory.update(fixingPriceProduct.id, {
         purchase_price: newBuy,
         sell_price: newSell,
         needs_price_review: false
       });
-      toast.success('ক্রয় মূল্য সফলভাবে আপডেট ও ফিক্স করা হয়েছে');
+      const savedBuy = updated?.purchase_price !== undefined ? Number(updated.purchase_price) : newBuy;
+      const savedSell = updated?.sell_price !== undefined ? Number(updated.sell_price) : newSell;
+      toast.success('মূল্য সফলভাবে আপডেট ও নিশ্চিত করা হয়েছে');
       setProducts(prev => prev.map(p => 
         p.id === fixingPriceProduct.id ? {
           ...p,
-          buyPrice: newBuy,
-          sellPrice: newSell,
+          buyPrice: savedBuy,
+          sellPrice: savedSell,
           needsPriceReview: false
         } : p
       ));
       if (viewingProduct?.id === fixingPriceProduct.id) {
         setViewingProduct(prev => prev ? {
           ...prev,
-          buyPrice: newBuy,
-          sellPrice: newSell,
+          buyPrice: savedBuy,
+          sellPrice: savedSell,
           needsPriceReview: false
         } : null);
       }
@@ -575,7 +579,7 @@ export default function InventoryPage() {
     if (filterLogType === 'purchase') return l.transaction_type === 'purchase';
     if (filterLogType === 'sale') return l.transaction_type === 'sale';
     if (filterLogType === 'return') return l.transaction_type === 'sale_return' || l.transaction_type === 'purchase_return';
-    if (filterLogType === 'recalculated') return Boolean(l.is_edited);
+    if (filterLogType === 'recalculated') return isWacEnabled ? Boolean(l.is_edited) : true;
     return true;
   });
 
@@ -611,7 +615,7 @@ export default function InventoryPage() {
               className="bg-indigo-600 hover:bg-indigo-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all py-2.5 px-4"
             >
               <History className="w-4 h-4" />
-              ক্রয়মূল্য ও স্টক ইতিহাস লগ
+              {isWacEnabled ? 'ক্রয়মূল্য ও স্টক ইতিহাস লগ' : 'স্টক ইতিহাস লগ'}
             </Button>
           </div>
         </div>
@@ -728,7 +732,7 @@ export default function InventoryPage() {
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold py-3">পণ্য</TableHead>
                     <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold">বিভাগ</TableHead>
-                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-right">গড় ক্রয়মূল্য</TableHead>
+                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-right">{isWacEnabled ? 'গড় ক্রয়মূল্য' : 'ক্রয়মূল্য'}</TableHead>
                     <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-right">বিক্রয় মূল্য</TableHead>
                     <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-center">বর্তমান স্টক</TableHead>
                     <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-right">মোট মূল্য</TableHead>
@@ -1062,7 +1066,7 @@ export default function InventoryPage() {
               <div className="space-y-3">
                 <div>
                   <label className="text-xs font-bold text-slate-700 mb-1 block">
-                    ক্রয় মূল্য (প্রতি {fixingPriceProduct.unit}) <span className="text-rose-500">*</span>
+                    {isWacEnabled ? 'গড় ক্রয় মূল্য' : 'ক্রয় মূল্য'} (প্রতি {fixingPriceProduct.unit}) <span className="text-rose-500">*</span>
                   </label>
                   <Input
                     type="number"
@@ -1072,6 +1076,11 @@ export default function InventoryPage() {
                     className="font-bengali text-sm font-bold bg-white border-slate-300 focus:border-amber-500"
                     placeholder="ক্রয় মূল্য দিন"
                   />
+                  {isWacEnabled && (
+                    <span className="text-[10px] text-slate-500 font-medium block mt-1">
+                      নোট: অটো গড় ক্রয়মূল্য (WAC) চালু থাকলে ক্রয় চালানযুক্ত পণ্যের ক্ষেত্রে সিস্টেম স্বয়ংক্রিয়ভাবে হিসাবকৃত গড় ক্রয়মূল্য সংরক্ষণ করবে।
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -1209,7 +1218,7 @@ export default function InventoryPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">ক্রয়মূল্য (৳)</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{isWacEnabled ? 'প্রারম্ভিক ক্রয়মূল্য (৳)' : 'ক্রয়মূল্য (৳)'}</label>
                 <Input
                   type="number"
                   placeholder="০.০০"
@@ -1345,17 +1354,27 @@ export default function InventoryPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">ক্রয়মূল্য (৳)</label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">{isWacEnabled ? 'গড় ক্রয়মূল্য (৳)' : 'ক্রয়মূল্য (৳)'}</label>
                   <Input
                     type="number"
                     value={editProductForm.buyPrice}
-                    readOnly
-                    disabled
-                    className="font-bengali text-sm bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed"
-                    title="ক্রয়মূল্য ক্রয় ইনভয়েস থেকে স্বয়ংক্রিয়ভাবে নির্ধারিত হয়"
+                    onChange={e => {
+                      if (!isWacEnabled) {
+                        setEditProductForm(prev => ({ ...prev, buyPrice: e.target.value }));
+                      }
+                    }}
+                    readOnly={isWacEnabled}
+                    disabled={isWacEnabled}
+                    className={cn(
+                      "font-bengali text-sm",
+                      isWacEnabled && "bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed"
+                    )}
+                    title={isWacEnabled ? "ক্রয়মূল্য ক্রয় ইনভয়েস থেকে স্বয়ংক্রিয়ভাবে নির্ধারিত হয়" : "ম্যানুয়াল ক্রয়মূল্য লিখুন"}
                   />
                   <span className="text-[10px] text-slate-400 font-medium block mt-1">
-                    গড় ক্রয়মূল্য পরিবর্তনযোগ্য নয় (ক্রয় ইনভয়েস থেকে হিসাব হয়)
+                    {isWacEnabled
+                      ? 'গড় ক্রয়মূল্য পরিবর্তনযোগ্য নয় (ক্রয় ইনভয়েস থেকে হিসাব হয়)'
+                      : 'ম্যানুয়াল ক্রয়মূল্য মোড চালু আছে — এখান থেকে ক্রয়মূল্য পরিবর্তন করতে পারবেন'}
                   </span>
                 </div>
 
@@ -1449,10 +1468,12 @@ export default function InventoryPage() {
                 </div>
                 <div>
                   <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                    ক্রয়মূল্য ও স্টক ইতিহাস লগ (Audit Trail)
+                    {isWacEnabled ? 'ক্রয়মূল্য ও স্টক ইতিহাস লগ (Audit Trail)' : 'স্টক ও লেনদেন ইতিহাস লগ (Audit Trail)'}
                   </DialogTitle>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    প্রতিটি চালানের কারণে পণ্যের কেনা দাম ও স্টকের পরিবর্তন ও স্বয়ংক্রিয় রিক্যালকুলেশন সূত্র
+                    {isWacEnabled
+                      ? 'প্রতিটি চালানের কারণে পণ্যের কেনা দাম ও স্টকের পরিবর্তন ও স্বয়ংক্রিয় রিক্যালকুলেশন সূত্র'
+                      : 'প্রতিটি চালানের কারণে পণ্যের স্টকের পরিবর্তন ও লেনদেনের বিস্তারিত ইতিহাস (ম্যানুয়াল ক্রয়মূল্য মোড)'}
                   </p>
                 </div>
               </div>
@@ -1497,7 +1518,7 @@ export default function InventoryPage() {
                   { id: 'purchase', label: 'ক্রয় (Purchase)' },
                   { id: 'sale', label: 'বিক্রয় (Sale)' },
                   { id: 'return', label: 'রিটার্ন (Returns)' },
-                  { id: 'recalculated', label: '🔄 এডিট ও রিক্যালকুলেটেড' },
+                  ...(isWacEnabled ? [{ id: 'recalculated', label: '🔄 এডিট ও রিক্যালকুলেটেড' }] : []),
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -1529,7 +1550,7 @@ export default function InventoryPage() {
                   <span className="text-sm font-black text-indigo-700">{selectedProductInfo.current_stock} {selectedProductInfo.unit}</span>
                 </div>
                 <div className="bg-white p-2.5 rounded-xl border border-indigo-100 shadow-2xs">
-                  <span className="text-[10px] text-slate-400 font-bold block">বর্তমান গড় ক্রয়মূল্য</span>
+                  <span className="text-[10px] text-slate-400 font-bold block">{isWacEnabled ? 'বর্তমান গড় ক্রয়মূল্য' : 'বর্তমান ক্রয়মূল্য (ম্যানুয়াল)'}</span>
                   <span className="text-sm font-black text-emerald-600">{formatBnCurrency(selectedProductInfo.current_purchase_price)}</span>
                 </div>
                 <div className="bg-white p-2.5 rounded-xl border border-indigo-100 shadow-2xs">
@@ -1538,7 +1559,7 @@ export default function InventoryPage() {
                 </div>
               </div>
 
-              {selectedProductInfo.has_recalculations && (
+              {isWacEnabled && selectedProductInfo.has_recalculations && (
                 <div className="bg-amber-100/80 border border-amber-300 rounded-xl px-3 py-2 flex items-center justify-between text-xs text-amber-900 font-bold">
                   <div className="flex items-center gap-2">
                     <RefreshCw className="w-4 h-4 text-amber-700 shrink-0" />
@@ -1570,11 +1591,13 @@ export default function InventoryPage() {
             ) : (
               <div className="space-y-3">
                 {displayedCostLogs.map((log, idx) => {
+                  const isOpening = log.transaction_type === 'opening_stock';
                   const isPurchase = log.transaction_type === 'purchase';
                   const isSale = log.transaction_type === 'sale';
                   const isReturn = log.transaction_type === 'sale_return' || log.transaction_type === 'purchase_return';
-                  const costIncreased = log.cost_change > 0;
-                  const costDecreased = log.cost_change < 0;
+                  const isStockIn = isOpening || isPurchase || log.transaction_type === 'sale_return';
+                  const costIncreased = (log.cost_change || 0) > 0;
+                  const costDecreased = (log.cost_change || 0) < 0;
 
                   return (
                     <div
@@ -1589,12 +1612,13 @@ export default function InventoryPage() {
                           <span
                             className={cn(
                               "px-2.5 py-1 rounded-lg text-xs font-black",
+                              isOpening && "bg-amber-50 text-amber-800 border border-amber-200",
                               isPurchase && "bg-blue-50 text-blue-700 border border-blue-200",
                               isSale && "bg-emerald-50 text-emerald-700 border border-emerald-200",
                               isReturn && "bg-purple-50 text-purple-700 border border-purple-200"
                             )}
                           >
-                            {log.transaction_type_label}
+                            {log.transaction_type_label || 'লেনদেন'}
                           </span>
                           <span className="font-mono font-bold text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
                             {log.invoice_no || `TX#${log.transaction_id}`}
@@ -1635,20 +1659,22 @@ export default function InventoryPage() {
                           <span
                             className={cn(
                               "font-black text-sm",
-                              (isPurchase || log.transaction_type === 'sale_return') ? "text-emerald-600" : "text-rose-600"
+                              isStockIn ? "text-emerald-600" : "text-rose-600"
                             )}
                           >
-                            {(isPurchase || log.transaction_type === 'sale_return') ? '+' : '-'}{log.quantity} {log.unit}
+                            {isStockIn ? '+' : '-'}{log.quantity} {log.unit}
                           </span>
                         </div>
 
                         <div>
-                          <span className="text-slate-400 font-medium block">চালান দর (ভাড়াসহ)</span>
+                          <span className="text-slate-400 font-medium block">{isWacEnabled ? 'চালান দর (ভাড়াসহ)' : 'চালান দর'}</span>
                           <span className="font-bold text-slate-800 text-sm">
-                            {formatBnCurrency(log.landed_cost)}
-                            {log.extra_per_unit > 0 && (
+                            {formatBnCurrency(log.landed_cost ?? log.rate ?? 0)}
+                            {(log.extra_per_unit > 0 || (log.discount_per_unit && log.discount_per_unit > 0)) && (
                               <span className="text-[10px] text-slate-400 font-normal ml-1">
-                                (মূল: {log.rate} + খরচ: {log.extra_per_unit})
+                                (মূল: {log.rate}
+                                {log.discount_per_unit && log.discount_per_unit > 0 ? ` - কমিশন: ${log.discount_per_unit}` : ''}
+                                {log.extra_per_unit > 0 ? ` + খরচ: ${log.extra_per_unit}` : ''})
                               </span>
                             )}
                           </span>
@@ -1664,36 +1690,42 @@ export default function InventoryPage() {
                         </div>
 
                         <div>
-                          <span className="text-slate-400 font-medium block">গড় ক্রয়মূল্য সমন্বয়</span>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-medium text-slate-500">৳{log.cost_before}</span>
-                            <span className="text-slate-400">➔</span>
-                            <span
-                              className={cn(
-                                "font-black text-sm",
-                                costIncreased && "text-rose-600",
-                                costDecreased && "text-emerald-600",
-                                !costIncreased && !costDecreased && "text-slate-800"
+                          <span className="text-slate-400 font-medium block">
+                            {isWacEnabled ? 'গড় ক্রয়মূল্য সমন্বয়' : 'ক্রয়মূল্য (ম্যানুয়াল)'}
+                          </span>
+                          {isWacEnabled ? (
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-medium text-slate-500">৳{log.cost_before}</span>
+                              <span className="text-slate-400">➔</span>
+                              <span
+                                className={cn(
+                                  "font-black text-sm",
+                                  costIncreased && "text-rose-600",
+                                  costDecreased && "text-emerald-600",
+                                  !costIncreased && !costDecreased && "text-slate-800"
+                                )}
+                              >
+                                ৳{log.cost_after}
+                              </span>
+                              {costIncreased && (
+                                <span className="inline-flex items-center text-[10px] font-black text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                                  <ArrowUpRight className="w-3 h-3" /> +৳{Math.abs(log.cost_change)}
+                                </span>
                               )}
-                            >
-                              ৳{log.cost_after}
-                            </span>
-                            {costIncreased && (
-                              <span className="inline-flex items-center text-[10px] font-black text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
-                                <ArrowUpRight className="w-3 h-3" /> +৳{Math.abs(log.cost_change)}
-                              </span>
-                            )}
-                            {costDecreased && (
-                              <span className="inline-flex items-center text-[10px] font-black text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                <ArrowDownRight className="w-3 h-3" /> -৳{Math.abs(log.cost_change)}
-                              </span>
-                            )}
-                          </div>
+                              {costDecreased && (
+                                <span className="inline-flex items-center text-[10px] font-black text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                  <ArrowDownRight className="w-3 h-3" /> -৳{Math.abs(log.cost_change)}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="font-black text-sm text-slate-800">৳{log.cost_after}</span>
+                          )}
                         </div>
                       </div>
 
                       {/* Recalculation Note if edited */}
-                      {log.is_edited && (
+                      {isWacEnabled && log.is_edited && (
                         <div className="mt-3 text-xs text-amber-950 bg-amber-100/90 border border-amber-300 rounded-xl p-3 space-y-1.5 font-bengali">
                           <div className="flex items-center gap-2 font-black text-amber-900">
                             <RefreshCw className="w-4 h-4 text-amber-700 shrink-0" />
@@ -1715,7 +1747,7 @@ export default function InventoryPage() {
                       )}
 
                       {/* Recalculated due to prior edit */}
-                      {log.was_recomputed_due_to_prior_edit && (
+                      {isWacEnabled && log.was_recomputed_due_to_prior_edit && (
                         <div className="mt-2 text-[11px] text-indigo-800 bg-indigo-50/80 border border-indigo-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 font-bold font-bengali">
                           <RefreshCw className="w-3 h-3 text-indigo-600 shrink-0" />
                           <span>পূর্ববর্তী চালান এডিটের প্রভাবে এই চালানের গড় ক্রয়মূল্য স্বয়ংক্রিয়ভাবে নতুন করে রিক্যালকুলেট হয়েছে।</span>

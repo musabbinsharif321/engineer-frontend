@@ -23,6 +23,7 @@ export interface ShopSettingsData {
   sms_sender_id?: string;
   sms_custom_url?: string;
   sms_template?: string;
+  weighted_average_cost_enabled?: boolean;
 }
 
 export interface CustomerSiteData {
@@ -106,6 +107,7 @@ export interface ProductCostLogEntry {
   unit: string;
   rate: number;
   extra_per_unit: number;
+  discount_per_unit?: number;
   landed_cost: number;
   stock_before: number;
   stock_after: number;
@@ -119,6 +121,7 @@ export interface ProductCostLogData {
   product_id: number;
   product_name: string;
   unit: string;
+  wac_enabled?: boolean;
   current_stock: number;
   current_purchase_price: number;
   has_recalculations?: boolean;
@@ -132,6 +135,7 @@ export interface TransactionItemData {
   product_name: string;
   quantity: number;
   price: number;
+  cost_price?: number | null;
   buy_price?: number;
   unit?: string;
   total: number;

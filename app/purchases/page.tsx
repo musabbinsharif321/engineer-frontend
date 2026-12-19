@@ -33,6 +33,7 @@ import { printElement } from '@/lib/printUtils';
 import { parseProductDetails, toEnglishDigits, formatProductName } from '@/lib/bengaliUtils';
 import { TableRowActionMenu } from '@/components/TableRowActionMenu';
 import { useAuth } from '@/lib/authContext';
+import { useShopSettings } from '@/lib/shopSettingsContext';
 
 const bengaliNumerals = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 export const toBengaliDigits = (num: number | string | undefined | null): string => {
@@ -114,6 +115,8 @@ export interface PurchaseInvoice {
 
 export default function PurchasesPage() {
   const { canEditInvoice, canDeleteInvoice, canCreateInvoice, canApproveInvoice } = useAuth();
+  const { settings: shopSettings } = useShopSettings();
+  const isWacEnabled = shopSettings?.weighted_average_cost_enabled !== false;
   const [purchases, setPurchases] = useState<PurchaseInvoice[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -541,7 +544,7 @@ export default function PurchasesPage() {
       }
     }
 
-    setIsLandedCostAuto(true);
+    setIsLandedCostAuto(isWacEnabled);
     setPaymentOption('now');
     setPaidAmount(0);
     setPaymentMethod('Cash');
@@ -756,9 +759,12 @@ export default function PurchasesPage() {
         console.warn('Balance check failed:', e);
       }
 
-      const purchaseMeta = {
+        const purchaseMeta = {
         purchaseType: purchaseType || 'rod',
-        isLandedCostAuto: Boolean(isLandedCostAuto),
+        wacApplied: editingPurchaseId ? undefined : Boolean(isWacEnabled),
+        isLandedCostAuto: isWacEnabled
+          ? Boolean(isLandedCostAuto)
+          : (editingPurchaseId ? Boolean(isLandedCostAuto) : false),
         paymentMethodName: paymentMethod,
         bankName: bankName || supplierBankName || selectedShopBank || '',
         accountNo: accountNo || supplierAccountNo || '',
@@ -1912,11 +1918,32 @@ export default function PurchasesPage() {
                             const matchedProd = products.find((p) => String(p.id) === String(item.id));
                             const prevStock = Number(matchedProd?.stock || 0);
                             const prevCost = Number(matchedProd?.buyPrice || 0);
-                            const totalCartQty = cart.reduce((sum, c) => sum + Number(c.quantity || 0), 0);
-                            const extraPerUnit = isLandedCostAuto && totalCartQty > 0
-                              ? ((Number(shippingCost || 0) + Number(laborCost || 0)) / totalCartQty)
+                            const unitFamily = (u?: string) => {
+                              const s = (u || '').trim().toLowerCase();
+                              if (['কেজি', 'kg', 'kilogram', 'টন', 'ton', 'tonne'].includes(s)) return 'weight';
+                              if (['বস্তা', 'ব্যাগ', 'bag', 'sack'].includes(s)) return 'bag';
+                              if (['পিস', 'টি', 'pcs', 'pc', 'piece'].includes(s)) return 'piece';
+                              return s || 'piece';
+                            };
+                            const unitWeightMult = (u?: string) => (['টন', 'ton', 'tonne'].includes((u || '').trim().toLowerCase()) ? 1000 : 1);
+                            const cartFamilies = new Set(cart.map((c) => unitFamily(c.unit)));
+                            const totExtra = Number(shippingCost || 0) + Number(laborCost || 0);
+                            const itemPriceNum = Number(item.price || 0);
+                            const commDiscPerUnit = (commissionAdjustment === 'deduct' && computedCommission > 0)
+                              ? (cartSubtotal > 0 && itemPriceNum > 0
+                                  ? computedCommission * (itemPriceNum / cartSubtotal)
+                                  : (totalCartUnits > 0 ? computedCommission / totalCartUnits : 0))
                               : 0;
-                            const landedUnitPrice = Number(item.price || 0) + extraPerUnit;
+                            let extraPerUnit = 0;
+                            if (isLandedCostAuto && totExtra > 0) {
+                              if (cartFamilies.size <= 1) {
+                                const normTotQty = cart.reduce((sum, c) => sum + Number(c.quantity || 0) * unitWeightMult(c.unit), 0);
+                                if (normTotQty > 0) extraPerUnit = (totExtra / normTotQty) * unitWeightMult(item.unit);
+                              } else if (cartSubtotal > 0 && itemPriceNum > 0) {
+                                extraPerUnit = totExtra * (itemPriceNum / cartSubtotal);
+                              }
+                            }
+                            const landedUnitPrice = Math.max(0, itemPriceNum - commDiscPerUnit) + extraPerUnit;
                             const qtyNum = Number(item.quantity || 0);
                             const projectedAvgCost = (prevStock > 0 && prevCost > 0 && (prevStock + qtyNum) > 0 && landedUnitPrice > 0)
                               ? ((prevStock * prevCost) + (qtyNum * landedUnitPrice)) / (prevStock + qtyNum)
@@ -1926,7 +1953,7 @@ export default function PurchasesPage() {
                                 <TableCell className="text-center font-bold text-slate-400">{toBengaliDigits(idx + 1)}</TableCell>
                                 <TableCell className="font-bold text-slate-900">
                                   <div>{item.name || parsed.categoryName}</div>
-                                  {projectedAvgCost > 0 && (
+                                  {isWacEnabled && projectedAvgCost > 0 && (
                                     <div className="text-[10px] font-semibold text-indigo-600 mt-0.5 flex flex-wrap items-center gap-1">
                                       <span>গড় ক্রয়মূল্য:</span>
                                       {prevStock > 0 && prevCost > 0 && (
@@ -1938,6 +1965,11 @@ export default function PurchasesPage() {
                                       <span className="bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded font-bold">
                                         ৳{toBengaliDigits((Math.round(projectedAvgCost * 100) / 100).toLocaleString('bn-BD'))}
                                       </span>
+                                      {commDiscPerUnit > 0 && (
+                                        <span className="text-[9px] text-amber-700 font-medium">
+                                          (-৳{toBengaliDigits((Math.round(commDiscPerUnit * 100) / 100).toLocaleString('bn-BD'))} কমিশন ছাড়)
+                                        </span>
+                                      )}
                                       {extraPerUnit > 0 && (
                                         <span className="text-[9px] text-emerald-700 font-medium">
                                           (+৳{toBengaliDigits((Math.round(extraPerUnit * 100) / 100).toLocaleString('bn-BD'))} খরচসহ)
@@ -2226,44 +2258,46 @@ export default function PurchasesPage() {
                           📌 {purchaseType === 'rod' ? 'রড ও রিং' : 'সিমেন্ট'} ডিফল্ট সেভ করুন
                         </button>
 
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={isLandedCostAuto}
-                          onClick={() => setIsLandedCostAuto((prev) => !prev)}
-                          className={cn(
-                            "flex items-center gap-2.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer select-none shadow-2xs active:scale-95",
-                            isLandedCostAuto
-                              ? "bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100/80"
-                              : "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
-                          )}
-                          title="চালু থাকলে গাড়ি ভাড়া ও লেবার খরচ প্রতি ইউনিট পণ্যের গড় ক্রয়মূল্যে স্বয়ংক্রিয়ভাবে যোগ হবে"
-                        >
-                          <span>অটো ল্যান্ডেড কস্ট</span>
-                          <span
+                        {isWacEnabled && (
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={isLandedCostAuto}
+                            onClick={() => setIsLandedCostAuto((prev) => !prev)}
                             className={cn(
-                              "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
-                              isLandedCostAuto ? "bg-emerald-600" : "bg-slate-300"
+                              "flex items-center gap-2.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer select-none shadow-2xs active:scale-95",
+                              isLandedCostAuto
+                                ? "bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100/80"
+                                : "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
                             )}
+                            title="চালু থাকলে গাড়ি ভাড়া ও লেবার খরচ প্রতি ইউনিট পণ্যের গড় ক্রয়মূল্যে স্বয়ংক্রিয়ভাবে যোগ হবে"
                           >
+                            <span>অটো ল্যান্ডেড কস্ট</span>
                             <span
                               className={cn(
-                                "inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform",
-                                isLandedCostAuto ? "translate-x-4.5" : "translate-x-1"
+                                "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+                                isLandedCostAuto ? "bg-emerald-600" : "bg-slate-300"
                               )}
-                            />
-                          </span>
-                          <span
-                            className={cn(
-                              "text-[10px] font-black px-1.5 py-0.5 rounded",
-                              isLandedCostAuto
-                                ? "bg-emerald-600 text-white"
-                                : "bg-slate-200 text-slate-600"
-                            )}
-                          >
-                            {isLandedCostAuto ? 'ON' : 'OFF'}
-                          </span>
-                        </button>
+                            >
+                              <span
+                                className={cn(
+                                  "inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform",
+                                  isLandedCostAuto ? "translate-x-4.5" : "translate-x-1"
+                                )}
+                              />
+                            </span>
+                            <span
+                              className={cn(
+                                "text-[10px] font-black px-1.5 py-0.5 rounded",
+                                isLandedCostAuto
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-slate-200 text-slate-600"
+                              )}
+                            >
+                              {isLandedCostAuto ? 'ON' : 'OFF'}
+                            </span>
+                          </button>
+                        )}
                       </div>
                     </CardContent>
                   </Card>

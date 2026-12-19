@@ -92,6 +92,7 @@ interface ReportOrder {
   customerPhone?: string;
   customerId?: string;
   totalAmount: number;
+  goodsNetRevenue?: number;
   paidAmount: number;
   dueAmount: number;
   profit?: number;
@@ -202,6 +203,7 @@ function MasterReportsContent() {
 
   // Live Data States
   const [orders, setOrders] = useState<ReportOrder[]>([]);
+  const [saleReturns, setSaleReturns] = useState<ReportOrder[]>([]);
   const [purchases, setPurchases] = useState<ReportPurchase[]>([]);
   const [expenses, setExpenses] = useState<ReportExpense[]>([]);
   const [capitals, setCapitals] = useState<ReportCapitalEntry[]>([]);
@@ -303,12 +305,15 @@ function MasterReportsContent() {
             };
           });
 
-          // Calculate cost & profit if missing
+          // Calculate cost, goods net revenue (excluding pass-through customer shipping/labor) & profit
           const totalCost = items.reduce((sum, item) => sum + ((item.buyPrice || 0) * item.quantity), 0);
           const totalAmt = Number(t.total_amount || 0);
-          const computedProfit = t.profit !== undefined && Number(t.profit) !== 0 
-            ? Number(t.profit) 
-            : Math.round((totalAmt - totalCost) * 100) / 100;
+          const subAmt = Number(t.subtotal || 0);
+          const discAmt = Number(t.discount || 0);
+          const goodsNetRevenue = subAmt > 0 ? Math.max(0, subAmt - discAmt) : totalAmt;
+          const computedProfit = t.profit !== undefined && t.profit !== null
+            ? Number(t.profit)
+            : Math.round((goodsNetRevenue - totalCost) * 100) / 100;
 
           return {
             id: String(t.id || t.invoice_no),
@@ -317,6 +322,7 @@ function MasterReportsContent() {
             customerPhone: t.party_phone || '',
             customerId: String(t.party || ''),
             totalAmount: totalAmt,
+            goodsNetRevenue,
             paidAmount: Number(t.paid_amount || 0),
             dueAmount: Number(t.due_amount || 0),
             costAmount: totalCost,
@@ -328,6 +334,55 @@ function MasterReportsContent() {
           };
         });
       setOrders(salesOrders);
+
+      // 2b. Map Sale Returns (so returned sales revenue & COGS are deducted in P&L)
+      const mappedSaleReturns: ReportOrder[] = safeTx
+        .filter((t: any) =>
+          t.transaction_type === 'sale_return' &&
+          !['pending', 'draft', 'cancelled', 'rejected'].includes((t.status || '').toLowerCase()) &&
+          !(t.notes || '').includes('isHistoricalLedger')
+        )
+        .map((t: any) => {
+          const items: ReportOrderItem[] = (t.items || []).map((i: any) => {
+            let buyPrice = Number(i.buy_price || 0);
+            if (!buyPrice) {
+              const pId = String(i.product || i.product_id || '');
+              buyPrice = prodCostMap.get(pId) || prodCostMap.get((i.product_name || '').trim().toLowerCase()) || 0;
+            }
+            return {
+              productId: String(i.product || i.product_id || ''),
+              name: i.product_name,
+              price: Number(i.price || 0),
+              quantity: Number(i.quantity || 0),
+              unit: i.unit || 'পিস',
+              total: Number(i.total || (Number(i.price || 0) * Number(i.quantity || 0))),
+              buyPrice
+            };
+          });
+          const totalCost = items.reduce((sum, item) => sum + ((item.buyPrice || 0) * item.quantity), 0);
+          const totalAmt = Number(t.total_amount || 0);
+          const subAmt = Number(t.subtotal || 0);
+          const discAmt = Number(t.discount || 0);
+          const goodsNetRevenue = subAmt > 0 ? Math.max(0, subAmt - discAmt) : totalAmt;
+          return {
+            id: String(t.id || t.invoice_no),
+            invoiceNo: t.invoice_no || String(t.id || ''),
+            customerName: t.party_name || 'সাধারণ ক্রেতা',
+            customerPhone: t.party_phone || '',
+            customerId: String(t.party || ''),
+            totalAmount: totalAmt,
+            goodsNetRevenue,
+            paidAmount: Number(t.paid_amount || 0),
+            dueAmount: Number(t.due_amount || 0),
+            costAmount: totalCost,
+            profit: Math.round((goodsNetRevenue - totalCost) * 100) / 100,
+            paymentMethod: t.payment_method || 'cash',
+            items,
+            createdAt: t.created_at,
+            notes: t.notes || ''
+          };
+        });
+      setSaleReturns(mappedSaleReturns);
 
       // 3. Map Purchases
       const purchaseTx: ReportPurchase[] = safeTx
@@ -357,8 +412,15 @@ function MasterReportsContent() {
         }));
       setPurchases(purchaseTx);
 
-      // 4. Map Expenses (tag purchase shipping/labor already included in product landed cost / COGS)
+      // 4. Map Expenses per-invoice dynamically:
+      // - Purchases recorded while WAC & Auto Landed Cost were active on THAT invoice (`wacApplied !== false && isLandedAuto`)
+      //   already have their freight/labor capitalized in product COGS, so exclude duplicate Expense rows.
+      // - Purchases recorded while WAC was OFF (`wacApplied === false`) or Auto Landed Cost was OFF (`isLandedAuto === false`)
+      //   did NOT capitalize freight/labor into COGS, so keep/synthesize their freight & labor in Operating Expenses
+      //   regardless of whether global WAC is toggled ON or OFF later.
       const landedPurchaseInvoiceNos = new Set<string>();
+      const nonLandedPurchaseCosts: { invNo: string; invUpper: string; date: string; shippingCost: number; laborCost: number }[] = [];
+
       safeTx.forEach((t: any) => {
         if (
           t.transaction_type === 'purchase' &&
@@ -366,6 +428,9 @@ function MasterReportsContent() {
           !(t.notes || '').includes('isHistoricalLedger')
         ) {
           let isLandedAuto = true;
+          let invoiceWacApplied = true;
+          let shipCost = 0;
+          let labCost = 0;
           if (t.notes && typeof t.notes === 'string' && t.notes.trim().startsWith('{')) {
             try {
               const meta = JSON.parse(t.notes.split('\n')[0]);
@@ -373,18 +438,66 @@ function MasterReportsContent() {
               if (flag === false || flag === 'false' || flag === 0) {
                 isLandedAuto = false;
               }
+              const wacFlag = meta.wacApplied;
+              if (wacFlag === false || wacFlag === 'false' || wacFlag === 0) {
+                invoiceWacApplied = false;
+              }
+              shipCost = Number(meta.shippingCost || meta.transportCost || 0);
+              labCost = Number(meta.laborCost || 0);
             } catch {}
           }
-          if (isLandedAuto && t.invoice_no) {
-            landedPurchaseInvoiceNos.add(String(t.invoice_no).trim().toUpperCase());
+          const invRaw = String(t.invoice_no || t.id || '').trim();
+          const invUpper = invRaw.toUpperCase();
+          if (invoiceWacApplied && isLandedAuto) {
+            if (invUpper) landedPurchaseInvoiceNos.add(invUpper);
+          } else if (shipCost > 0 || labCost > 0) {
+            const txDateStr = typeof t.created_at === 'string' && t.created_at.length >= 10
+              ? t.created_at.slice(0, 10)
+              : format(new Date(), 'yyyy-MM-dd');
+            nonLandedPurchaseCosts.push({
+              invNo: invRaw,
+              invUpper,
+              date: txDateStr,
+              shippingCost: shipCost,
+              laborCost: labCost,
+            });
           }
         }
       });
 
+      const extractInvoiceUpperFromExpense = (e: any): string => {
+        const titleStr = String(e.title || '');
+        const notesStr = String(e.notes || '');
+        const combined = `${titleStr} ${notesStr}`;
+        const m1 = combined.match(/(?:INV|PUR)-[A-Za-z0-9-]+/i);
+        if (m1) return m1[0].trim().toUpperCase();
+        const m2 = combined.match(/চালান(?:\s*নং)?[:\s]*#?\s*([A-Za-z0-9-]+)/i);
+        if (m2 && m2[1]) return m2[1].trim().toUpperCase();
+        if (notesStr.trim().startsWith('{')) {
+          try {
+            const metaE = JSON.parse(notesStr.split('\n')[0]);
+            const candidate = metaE.invoiceNo || metaE.invoice_no || metaE.invoiceId || metaE.invoice_id;
+            if (candidate) return String(candidate).trim().toUpperCase();
+          } catch {}
+        }
+        return '';
+      };
+
+      const coveredShippingInvNos = new Set<string>();
+      const coveredLaborInvNos = new Set<string>();
+
       const mappedExp: ReportExpense[] = safeExp.map((e: any) => {
         const titleStr = String(e.title || '');
-        const invMatch = titleStr.match(/#(INV-[A-Za-z0-9-]+)/i);
-        const matchedInv = invMatch ? invMatch[1].trim().toUpperCase() : '';
+        const notesStr = String(e.notes || '');
+        const matchedInv = extractInvoiceUpperFromExpense(e);
+        if (matchedInv) {
+          if (titleStr.includes('পরিবহন') || titleStr.includes('ভাড়া') || notesStr.includes('isShippingExpense')) {
+            coveredShippingInvNos.add(matchedInv);
+          }
+          if (titleStr.includes('লেবার') || titleStr.includes('আনলোড') || titleStr.includes('লোডিং') || notesStr.includes('isLaborExpense')) {
+            coveredLaborInvNos.add(matchedInv);
+          }
+        }
         const isIncludedInLandedCost = Boolean(matchedInv && landedPurchaseInvoiceNos.has(matchedInv));
         return {
           id: String(e.id),
@@ -396,6 +509,33 @@ function MasterReportsContent() {
           isIncludedInLandedCost
         };
       });
+
+      // Synthesize non-landed purchase freight & labor expenses if not already recorded in Expense table
+      nonLandedPurchaseCosts.forEach((nl) => {
+        if (nl.shippingCost > 0 && (!nl.invUpper || !coveredShippingInvNos.has(nl.invUpper))) {
+          mappedExp.push({
+            id: `pur-ship-${nl.invNo}`,
+            title: `ক্রয় পরিবহন ও গাড়ি ভাড়া (চালান #${nl.invNo})`,
+            category: 'পরিবহন ও গাড়ি ভাড়া',
+            amount: nl.shippingCost,
+            date: nl.date,
+            paymentMethod: 'cash',
+            isIncludedInLandedCost: false,
+          });
+        }
+        if (nl.laborCost > 0 && (!nl.invUpper || !coveredLaborInvNos.has(nl.invUpper))) {
+          mappedExp.push({
+            id: `pur-lab-${nl.invNo}`,
+            title: `ক্রয় লেবার ও আনলোডিং খরচ (চালান #${nl.invNo})`,
+            category: 'লেবার ও আনলোডিং খরচ',
+            amount: nl.laborCost,
+            date: nl.date,
+            paymentMethod: 'cash',
+            isIncludedInLandedCost: false,
+          });
+        }
+      });
+
       setExpenses(mappedExp);
 
       // 5. Map Customers & Suppliers
@@ -567,6 +707,20 @@ function MasterReportsContent() {
     });
   }, [orders, isInDateRange, searchQuery]);
 
+  const filteredSaleReturns = useMemo(() => {
+    return saleReturns.filter(r => {
+      if (!isInDateRange(r.createdAt)) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchesCust = (r.customerName || '').toLowerCase().includes(q);
+        const matchesInv = (r.invoiceNo || '').toLowerCase().includes(q);
+        const matchesPhone = (r.customerPhone || '').includes(q);
+        if (!matchesCust && !matchesInv && !matchesPhone) return false;
+      }
+      return true;
+    });
+  }, [saleReturns, isInDateRange, searchQuery]);
+
   const filteredPurchases = useMemo(() => {
     return purchases.filter(p => {
       if (!isInDateRange(p.createdAt)) return false;
@@ -682,8 +836,12 @@ function MasterReportsContent() {
 
   // PROFIT & LOSS / INCOME STATEMENT METRICS
   const pnlMetrics = useMemo(() => {
-    const grossRevenue = salesMetrics.totalSales;
-    const cogs = salesMetrics.totalCost;
+    const rawGoodsRevenue = filteredOrders.reduce((sum, o) => sum + (o.goodsNetRevenue ?? o.totalAmount), 0);
+    const returnedGoodsRevenue = filteredSaleReturns.reduce((sum, r) => sum + (r.goodsNetRevenue ?? r.totalAmount), 0);
+    const returnedCogs = filteredSaleReturns.reduce((sum, r) => sum + (r.costAmount || 0), 0);
+
+    const grossRevenue = Math.round(Math.max(0, rawGoodsRevenue - returnedGoodsRevenue));
+    const cogs = Math.round(Math.max(0, salesMetrics.totalCost - returnedCogs));
     const grossProfit = Math.round(grossRevenue - cogs);
     const grossMargin = grossRevenue > 0 ? Math.round((grossProfit / grossRevenue) * 1000) / 10 : 0;
 
@@ -711,7 +869,7 @@ function MasterReportsContent() {
       netProfit,
       netMargin
     };
-  }, [salesMetrics, filteredExpenses]);
+  }, [filteredOrders, filteredSaleReturns, salesMetrics, filteredExpenses]);
 
   // CAPITAL / MULDHON METRICS (FROM টাকা যোগ)
   const capitalMetrics = useMemo(() => {
