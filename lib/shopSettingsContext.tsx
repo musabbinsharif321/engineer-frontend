@@ -76,7 +76,7 @@ export function ShopSettingsProvider({ children }: { children: React.ReactNode }
   }, [persistAndSet]);
 
   useEffect(() => {
-    if (!isAuthenticated || !user) {
+    if (!isAuthenticated || !user || user.role === 'customer' || user.role === 'engineer') {
       if (typeof window !== 'undefined') {
         try {
           localStorage.removeItem(CACHE_KEY);
@@ -84,6 +84,7 @@ export function ShopSettingsProvider({ children }: { children: React.ReactNode }
           // Ignore
         }
       }
+      setIsLoading(false);
       return;
     }
     let cancelled = false;

@@ -278,7 +278,7 @@ export interface AuthUserData {
   last_name?: string;
   full_name?: string;
   phone?: string;
-  role: 'developer' | 'admin' | 'manager' | 'staff' | 'viewer';
+  role: 'developer' | 'admin' | 'manager' | 'staff' | 'viewer' | 'customer' | 'engineer';
   role_display?: string;
   role_badge?: string;
   avatar?: string;
@@ -286,6 +286,181 @@ export interface AuthUserData {
   is_superuser?: boolean;
   shop?: TenantShopSummary | null;
   date_joined?: string;
+}
+
+export interface PortalShopBankAccount {
+  name: string;
+  bank_name: string;
+  account_number: string;
+  branch: string;
+}
+
+export interface PortalShopInfo {
+  id: number | null;
+  business_name: string;
+  phone: string;
+  address: string;
+  logo_url?: string | null;
+  currency: string;
+  receipt_footer?: string;
+  bank_accounts?: PortalShopBankAccount[];
+}
+
+export interface PortalCustomerSiteSummary {
+  id: number;
+  name: string;
+  address: string;
+  contact_person: string;
+  contact_phone: string;
+  total_sales: number;
+  total_paid: number;
+  total_due: number;
+  tx_count: number;
+  rod_kg: number;
+  cement_bags: number;
+}
+
+export interface PortalCustomerTransaction {
+  id: number;
+  invoice_no: string;
+  transaction_type: 'sale' | 'sale_return' | 'payment_in';
+  date: string;
+  site_id: number | null;
+  site_name: string;
+  site_address?: string;
+  subtotal: number;
+  discount: number;
+  total_amount: number;
+  paid_amount: number;
+  due_amount: number;
+  running_balance?: number;
+  payment_method: string;
+  cheque_number?: string | null;
+  cheque_bank?: string | null;
+  cheque_due_date?: string | null;
+  cheque_status?: string | null;
+  note?: string;
+  items: {
+    product_name: string;
+    quantity: number;
+    unit: string;
+    price: number;
+    total: number;
+  }[];
+}
+
+export interface PortalCustomerProfile {
+  portal_type: 'customer';
+  party_id: number;
+  name: string;
+  business_name?: string;
+  phone: string;
+  email: string;
+  address?: string;
+  shop: PortalShopInfo;
+  summary: {
+    total_sales: number;
+    total_paid: number;
+    total_due: number;
+    advance_balance: number;
+    credit_limit: number;
+  };
+  material_summary?: {
+    total_rod_kg: number;
+    total_cement_bags: number;
+    total_other_items: number;
+    total_invoices: number;
+  };
+  monthly_trend?: {
+    month: string;
+    label: string;
+    sales: number;
+    paid: number;
+  }[];
+  sites: {
+    id: number;
+    name: string;
+    address: string;
+    contact_person: string;
+    contact_phone: string;
+  }[];
+  site_summaries?: PortalCustomerSiteSummary[];
+  transactions: PortalCustomerTransaction[];
+  pending_cheques: {
+    invoice_no: string;
+    amount: number;
+    cheque_number: string;
+    cheque_bank: string;
+    due_date: string | null;
+  }[];
+}
+
+export interface PortalEngineerClientBreakdown {
+  customer_name: string;
+  site_name: string;
+  sales_count: number;
+  rod_kg: number;
+  cement_bags: number;
+  commission: number;
+}
+
+export interface PortalEngineerProfile {
+  portal_type: 'engineer';
+  party_id: number;
+  name: string;
+  phone: string;
+  email: string;
+  address?: string;
+  shop: PortalShopInfo;
+  summary: {
+    rod_commission_rate: number;
+    cement_commission_rate: number;
+    total_commission_earned: number;
+    total_commission_paid: number;
+    commission_due: number;
+    total_rod_kg?: number;
+    total_cement_bags?: number;
+    total_referred_sales_count?: number;
+    active_clients_count?: number;
+    active_sites_count?: number;
+  };
+  monthly_trend?: {
+    month: string;
+    label: string;
+    commission: number;
+    payout: number;
+    rod_kg: number;
+    cement_bags: number;
+  }[];
+  client_breakdown?: PortalEngineerClientBreakdown[];
+  commission_entries: {
+    id: number;
+    invoice_no: string;
+    date: string;
+    customer_name: string;
+    site_name: string;
+    rod_kg: number;
+    rod_rate: number;
+    cement_bags: number;
+    cement_rate: number;
+    commission: number;
+  }[];
+  payouts: {
+    id: number;
+    invoice_no: string;
+    date: string;
+    amount: number;
+    payment_method: string;
+    note: string;
+  }[];
+}
+
+export type PortalProfile = PortalCustomerProfile | PortalEngineerProfile;
+
+export interface PortalMeResponse {
+  email: string;
+  role: string;
+  profiles: PortalProfile[];
 }
 
 export type UserData = AuthUserData;
@@ -468,6 +643,11 @@ export const api = {
       return request('/parties/bulk-import-ledger/', {
         method: 'POST',
         body: JSON.stringify(data),
+      });
+    },
+    resendPortalCredentials: async (id: string | number): Promise<{ detail: string; email: string }> => {
+      return request(`/parties/${id}/resend-portal-credentials/`, {
+        method: 'POST',
       });
     }
   },
@@ -889,6 +1069,13 @@ export const api = {
         return request<void>(`/auth/users/${id}/`, { method: 'DELETE' });
       }
     }
+  },
+
+  // Read-only Customer & Engineer Portal
+  portal: {
+    me: async (): Promise<PortalMeResponse> => {
+      return request<PortalMeResponse>('/portal/me/');
+    },
   },
 
   // Super Admin Multi-Tenant Shops

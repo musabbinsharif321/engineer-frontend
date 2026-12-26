@@ -3,12 +3,18 @@
 import { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Shell, PersistentShellContext } from './Shell';
+import { useAuth } from '@/lib/authContext';
 
 export function PersistentShellProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const isAuthPage = pathname === '/login';
+  const { isPortalUser } = useAuth();
 
-  if (isAuthPage) {
+  const isStandalonePage =
+    pathname === '/login' ||
+    Boolean(pathname?.startsWith('/portal')) ||
+    isPortalUser;
+
+  if (isStandalonePage) {
     return <>{children}</>;
   }
 

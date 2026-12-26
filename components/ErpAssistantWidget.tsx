@@ -11,13 +11,14 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   suggestedRoute?: { label: string; href: string } | null;
+  liveDataUsed?: boolean;
 }
 
 const QUICK_PROMPTS = [
+  'আজকের বিক্রি ও বাকি আদায় কত?',
+  'কোন কোন পণ্যের স্টক কম আছে?',
+  'কার কার কাছে সবচেয়ে বেশি বাকি?',
   'নতুন বিক্রয় মেমো কিভাবে তৈরি করবো?',
-  'কাস্টমারের বকেয়া কিভাবে দেখবো?',
-  'লো-স্টক পণ্য কোথায় দেখবো?',
-  'খরচের হিসাব কিভাবে যোগ করবো?',
 ];
 
 function HtsAssistantAvatar({
@@ -144,9 +145,16 @@ export function ErpAssistantWidget() {
     setIsLoading(true);
 
     try {
+      const token =
+        typeof window !== 'undefined' ? sessionStorage.getItem('dokan_auth_token') : null;
+      const reqHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token && /^[a-f0-9]{30,}$/i.test(token.trim())) {
+        reqHeaders['Authorization'] = `Token ${token.trim()}`;
+      }
+
       const res = await fetch('/api/erp-assistant', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: reqHeaders,
         body: JSON.stringify({
           message: trimmed,
           history: messages.map((m) => ({ role: m.role, content: m.content })),
@@ -164,6 +172,7 @@ export function ErpAssistantWidget() {
         role: 'assistant',
         content: replyText,
         suggestedRoute: data?.suggestedRoute || null,
+        liveDataUsed: Boolean(data?.liveDataUsed),
       };
 
       setMessages((prev) => [...prev, assistantMsg]);

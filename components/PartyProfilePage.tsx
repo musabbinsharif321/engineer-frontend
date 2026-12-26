@@ -1101,6 +1101,24 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
   };
 
   const [isSendingWaPdf, setIsSendingWaPdf] = useState(false);
+  const [isSendingPortalCreds, setIsSendingPortalCreds] = useState(false);
+
+  const handleResendPortalCredentials = async () => {
+    if (!party || isSendingPortalCreds) return;
+    if (!party.email || !party.email.includes('@')) {
+      toast.error('এই প্রোফাইলে জিমেইল (Email) যুক্ত নেই। আগে এডিট করে জিমেইল যোগ করুন।');
+      return;
+    }
+    try {
+      setIsSendingPortalCreds(true);
+      const res = await api.parties.resendPortalCredentials(party.id);
+      toast.success(res.detail || `${party.email}-এ পোর্টাল পাসওয়ার্ড পাঠানো হয়েছে।`);
+    } catch (err: any) {
+      toast.error(err?.message || 'পোর্টাল পাসওয়ার্ড পাঠানো যায়নি।');
+    } finally {
+      setIsSendingPortalCreds(false);
+    }
+  };
 
   const handlePrintLedger = () => {
     printElement('printable-memo-wrapper');
@@ -1472,6 +1490,17 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   <Button onClick={handlePrintLedger} variant="outline" className="w-full h-7 border-slate-200 text-slate-700 font-bold text-[10px] rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1 px-2 cursor-pointer">
                     <Download className="w-3 h-3 text-slate-500" />পিডিএফ ডাউনলোড
                   </Button>
+                  {(isCustomer || isEngineer) && (
+                    <Button
+                      onClick={handleResendPortalCredentials}
+                      disabled={isSendingPortalCreds}
+                      variant="outline"
+                      className="w-full h-7 border-amber-300 bg-amber-50 text-amber-800 font-bold text-[10px] rounded-lg hover:bg-amber-100 flex items-center justify-center gap-1 px-2 cursor-pointer disabled:opacity-50"
+                      title="কাস্টমার/ইঞ্জিনিয়ার পোর্টালের অটো-জেনারেটেড পাসওয়ার্ড ইমেইলে পাঠান"
+                    >
+                      <Mail className="w-3 h-3 text-amber-700" />{isSendingPortalCreds ? 'পাঠানো হচ্ছে...' : 'পোর্টাল পাসওয়ার্ড'}
+                    </Button>
+                  )}
                 </div>
 
               </div>

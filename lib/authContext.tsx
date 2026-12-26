@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { toast } from 'sonner';
 import { api, AuthUserData } from '@/lib/api';
 
-export type UserRole = 'developer' | 'admin' | 'manager' | 'staff';
+export type UserRole = 'developer' | 'admin' | 'manager' | 'staff' | 'customer' | 'engineer';
 
 export interface AuthContextType {
   user: AuthUserData | null;
@@ -19,6 +19,9 @@ export interface AuthContextType {
   isManager: boolean;
   isStaff: boolean;
   isViewer: boolean;
+  isCustomer: boolean;
+  isEngineer: boolean;
+  isPortalUser: boolean;
   canEditInvoice: boolean;
   canDeleteInvoice: boolean;
   canCreateInvoice: boolean;
@@ -239,15 +242,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [user, token, router, clearStoredAuth]);
 
-  // Route Protection: Redirect to /login if unauthenticated
+  // Route Protection & Role-Based Auto-Routing
   useEffect(() => {
     if (!isInitialized) return;
 
+    const userIsPortal = !!user && (user.role === 'customer' || user.role === 'engineer');
+
     if (!user && pathname !== '/login') {
       router.replace('/login');
+    } else if (userIsPortal) {
+      if (!pathname.startsWith('/portal')) {
+        router.replace('/portal');
+      }
     } else if (user && user.role === 'developer' && !user.shop && pathname !== '/super-admin') {
       router.replace('/super-admin');
-    } else if (user && pathname === '/login') {
+    } else if (user && (pathname === '/login' || pathname.startsWith('/portal'))) {
       router.replace('/');
     }
   }, [isInitialized, user, pathname, router]);
@@ -351,14 +360,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const isDeveloper = role === 'developer' || !!user?.is_superuser;
   const isAdmin = role === 'admin' || isDeveloper;
   const isManager = role === 'manager';
-  const isStaff = (role === 'staff' || (role as string) === 'viewer') && !isAdmin && !isDeveloper && !isManager;
-  const isViewer = isStaff; // staff has view-only access
+  const isCustomer = role === 'customer';
+  const isEngineer = role === 'engineer';
+  const isPortalUser = isCustomer || isEngineer;
+  const isStaff = (role === 'staff' || (role as string) === 'viewer') && !isAdmin && !isDeveloper && !isManager && !isPortalUser;
+  const isViewer = isStaff || isPortalUser;
 
-  // Specific Permission Rules:
-  // 1. Developer (সর্বোচ্চ অ্যাক্সেস): Full access, can edit and delete invoices.
-  // 2. Admin (অ্যাডমিন): Full control, can create invoices, manage customers/suppliers/products/expenses/settings, but CANNOT edit or delete invoices.
-  // 3. Manager (ম্যানেজার): Can create invoices, record purchases, add transactions and payments, manage products, but CANNOT access Settings/User management.
-  // 4. Staff (স্টাফ / ভিউয়ার): View-only across the system, cannot create, edit, or delete anything.
   const canEditInvoice = isAdmin || isDeveloper;
   const canDeleteInvoice = isDeveloper;
   const canCreateInvoice = isAdmin || isDeveloper || isManager;
@@ -381,6 +388,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         isManager,
         isStaff,
         isViewer,
+        isCustomer,
+        isEngineer,
+        isPortalUser,
         canEditInvoice,
         canDeleteInvoice,
         canCreateInvoice,
