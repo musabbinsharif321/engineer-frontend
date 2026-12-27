@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { format, isToday, isYesterday, isSameWeek, isSameMonth, startOfDay, endOfDay } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,7 @@ import { printElement } from '@/lib/printUtils';
 import { TableRowActionMenu } from '@/components/TableRowActionMenu';
 import { useAuth } from '@/lib/authContext';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useLanguage } from '@/lib/languageContext';
 
 interface Product { 
   id: string; 
@@ -168,7 +169,7 @@ const toBengaliInputDigits = (val: string): string => {
   return val.replace(/[0-9]/g, m => bnDigits[m] || m);
 };
 
-const formatDecimalInput = (val: string): string => {
+const formatDecimalInput = (val: string, useBn = true): string => {
   if (!val) return '';
   const en = toEnglishDigits(val).replace(/[।\,]/g, '.');
   const clean = en.replace(/[^0-9.]/g, '');
@@ -180,7 +181,7 @@ const formatDecimalInput = (val: string): string => {
     if (normalized === '') normalized = '0';
     normalized += '.' + parts.slice(1).join('');
   }
-  return toBengaliInputDigits(normalized);
+  return useBn ? toBengaliInputDigits(normalized) : normalized;
 };
 
 const parseInputNumber = (val: string | number | undefined | null): number => {
@@ -194,6 +195,9 @@ function InvoicesContent() {
   const router = useRouter();
   const { shopName } = useShopSettings();
   const { canEditInvoice, canDeleteInvoice, canCreateInvoice, canApproveInvoice, isViewer } = useAuth();
+  const { t, td, isBn, formatDigits } = useLanguage();
+  const fmtNum = (n: number) => formatDigits(n.toLocaleString(isBn ? 'en-IN' : 'en-US'));
+  const fmtDec = (val: string) => formatDecimalInput(val, isBn);
   const searchParams = useSearchParams();
   const convertOrderId = searchParams ? (searchParams.get('fromOrder') || searchParams.get('convert')) : null;
   const fromOrderId = convertOrderId;
@@ -475,7 +479,9 @@ function InvoicesContent() {
       localStorage.setItem('dokan_sales_rod_shipping_rate', (rodShippingRate || 0).toString());
       localStorage.setItem('dokan_sales_cement_shipping_rate', (cementShippingRate || 0).toString());
       localStorage.setItem('dokan_sales_shipping_cost', (shippingCost || 0).toString());
-      toast.success(`ডিফল্ট চার্জ সেভ করা হয়েছে (রড লোডিং: ৳${toBengaliDigits(rodLaborRate)}/কেজি [${rodLoadingToCustomerLedger ? 'লেজারে যুক্ত' : 'দোকান প্রদেয়'}], রড আনলোডিং: ৳${toBengaliDigits(rodUnloadingRate)}/কেজি [${rodUnloadingToCustomerLedger ? 'লেজারে যুক্ত' : 'দোকান প্রদেয়'}], সিমেন্ট লোডিং: ৳${toBengaliDigits(cementLaborRate)}/বস্তা [${cementLoadingToCustomerLedger ? 'লেজারে যুক্ত' : 'দোকান প্রদেয়'}], সিমেন্ট আনলোডিং: ৳${toBengaliDigits(cementUnloadingRate)}/বস্তা [${cementUnloadingToCustomerLedger ? 'লেজারে যুক্ত' : 'দোকান প্রদেয়'}]${shippingCost > 0 ? `, গাড়ি ভাড়া: ৳${toBengaliDigits(shippingCost)} [${shippingCostToCustomerLedger ? 'লেজারে যুক্ত' : 'দোকান প্রদেয়'}]` : ''})`);
+      const ledgerTag = (flag: boolean) => flag ? t('invoices.addedToLedgerShort') : t('invoices.shopBorneShort');
+      const details = `${t('invoices.rodLoadingLabel')}: ৳${formatDigits(rodLaborRate)}/${t('invoices.perKg')} [${ledgerTag(rodLoadingToCustomerLedger)}], ${t('invoices.rodUnloadingLabel')}: ৳${formatDigits(rodUnloadingRate)}/${t('invoices.perKg')} [${ledgerTag(rodUnloadingToCustomerLedger)}], ${t('invoices.cementLoadingLabel')}: ৳${formatDigits(cementLaborRate)}/${t('invoices.perBag')} [${ledgerTag(cementLoadingToCustomerLedger)}], ${t('invoices.cementUnloadingLabel')}: ৳${formatDigits(cementUnloadingRate)}/${t('invoices.perBag')} [${ledgerTag(cementUnloadingToCustomerLedger)}]${shippingCost > 0 ? `, ${t('invoices.vehicleFareLabel')}: ৳${formatDigits(shippingCost)} [${ledgerTag(shippingCostToCustomerLedger)}]` : ''}`;
+      toast.success(t('invoices.defaultChargesSaved', { details }));
     }
   };
 
@@ -856,10 +862,10 @@ function InvoicesContent() {
         setConvertedOrderId(String(raw.id));
         setEditingInvoiceId(null);
         setIsCreateInvoiceOpen(true);
-        toast.info('বিক্রয় অর্ডারের তথ্য নিয়ে চালানের ফর্ম ওপেন হয়েছে।');
+        toast.info(t('invoices.orderLoadedInfo'));
       } catch (err) {
         console.error('Error opening order for invoice:', err);
-        toast.error('অর্ডারের তথ্য লোড করতে সমস্যা হয়েছে');
+        toast.error(t('invoices.orderLoadError'));
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -876,7 +882,7 @@ function InvoicesContent() {
     try {
       const date = at?.toDate ? at.toDate() : new Date(at);
       if (isNaN(date.getTime())) return '';
-      return toBengaliDigits(format(date, 'dd MMMM yyyy, hh:mm a', { locale: bn }));
+      return formatDigits(format(date, 'dd MMMM yyyy, hh:mm a', { locale: isBn ? bn : enUS }));
     } catch {
       return '';
     }
@@ -906,7 +912,7 @@ function InvoicesContent() {
   const handleAddCartItem = () => {
     const itemName = selectedInvoiceProduct?.name || selectedCascadingProduct?.name || products.find(p => p.id === selectedProductId)?.name;
     if (!itemName) {
-      toast.error('পণ্য নির্বাচন করুন');
+      toast.error(t('invoices.selectProductError'));
       return;
     }
 
@@ -926,11 +932,11 @@ function InvoicesContent() {
     const itemUnitToUse = selectedInvoiceProduct?.unit || (isRing ? 'কেজি' : (selectedCascadingProduct?.unit || (foundProd as any)?.unit || itemUnit || 'পিস'));
 
     if (availableStock <= 0) {
-      toast.error(`স্টকে '${itemName}' পণ্যটি নেই (বর্তমান স্টক: ০ ${itemUnitToUse})! স্টক ছাড়া বিক্রয় করা যাবে না।`);
+      toast.error(t('invoices.outOfStockError', { name: itemName, zero: formatDigits(0), unit: td(itemUnitToUse) }));
       return;
     }
     if (currentInCart + requestedQty > availableStock + 0.001) {
-      toast.error(`স্টকে মাত্র ${availableStock} ${itemUnitToUse} রয়েছে (কার্টে: ${currentInCart} ${itemUnitToUse})। স্টকের চেয়ে বেশি বিক্রয় করা যাবে না!`);
+      toast.error(t('invoices.exceedStockError', { available: formatDigits(availableStock), inCart: formatDigits(currentInCart), unit: td(itemUnitToUse) }));
       return;
     }
 
@@ -989,12 +995,13 @@ function InvoicesContent() {
     const targetItem = cart.find((i, idx) => index !== undefined ? idx === index : String(i.id) === String(id));
     if (targetItem) {
       const availableStock = getAvailableStockForProduct(targetItem.id, targetItem.name);
+      const displayUnit = td(targetItem.unit || 'পিস');
       if (availableStock <= 0) {
-        toast.error(`স্টকে '${targetItem.name}' পণ্যটি নেই (স্টক: ০ ${targetItem.unit || 'পিস'})!`);
+        toast.error(t('invoices.cartOutOfStockError', { name: targetItem.name, zero: formatDigits(0), unit: displayUnit }));
         return;
       }
       if (newQty > availableStock + 0.001) {
-        toast.error(`⚠️ স্টকে মাত্র ${availableStock} ${targetItem.unit || 'পিস'} রয়েছে, এর বেশি বিক্রি করা সম্ভব নয়!`);
+        toast.error(t('invoices.cartExceedStockError', { available: formatDigits(availableStock), unit: displayUnit }));
         newQty = availableStock;
       }
     }
@@ -1464,7 +1471,7 @@ function InvoicesContent() {
     setIsDeleting(true);
     try {
       await api.transactions.delete(deletingInvoice.id);
-      toast.success('চালানটি সফলভাবে মুছে ফেলা হয়েছে এবং স্টক ফেরত দেয়া হয়েছে!');
+      toast.success(t('invoices.deleteSuccess'));
       setIsDeleteDialogOpen(false);
       setDeletingInvoice(null);
       if (selectedInvoice?.id === deletingInvoice.id) {
@@ -1473,7 +1480,7 @@ function InvoicesContent() {
       loadInvoicesData();
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || 'চালান মুছতে সমস্যা হয়েছে');
+      toast.error(err.message || t('invoices.deleteError'));
     } finally {
       setIsDeleting(false);
     }
@@ -1486,11 +1493,11 @@ function InvoicesContent() {
     }
     if (isSubmitting) return;
     if (cart.length === 0) {
-      toast.error('অন্তত একটি পণ্য নির্বাচন করুন');
+      toast.error(t('invoices.selectAtLeastOneProduct'));
       return;
     }
     if (!selectedCustomer && (!isNewCustomer || !newCustomerData.name.trim())) {
-      toast.error('কাস্টমার নির্বাচন করুন অথবা নাম পূরণ করুন');
+      toast.error(t('invoices.selectOrEnterCustomer'));
       return;
     }
 
@@ -1513,7 +1520,7 @@ function InvoicesContent() {
     for (const entry of cartTotalsByKey.values()) {
       const avail = getAvailableStockForProduct(entry.prodId, entry.name);
       if (entry.qty > avail + 0.001) {
-        toast.error(`স্টকে পর্যাপ্ত পণ্য নেই! '${entry.name}'-এর বর্তমান স্টক: ${avail} ${entry.unit}, কিন্তু বিক্রয় করতে চাচ্ছেন: ${entry.qty} ${entry.unit}।`);
+        toast.error(t('invoices.insufficientStockSubmit', { name: entry.name, avail: formatDigits(avail), qty: formatDigits(entry.qty), unit: td(entry.unit) }));
         return;
       }
     }
@@ -1710,7 +1717,7 @@ function InvoicesContent() {
           }),
           notes: finalNotesPayload
         });
-        toast.success('চালান সফলভাবে এডিট ও আপডেট করা হয়েছে!');
+        toast.success(t('invoices.editSuccess'));
       } else if (convertedOrderId) {
         await api.transactions.update(convertedOrderId, {
           party: finalCustId ? Number(finalCustId) : null,
@@ -1736,7 +1743,7 @@ function InvoicesContent() {
           }),
           notes: finalNotesPayload
         });
-        toast.success('বিক্রয় অর্ডার সফলভাবে চালানে রূপান্তর করা হয়েছে (অনুমোদনের অপেক্ষায়)!');
+        toast.success(t('invoices.convertOrderSuccess'));
       } else {
         const createdTx: any = await api.transactions.create({
           party: finalCustId ? Number(finalCustId) : null,
@@ -1763,7 +1770,7 @@ function InvoicesContent() {
           }),
           notes: finalNotesPayload
         });
-        toast.success(convertedOrderId ? 'বিক্রয় অর্ডার চালানে রূপান্তর করা হয়েছে!' : 'বিক্রয় চালান অপেক্ষমান (Pending) হিসেবে সংরক্ষিত হয়েছে! অনুমোদন করার পর হিসাব ও স্টকে যুক্ত হবে।');
+        toast.success(convertedOrderId ? t('invoices.convertOrderShortSuccess') : t('invoices.createPendingSuccess'));
       }
 
       if (typeof window !== 'undefined') {
@@ -1780,7 +1787,7 @@ function InvoicesContent() {
       }
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || 'চালান তৈরি/এডিট করতে সমস্যা হয়েছে');
+      toast.error(err.message || t('invoices.saveError'));
     } finally {
       setIsSubmitting(false);
     }
@@ -1797,18 +1804,18 @@ function InvoicesContent() {
         due_amount: newDue
       });
 
-      toast.success('বকেয়া পেমেন্ট আপডেট হয়েছে');
+      toast.success(t('invoices.duePaymentUpdated'));
       setAddPayment(0);
       loadInvoicesData();
     } catch {
-      toast.error('বকেয়া পেমেন্ট যোগ করতে সমস্যা হয়েছে');
+      toast.error(t('invoices.duePaymentError'));
     }
   };
 
   const handleApproveInvoice = async (inv: Invoice) => {
     try {
       await api.transactions.approve(inv.id);
-      toast.success(`বিক্রয় চালান (${inv.invoiceNo || inv.id}) সফলভাবে অনুমোদন করা হয়েছে! স্টক ও কাস্টমার একাউন্টে যুক্ত হয়েছে।`);
+      toast.success(t('invoices.approveSuccess', { id: inv.invoiceNo || inv.id }));
       loadInvoicesData();
       if (selectedInvoice && selectedInvoice.id === inv.id) {
         setSelectedInvoice({ ...selectedInvoice, status: 'approved' });
@@ -1817,7 +1824,7 @@ function InvoicesContent() {
         window.dispatchEvent(new Event('orderUpdated'));
       }
     } catch (err: any) {
-      toast.error(err.message || 'অনুমোদন করতে সমস্যা হয়েছে');
+      toast.error(err.message || t('invoices.approveError'));
     }
   };
 
@@ -2002,9 +2009,9 @@ function InvoicesContent() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
           <div>
             <h2 className="text-xl md:text-3xl font-black text-slate-900 font-bengali flex items-center gap-2">
-              <Receipt className="w-6 h-6 md:w-8 md:h-8 text-emerald-600 shrink-0" /> বিক্রয় চালান ও নগদ ক্যাশ ড্যাশবোর্ড
+              <Receipt className="w-6 h-6 md:w-8 md:h-8 text-emerald-600 shrink-0" /> {t('invoices.pageTitle')}
             </h2>
-            <p className="text-xs md:text-base text-slate-500 font-bengali mt-0.5 md:mt-1">চুড়ান্ত চালানের তালিকা, নগদ প্রাপ্তি ও বকেয়া চালানের হিসাব</p>
+            <p className="text-xs md:text-base text-slate-500 font-bengali mt-0.5 md:mt-1">{t('invoices.pageSubtitle')}</p>
           </div>
           
           {canCreateInvoice && (
@@ -2012,7 +2019,7 @@ function InvoicesContent() {
               onClick={() => { resetCreateForm(); setIsCreateInvoiceOpen(true); }}
               className="w-full md:w-auto justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-bengali h-11 md:h-12 px-5 md:px-6 rounded-xl md:rounded-md font-bold shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer"
             >
-              <Plus className="w-5 h-5 mr-2" />সরাসরি চালান তৈরি করুন
+              <Plus className="w-5 h-5 mr-2" />{t('invoices.createDirectBtn')}
             </Button>
           )}
         </div>
@@ -2020,9 +2027,9 @@ function InvoicesContent() {
         {/* Summary Cards */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-6">
           {[
-            { label: 'মোট ইনভয়েস বিক্রয়', value: `৳ ${toBengaliDigits(totalSales.toLocaleString('en-IN'))}`, icon: Receipt, color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-100' },
-            { label: 'মোট ক্যাশ প্রাপ্তি', value: `৳ ${toBengaliDigits(totalPaid.toLocaleString('en-IN'))}`, icon: Banknote, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-100' },
-            { label: 'মোট বকেয়া চালান', value: `৳ ${toBengaliDigits(totalDue.toLocaleString('en-IN'))}`, icon: AlertCircle, color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-100' },
+            { label: t('invoices.totalInvoiceSales'), value: `৳ ${fmtNum(totalSales)}`, icon: Receipt, color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-100' },
+            { label: t('invoices.totalCashReceived'), value: `৳ ${fmtNum(totalPaid)}`, icon: Banknote, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-100' },
+            { label: t('invoices.totalDueInvoices'), value: `৳ ${fmtNum(totalDue)}`, icon: AlertCircle, color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-100' },
           ].map((s, i) => (
             <Card key={i} className={cn("border-2 shadow-sm rounded-2xl md:rounded-md transition-all hover:shadow-md", i === 0 && "col-span-2 md:col-span-1", s.border, s.bg)}>
               <CardContent className="p-3.5 md:p-6 flex items-center gap-3 md:gap-4 min-w-0">
@@ -2047,7 +2054,7 @@ function InvoicesContent() {
             <div className="relative flex-1 min-w-[240px]">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
-                placeholder="ইনভয়েস নং, কাস্টমার নাম বা নম্বর..."
+                placeholder={t('invoices.searchPlaceholder')}
                 value={search}
                 onChange={e => { setSearch(e.target.value); setFilterInvoiceNo(e.target.value); }}
                 className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
@@ -2070,7 +2077,7 @@ function InvoicesContent() {
                 setStartDate(start);
                 setEndDate(end);
               }}
-              placeholder="তারিখ ফিল্টার"
+              placeholder={t('invoices.dateFilterPlaceholder')}
               compact={false}
             />
 
@@ -2078,12 +2085,14 @@ function InvoicesContent() {
             <div className="w-full sm:w-[155px] shrink-0">
               <Select value={filterApprovalStatus} onValueChange={(val) => setFilterApprovalStatus(val || 'all')}>
                 <SelectTrigger className="rounded-md h-10 bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-700">
-                  <SelectValue placeholder="সব অনুমোদন" />
+                  <SelectValue placeholder={t('invoices.allApprovals')}>
+                    {filterApprovalStatus === 'approved' ? t('invoices.approvedBadge') : filterApprovalStatus === 'pending' ? t('invoices.pendingBadge') : t('invoices.allApprovals')}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent className="font-bengali text-xs font-bold">
-                  <SelectItem value="all">সব অনুমোদন</SelectItem>
-                  <SelectItem value="approved">🟢 অনুমোদিত</SelectItem>
-                  <SelectItem value="pending">🟡 অপেক্ষমান</SelectItem>
+                  <SelectItem value="all">{t('invoices.allApprovals')}</SelectItem>
+                  <SelectItem value="approved">{t('invoices.approvedBadge')}</SelectItem>
+                  <SelectItem value="pending">{t('invoices.pendingBadge')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -2091,10 +2100,10 @@ function InvoicesContent() {
             {/* Quick Status Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
               {[
-                { id: 'all', label: 'সব' },
-                { id: 'paid', label: 'পরিশোধিত' },
-                { id: 'partial', label: 'আংশিক' },
-                { id: 'unpaid', label: 'বাকি' },
+                { id: 'all', label: t('invoices.statusAll') },
+                { id: 'paid', label: t('invoices.statusPaid') },
+                { id: 'partial', label: t('invoices.statusPartial') },
+                { id: 'unpaid', label: t('invoices.statusUnpaid') },
               ].map(p => (
                 <button
                   key={p.id}
@@ -2123,7 +2132,7 @@ function InvoicesContent() {
                 className="h-10 px-3.5 rounded-md border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5"
               >
                 <Filter className="w-3.5 h-3.5 text-indigo-600" />
-                <span>আরও ফিল্টার</span>
+                <span>{t('invoices.moreFilters')}</span>
                 {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </Button>
 
@@ -2133,7 +2142,7 @@ function InvoicesContent() {
                   size="sm"
                   onClick={handleResetFilters}
                   className="h-10 px-2.5 rounded-md text-rose-600 hover:bg-rose-50 font-bold text-xs flex items-center gap-1"
-                  title="ফিল্টার রিসেট করুন"
+                  title={t('invoices.resetFiltersTitle')}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </Button>
@@ -2146,29 +2155,33 @@ function InvoicesContent() {
             <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 animate-in fade-in duration-200">
               {/* Payment Method */}
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-600">পেমেন্ট মাধ্যম</Label>
+                <Label className="text-[11px] font-bold text-slate-600">{t('invoices.paymentMethodLabel')}</Label>
                 <Select value={filterPaymentMethod} onValueChange={(val) => setFilterPaymentMethod(val || 'all')}>
                   <SelectTrigger className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                    <SelectValue placeholder="সব মাধ্যম" />
+                    <SelectValue placeholder={t('invoices.allMethods')}>
+                      {filterPaymentMethod === 'cash' ? t('invoices.methodCash') : filterPaymentMethod === 'bank' ? t('invoices.methodBank') : filterPaymentMethod === 'cheque' ? t('invoices.methodCheque') : t('invoices.allMethods')}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="font-bengali text-xs font-bold">
-                    <SelectItem value="all">সব মাধ্যম</SelectItem>
-                    <SelectItem value="cash">নগদ</SelectItem>
-                    <SelectItem value="bank">ব্যাংক</SelectItem>
-                    <SelectItem value="cheque">চেক</SelectItem>
+                    <SelectItem value="all">{t('invoices.allMethods')}</SelectItem>
+                    <SelectItem value="cash">{t('invoices.methodCash')}</SelectItem>
+                    <SelectItem value="bank">{t('invoices.methodBank')}</SelectItem>
+                    <SelectItem value="cheque">{t('invoices.methodCheque')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               {/* Filter by Engineer */}
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-600">ইঞ্জিনিয়ার</Label>
+                <Label className="text-[11px] font-bold text-slate-600">{t('invoices.engineerLabel')}</Label>
                 <Select value={filterEngineer} onValueChange={(val) => setFilterEngineer(val || 'all')}>
                   <SelectTrigger className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                    <SelectValue placeholder="সব ইঞ্জিনিয়ার" />
+                    <SelectValue placeholder={t('invoices.allEngineers')}>
+                      {filterEngineer === 'all' ? t('invoices.allEngineers') : (engineers.find(e => String(e.id) === filterEngineer)?.name || t('invoices.allEngineers'))}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="font-bengali text-xs font-bold">
-                    <SelectItem value="all">সব ইঞ্জিনিয়ার</SelectItem>
+                    <SelectItem value="all">{t('invoices.allEngineers')}</SelectItem>
                     {engineers.map(e => (
                       <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>
                     ))}
@@ -2178,25 +2191,25 @@ function InvoicesContent() {
 
               {/* Quick Time Pills */}
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-600">সময়সূচী</Label>
+                <Label className="text-[11px] font-bold text-slate-600">{t('invoices.scheduleLabel')}</Label>
                 <div className="flex items-center gap-1">
                   {[
-                    { id: 'today', label: 'আজ' },
-                    { id: 'yesterday', label: 'গতকাল' },
-                    { id: 'this_week', label: 'এই সপ্তাহ' },
-                    { id: 'this_month', label: 'এই মাস' },
-                  ].map(t => (
+                    { id: 'today', label: t('invoices.timeToday') },
+                    { id: 'yesterday', label: t('invoices.timeYesterday') },
+                    { id: 'this_week', label: t('invoices.timeThisWeek') },
+                    { id: 'this_month', label: t('invoices.timeThisMonth') },
+                  ].map(tf => (
                     <button
-                      key={t.id}
-                      onClick={() => setQuickFilter(quickFilter === t.id ? 'all' : t.id)}
+                      key={tf.id}
+                      onClick={() => setQuickFilter(quickFilter === tf.id ? 'all' : tf.id)}
                       className={cn(
                         "px-2 py-1.5 rounded-md text-[11px] font-bold transition-all border flex-1 text-center whitespace-nowrap",
-                        quickFilter === t.id
+                        quickFilter === tf.id
                           ? "bg-emerald-600 text-white border-emerald-600"
                           : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                       )}
                     >
-                      {t.label}
+                      {tf.label}
                     </button>
                   ))}
                 </div>
@@ -2204,17 +2217,17 @@ function InvoicesContent() {
 
               {/* Bill Range */}
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-600">মোট বিল (৳)</Label>
+                <Label className="text-[11px] font-bold text-slate-600">{t('invoices.totalBillRangeLabel')}</Label>
                 <div className="flex items-center gap-1.5">
                   <Input
-                    placeholder="সর্বনিম্ন"
+                    placeholder={t('invoices.minPlaceholder')}
                     value={minBill}
                     onChange={e => setMinBill(e.target.value)}
                     className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
                   />
                   <span className="text-slate-300 text-xs">-</span>
                   <Input
-                    placeholder="সর্বোচ্চ"
+                    placeholder={t('invoices.maxPlaceholder')}
                     value={maxBill}
                     onChange={e => setMaxBill(e.target.value)}
                     className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -2224,17 +2237,17 @@ function InvoicesContent() {
 
               {/* Due Range */}
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-600">বকেয়া পরিমাণ (৳)</Label>
+                <Label className="text-[11px] font-bold text-slate-600">{t('invoices.dueRangeLabel')}</Label>
                 <div className="flex items-center gap-1.5">
                   <Input
-                    placeholder="সর্বনিম্ন"
+                    placeholder={t('invoices.minPlaceholder')}
                     value={minDue}
                     onChange={e => setMinDue(e.target.value)}
                     className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
                   />
                   <span className="text-slate-300 text-xs">-</span>
                   <Input
-                    placeholder="সর্বোচ্চ"
+                    placeholder={t('invoices.maxPlaceholder')}
                     value={maxDue}
                     onChange={e => setMaxDue(e.target.value)}
                     className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -2251,11 +2264,11 @@ function InvoicesContent() {
             {/* Mobile App Card View */}
             <div className="md:hidden divide-y divide-slate-100 font-bengali">
               {loading ? (
-                <div className="py-16 text-center text-slate-400 font-bold text-base">লোড হচ্ছে...</div>
+                <div className="py-16 text-center text-slate-400 font-bold text-base">{t('invoices.loading')}</div>
               ) : filtered.length === 0 ? (
                 <div className="py-16 flex flex-col items-center justify-center text-slate-400">
                   <Receipt className="w-10 h-10 mb-2 opacity-20" />
-                  <p className="font-bold text-base">কোনো ইনভয়েস/চালান পাওয়া যায়নি</p>
+                  <p className="font-bold text-base">{t('invoices.emptyState')}</p>
                 </div>
               ) : paginatedInvoices.map(inv => {
                 const isPaid = inv.dueAmount <= 0 || inv.paymentStatus === 'paid' || inv.paymentStatus === 'পরিশোধিত';
@@ -2269,7 +2282,7 @@ function InvoicesContent() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-sm text-[11px]">
-                          #{toBengaliDigits(inv.orderId || inv.id.slice(0, 8).toUpperCase())}
+                          #{formatDigits(inv.orderId || inv.id.slice(0, 8).toUpperCase())}
                         </span>
                         <span className="text-[11px] font-medium text-slate-400 truncate">{formatDate(inv.createdAt)}</span>
                       </div>
@@ -2280,7 +2293,7 @@ function InvoicesContent() {
                           isPartial ? "bg-amber-50 text-amber-600 border-amber-100" :
                           "bg-rose-50 text-rose-600 border-rose-100"
                         )}>
-                          {isPaid ? 'পরিশোধিত' : isPartial ? 'আংশিক' : 'বাকি'}
+                          {isPaid ? t('invoices.statusPaid') : isPartial ? t('invoices.statusPartial') : t('invoices.statusUnpaid')}
                         </span>
                         <TableRowActionMenu
                           onView={() => setSelectedInvoice(inv)}
@@ -2296,7 +2309,7 @@ function InvoicesContent() {
                               due: inv.dueAmount || 0,
                             });
                             if (!openWhatsAppChat(inv.customerPhone, msg)) {
-                              toast.error('এই কাস্টমারের সঠিক মোবাইল নম্বর পাওয়া যায়নি।');
+                              toast.error(t('invoices.invalidCustomerPhone'));
                             }
                           }}
                           onEdit={() => handleEditInvoice(inv)}
@@ -2313,7 +2326,7 @@ function InvoicesContent() {
                       <div className="min-w-0">
                         <p className="font-bold text-sm text-slate-900 truncate">{inv.customerName}</p>
                         {inv.customerPhone && (
-                          <p className="text-[11px] text-slate-400">{toBengaliDigits(inv.customerPhone)}</p>
+                          <p className="text-[11px] text-slate-400">{formatDigits(inv.customerPhone)}</p>
                         )}
                         {(inv.siteName || inv.engineerName) && (
                           <div className="flex flex-wrap gap-1 mt-1">
@@ -2332,12 +2345,12 @@ function InvoicesContent() {
                       </div>
                       <div className="text-right flex-shrink-0">
                         <p className="font-black text-slate-900 text-sm">
-                          ৳{toBengaliDigits((inv.totalAmount || 0).toLocaleString('en-IN'))}
+                          ৳{fmtNum(inv.totalAmount || 0)}
                         </p>
                         <div className="flex items-center justify-end gap-2 text-[10px] font-bold mt-0.5">
-                          <span className="text-emerald-600">জমা: ৳{toBengaliDigits((inv.paidAmount || 0).toLocaleString('en-IN'))}</span>
+                          <span className="text-emerald-600">{t('invoices.mobilePaidLabel')} ৳{fmtNum(inv.paidAmount || 0)}</span>
                           {(inv.dueAmount || 0) > 0 && (
-                            <span className="text-rose-600">বাকি: ৳{toBengaliDigits((inv.dueAmount || 0).toLocaleString('en-IN'))}</span>
+                            <span className="text-rose-600">{t('invoices.mobileDueLabel')} ৳{fmtNum(inv.dueAmount || 0)}</span>
                           )}
                         </div>
                       </div>
@@ -2357,65 +2370,65 @@ function InvoicesContent() {
                   </TableHead>
                   <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4">
                     <div className="flex items-center gap-1 cursor-pointer select-none">
-                      <span>ইনভয়েস নং</span>
+                      <span>{t('invoices.colInvoiceNo')}</span>
                       <ArrowUpDown className="w-3 h-3 text-slate-400" />
                     </div>
                   </TableHead>
                   <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4">
                     <div className="flex items-center gap-1 cursor-pointer select-none">
-                      <span>তারিখ ও সময়</span>
+                      <span>{t('invoices.colDateTime')}</span>
                       <ArrowUpDown className="w-3 h-3 text-slate-400" />
                     </div>
                   </TableHead>
-                  <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4">কাস্টমার নাম</TableHead>
+                  <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4">{t('invoices.colCustomerName')}</TableHead>
                   <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-right">
                     <div className="flex items-center justify-end gap-1 cursor-pointer select-none">
-                      <span>মোট বিল (৳)</span>
-                      <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                    </div>
-                  </TableHead>
-                  <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-right">
-                    <div className="flex items-center justify-end gap-1 cursor-pointer select-none">
-                      <span>লাভ (৳)</span>
+                      <span>{t('invoices.colTotalBill')}</span>
                       <ArrowUpDown className="w-3 h-3 text-slate-400" />
                     </div>
                   </TableHead>
                   <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-right">
                     <div className="flex items-center justify-end gap-1 cursor-pointer select-none">
-                      <span>নগদ প্রাপ্তি (৳)</span>
+                      <span>{t('invoices.colProfit')}</span>
                       <ArrowUpDown className="w-3 h-3 text-slate-400" />
                     </div>
                   </TableHead>
                   <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-right">
                     <div className="flex items-center justify-end gap-1 cursor-pointer select-none">
-                      <span>বকেয়া (৳)</span>
+                      <span>{t('invoices.colCashReceived')}</span>
+                      <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    </div>
+                  </TableHead>
+                  <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-right">
+                    <div className="flex items-center justify-end gap-1 cursor-pointer select-none">
+                      <span>{t('invoices.colDue')}</span>
                       <ArrowUpDown className="w-3 h-3 text-slate-400" />
                     </div>
                   </TableHead>
                   <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-center">
                     <div className="flex items-center justify-center gap-1 cursor-pointer select-none">
-                      <span>পেমেন্ট স্ট্যাটাস</span>
+                      <span>{t('invoices.colPaymentStatus')}</span>
                       <ArrowUpDown className="w-3 h-3 text-slate-400" />
                     </div>
                   </TableHead>
                   <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-center">
                     <div className="flex items-center justify-center gap-1 cursor-pointer select-none">
-                      <span>স্ট্যাটাস</span>
+                      <span>{t('invoices.colStatus')}</span>
                       <ArrowUpDown className="w-3 h-3 text-slate-400" />
                     </div>
                   </TableHead>
-                  <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-6 text-center">অ্যাকশন</TableHead>
+                  <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-6 text-center">{t('invoices.colAction')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
-                  <TableRow><TableCell colSpan={11} className="text-center py-20 text-slate-400 font-bengali font-bold text-lg">লোড হচ্ছে...</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={11} className="text-center py-20 text-slate-400 font-bengali font-bold text-lg">{t('invoices.loading')}</TableCell></TableRow>
                 ) : filtered.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={11} className="text-center py-20">
                       <div className="flex flex-col items-center justify-center text-slate-400">
                         <Receipt className="w-12 h-12 mb-3 opacity-20" />
-                        <p className="font-bengali font-bold text-lg">কোনো ইনভয়েস/চালান পাওয়া যায়নি</p>
+                        <p className="font-bengali font-bold text-lg">{t('invoices.emptyState')}</p>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -2435,7 +2448,7 @@ function InvoicesContent() {
                       </TableCell>
                       <TableCell className="py-4 px-4">
                         <span className="font-mono font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-sm text-xs">
-                          #{toBengaliDigits(inv.orderId || inv.id.slice(0, 8).toUpperCase())}
+                          #{formatDigits(inv.orderId || inv.id.slice(0, 8).toUpperCase())}
                         </span>
                       </TableCell>
                       <TableCell className="font-bengali text-xs font-medium text-slate-600">
@@ -2444,7 +2457,7 @@ function InvoicesContent() {
                       <TableCell className="font-bengali text-slate-800 py-4 px-4">
                         <p className="font-bold text-sm text-slate-900">{inv.customerName}</p>
                         {inv.customerPhone && (
-                          <p className="text-xs text-slate-400 font-bengali mt-0.5">{toBengaliDigits(inv.customerPhone)}</p>
+                          <p className="text-xs text-slate-400 font-bengali mt-0.5">{formatDigits(inv.customerPhone)}</p>
                         )}
                         <div className="flex flex-wrap items-center gap-1 mt-1">
                           {inv.siteName && (
@@ -2460,7 +2473,7 @@ function InvoicesContent() {
                         </div>
                       </TableCell>
                       <TableCell className="text-right font-bengali font-bold text-slate-900 text-sm py-4 px-4">
-                        ৳{toBengaliDigits((inv.totalAmount || 0).toLocaleString('en-IN'))}
+                        ৳{fmtNum(inv.totalAmount || 0)}
                       </TableCell>
                       <TableCell className="text-right font-bengali font-bold text-sm py-4 px-4">
                         {inv.profit !== undefined ? (
@@ -2468,22 +2481,22 @@ function InvoicesContent() {
                             "font-mono font-black",
                             inv.profit >= 0 ? "text-emerald-600" : "text-rose-600"
                           )}>
-                            {inv.profit >= 0 ? '+' : ''}৳{toBengaliDigits(inv.profit.toLocaleString('en-IN'))}
+                            {inv.profit >= 0 ? '+' : ''}৳{fmtNum(inv.profit)}
                           </span>
                         ) : (
                           <span className="text-slate-400">—</span>
                         )}
                       </TableCell>
                       <TableCell className="text-right font-bengali font-bold text-emerald-600 text-sm py-4 px-4">
-                        <span>৳{toBengaliDigits((inv.paidAmount || 0).toLocaleString('en-IN'))}</span>
+                        <span>৳{fmtNum(inv.paidAmount || 0)}</span>
                         {(inv.advanceAdjusted || 0) > 0 && (
                           <span className="block text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 rounded px-1.5 py-0.5 mt-0.5 whitespace-nowrap">
-                            অগ্রিম সমন্বয়: ৳{toBengaliDigits((inv.advanceAdjusted || 0).toLocaleString('en-IN'))}
+                            {t('invoices.advanceAdjustedLabel')} ৳{fmtNum(inv.advanceAdjusted || 0)}
                           </span>
                         )}
                       </TableCell>
                       <TableCell className="text-right font-bengali font-bold text-rose-600 text-sm py-4 px-4">
-                        ৳{toBengaliDigits((inv.dueAmount || 0).toLocaleString('en-IN'))}
+                        ৳{fmtNum(inv.dueAmount || 0)}
                       </TableCell>
                       <TableCell className="text-center py-4 px-4">
                         <span className={cn(
@@ -2492,17 +2505,17 @@ function InvoicesContent() {
                           isPartial ? "bg-amber-50 text-amber-600 border-amber-100" :
                           "bg-rose-50 text-rose-600 border-rose-100"
                         )}>
-                          {isPaid ? 'পরিশোধিত' : isPartial ? 'আংশিক' : 'বাকি'}
+                          {isPaid ? t('invoices.statusPaid') : isPartial ? t('invoices.statusPartial') : t('invoices.statusUnpaid')}
                         </span>
                       </TableCell>
                       <TableCell className="text-center py-4 px-4">
                         {inv.status === 'pending' || inv.status === 'draft' || inv.status === 'অপেক্ষমান' ? (
                           <span className="bg-amber-50 text-amber-700 border border-amber-200 font-bold px-2.5 py-1 rounded-md text-xs font-bengali inline-flex items-center gap-1">
-                            🟡 অপেক্ষমান
+                            {t('invoices.pendingBadge')}
                           </span>
                         ) : (
                           <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold px-2.5 py-1 rounded-md text-xs font-bengali inline-flex items-center gap-1">
-                            🟢 অনুমোদিত
+                            {t('invoices.approvedBadge')}
                           </span>
                         )}
                       </TableCell>
@@ -2521,7 +2534,7 @@ function InvoicesContent() {
                               due: inv.dueAmount || 0,
                             });
                             if (!openWhatsAppChat(inv.customerPhone, msg)) {
-                              toast.error('এই কাস্টমারের সঠিক মোবাইল নম্বর পাওয়া যায়নি।');
+                              toast.error(t('invoices.invalidCustomerPhone'));
                             }
                           }}
                           onEdit={() => handleEditInvoice(inv)}
@@ -2545,13 +2558,17 @@ function InvoicesContent() {
             <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-4 font-bengali text-xs font-semibold">
               <div className="text-slate-600 flex items-center gap-2">
                 <span>
-                  মোট <strong className="text-slate-900 font-bold">{toBengaliDigits(filtered.length)}</strong> টি ইনভয়েসের মধ্যে <strong className="text-slate-900 font-bold">{toBengaliDigits(startIndex + 1)}</strong> - <strong className="text-slate-900 font-bold">{toBengaliDigits(endIndex)}</strong> টি দেখানো হচ্ছে
+                  {t('invoices.paginationSummary', {
+                    total: formatDigits(filtered.length),
+                    start: formatDigits(startIndex + 1),
+                    end: formatDigits(endIndex),
+                  })}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-1.5 text-slate-500">
-                  <span>প্রতি পেজে:</span>
+                  <span>{t('invoices.perPageLabel')}</span>
                   <select
                     value={pageSize}
                     onChange={(e) => {
@@ -2560,10 +2577,10 @@ function InvoicesContent() {
                     }}
                     className="h-8 rounded-md bg-white border border-slate-200 px-2 font-bold text-xs text-slate-800 outline-none cursor-pointer"
                   >
-                    <option value={10}>১০ টি</option>
-                    <option value={20}>২০ টি</option>
-                    <option value={50}>৫০ টি</option>
-                    <option value={100}>১০০ টি</option>
+                    <option value={10}>{t('invoices.perPageOption', { count: formatDigits(10) })}</option>
+                    <option value={20}>{t('invoices.perPageOption', { count: formatDigits(20) })}</option>
+                    <option value={50}>{t('invoices.perPageOption', { count: formatDigits(50) })}</option>
+                    <option value={100}>{t('invoices.perPageOption', { count: formatDigits(100) })}</option>
                   </select>
                 </div>
 
@@ -2575,7 +2592,7 @@ function InvoicesContent() {
                     onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                     className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40"
                   >
-                    <ChevronLeft className="w-4 h-4 mr-0.5" /> আগের পেজ
+                    <ChevronLeft className="w-4 h-4 mr-0.5" /> {t('invoices.prevPage')}
                   </Button>
 
                   <div className="flex items-center gap-1">
@@ -2596,7 +2613,7 @@ function InvoicesContent() {
                                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                               )}
                             >
-                              {toBengaliDigits(page)}
+                              {formatDigits(page)}
                             </button>
                           </div>
                         );
@@ -2610,7 +2627,7 @@ function InvoicesContent() {
                     onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                     className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40"
                   >
-                    পরের পেজ <ChevronRight className="w-4 h-4 ml-0.5" />
+                    {t('invoices.nextPage')} <ChevronRight className="w-4 h-4 ml-0.5" />
                   </Button>
                 </div>
               </div>
@@ -2631,16 +2648,16 @@ function InvoicesContent() {
                   size="icon"
                   onClick={() => { setIsCreateInvoiceOpen(false); resetCreateForm(); }}
                   className="w-9 h-9 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-700 font-bold shadow-xs flex-shrink-0 transition-colors"
-                  title="তালিকায় ফিরে যান"
+                  title={t('invoices.backToListTitle')}
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </Button>
                 <div>
                   <span className="text-[10px] font-black tracking-widest text-emerald-600 uppercase block">
-                    ইনভয়েস ব্যবস্থাপনা
+                    {t('invoices.formEyebrow')}
                   </span>
                   <h1 className="text-lg font-black text-slate-900 tracking-tight leading-none">
-                    {editingInvoiceId ? 'চালান সম্পাদনা করুন' : convertedOrderId ? 'বিক্রয় অর্ডার থেকে চালান তৈরি' : 'নতুন বিক্রয় ইনভয়েস তৈরি করুন'}
+                    {editingInvoiceId ? t('invoices.editFormTitle') : convertedOrderId ? t('invoices.convertFormTitle') : t('invoices.createFormTitle')}
                   </h1>
                 </div>
               </div>
@@ -2650,7 +2667,7 @@ function InvoicesContent() {
                 size="icon" 
                 onClick={() => { setIsCreateInvoiceOpen(false); resetCreateForm(); }}
                 className="h-9 w-9 rounded-md hover:bg-rose-50 hover:text-rose-600 text-slate-500 transition-colors"
-                title="বন্ধ করুন"
+                title={t('invoices.closeTitle')}
               >
                 <X className="w-5 h-5" />
               </Button>
@@ -2666,8 +2683,8 @@ function InvoicesContent() {
                   <CardContent className="p-5 space-y-4">
                     <div className="flex items-center justify-between">
                       <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-sm bg-emerald-100 text-emerald-700 text-[11px] font-black flex items-center justify-center">১</span>
-                        দোকান ও প্রাথমিক তথ্য
+                        <span className="w-5 h-5 rounded-sm bg-emerald-100 text-emerald-700 text-[11px] font-black flex items-center justify-center">{formatDigits(1)}</span>
+                        {t('invoices.step1Title')}
                       </Label>
                       <button
                         type="button"
@@ -2683,14 +2700,14 @@ function InvoicesContent() {
                         }}
                         className="text-xs font-bold text-emerald-600 hover:underline flex items-center gap-1"
                       >
-                        {isNewCustomer ? '← তালিকা থেকে বাছুন' : '+ নতুন কাস্টমার এন্ট্রি করুন'}
+                        {isNewCustomer ? t('invoices.selectFromListBtn') : t('invoices.addNewCustomerBtn')}
                       </button>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       {/* Select Shop / Customer */}
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-slate-600">কাস্টমার / দোকান নির্বাচন করুন <span className="text-rose-500">*</span></Label>
+                        <Label className="text-xs font-bold text-slate-600">{t('invoices.selectCustomerLabel')} <span className="text-rose-500">*</span></Label>
                         {!isNewCustomer ? (
                           <CustomerSearchSelect
                             customers={customers}
@@ -2717,24 +2734,24 @@ function InvoicesContent() {
                               setSiteAddress('');
                               setSiteContact('');
                             }}
-                            placeholder="কাস্টমার / দোকান সার্চ করুন..."
+                            placeholder={t('invoices.searchCustomerPlaceholder')}
                           />
                         ) : (
                           <div className="space-y-2">
                             <Input
                               required
-                              placeholder="কাস্টমারের নাম"
+                              placeholder={t('invoices.newCustomerNamePlaceholder')}
                               value={newCustomerData.name}
                               onChange={e => setNewCustomerData({ ...newCustomerData, name: e.target.value })}
                               className="rounded-md h-10 bg-slate-50 border-slate-200 text-xs font-bold"
                             />
                             <Input
-                              placeholder="মোবাইল নম্বর (১১ ডিজিট)"
+                              placeholder={t('invoices.newCustomerPhonePlaceholder')}
                               value={newCustomerData.phone}
                               maxLength={11}
                               onChange={e => {
-                                const val = toBengaliDigits(e.target.value).replace(/[^০-৯]/g, '').slice(0, 11);
-                                setNewCustomerData({ ...newCustomerData, phone: val });
+                                const clean = toEnglishDigits(e.target.value).replace(/[^0-9]/g, '').slice(0, 11);
+                                setNewCustomerData({ ...newCustomerData, phone: isBn ? toBengaliDigits(clean) : clean });
                               }}
                               className="rounded-md h-10 bg-slate-50 border-slate-200 text-xs font-bold font-bengali tracking-wide"
                             />
@@ -2744,41 +2761,41 @@ function InvoicesContent() {
 
                       {/* Select Engineer */}
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-slate-600">ইঞ্জিনিয়ার নির্বাচন (ঐচ্ছিক)</Label>
+                        <Label className="text-xs font-bold text-slate-600">{t('invoices.selectEngineerOptional')}</Label>
                         <EngineerSearchSelect
                           engineers={engineers}
                           selectedEngineer={selectedEngineer}
                           onSelectEngineer={(eng) => {
                             setSelectedEngineer(eng);
                             if (eng) {
-                              setEngineerRodRateInput(eng.rodCommissionRate ? formatDecimalInput(String(eng.rodCommissionRate)) : '');
-                              setEngineerCementRateInput(eng.cementCommissionRate ? formatDecimalInput(String(eng.cementCommissionRate)) : '');
+                              setEngineerRodRateInput(eng.rodCommissionRate ? fmtDec(String(eng.rodCommissionRate)) : '');
+                              setEngineerCementRateInput(eng.cementCommissionRate ? fmtDec(String(eng.cementCommissionRate)) : '');
                             } else {
                               setEngineerRodRateInput('');
                               setEngineerCementRateInput('');
                             }
                           }}
-                          placeholder="ইঞ্জিনিয়ার সার্চ করুন..."
+                          placeholder={t('invoices.searchEngineerPlaceholder')}
                         />
                       </div>
 
                       {/* Invoice Number */}
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-slate-600">ইনভয়েস নম্বর</Label>
+                        <Label className="text-xs font-bold text-slate-600">{t('invoices.invoiceNumberLabel')}</Label>
                         <Input
                           disabled
-                          value="স্বয়ংক্রিয় (অটো জেনারেট)"
+                          value={t('invoices.autoGeneratedValue')}
                           className="rounded-md h-11 bg-slate-100 border-slate-200 text-xs font-bold text-slate-500 cursor-not-allowed"
                         />
                       </div>
 
                       {/* Invoice Date */}
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-slate-600">ইনভয়েস তারিখ <span className="text-rose-500">*</span></Label>
+                        <Label className="text-xs font-bold text-slate-600">{t('invoices.invoiceDateLabel')} <span className="text-rose-500">*</span></Label>
                         <div className="relative">
                           <Input
                             type="text"
-                            value={invoiceDate || toBengaliDigits(format(new Date(), 'dd/MM/yyyy'))}
+                            value={invoiceDate || formatDigits(format(new Date(), 'dd/MM/yyyy'))}
                             onChange={e => setInvoiceDate(e.target.value)}
                             className="rounded-md h-11 bg-slate-50 border-slate-200 text-xs font-bold font-bengali pr-9"
                           />
@@ -2815,25 +2832,25 @@ function InvoicesContent() {
                             </div>
                             <div>
                               <span className="font-black text-slate-900">{selectedCustomer.name}</span>
-                              {selectedCustomer.phone && <span className="ml-2 text-slate-600 font-semibold">({toBengaliDigits(selectedCustomer.phone)})</span>}
+                              {selectedCustomer.phone && <span className="ml-2 text-slate-600 font-semibold">({formatDigits(selectedCustomer.phone)})</span>}
                               {selectedCustomer.address && <p className="text-slate-500 text-[11px] font-semibold">{selectedCustomer.address}</p>}
                             </div>
                           </div>
                           <div className="text-right">
                             {selectedCustomerAdvance > 0 ? (
                               <>
-                                <span className="text-[11px] text-emerald-700 font-bold block">পূর্বের অগ্রিম জমা (Advance)</span>
-                                <span className="font-black text-emerald-700 text-base">৳ {toBengaliDigits(selectedCustomerAdvance.toLocaleString('en-IN'))}</span>
+                                <span className="text-[11px] text-emerald-700 font-bold block">{t('invoices.previousAdvanceLabel')}</span>
+                                <span className="font-black text-emerald-700 text-base">৳ {fmtNum(selectedCustomerAdvance)}</span>
                               </>
                             ) : selectedCustomerDue > 0 ? (
                               <>
-                                <span className="text-[11px] text-rose-600 font-bold block">পূর্বের মোট বকেয়া</span>
-                                <span className="font-black text-rose-700 text-base">৳ {toBengaliDigits(selectedCustomerDue.toLocaleString('en-IN'))}</span>
+                                <span className="text-[11px] text-rose-600 font-bold block">{t('invoices.previousTotalDueLabel')}</span>
+                                <span className="font-black text-rose-700 text-base">৳ {fmtNum(selectedCustomerDue)}</span>
                               </>
                             ) : (
                               <>
-                                <span className="text-[11px] text-slate-500 font-bold block">পূর্বের ব্যালেন্স</span>
-                                <span className="font-black text-slate-700 text-base">৳ ০.০০</span>
+                                <span className="text-[11px] text-slate-500 font-bold block">{t('invoices.previousBalanceLabel')}</span>
+                                <span className="font-black text-slate-700 text-base">৳ {formatDigits('0.00')}</span>
                               </>
                             )}
                           </div>
@@ -2848,12 +2865,12 @@ function InvoicesContent() {
                               <span className="w-6 h-6 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center font-bold text-xs">👷‍♂️</span>
                               <div>
                                 <span className="font-bold text-slate-800 text-xs block">{selectedEngineer.name}</span>
-                                <span className="text-[10px] text-slate-500 font-mono">{selectedEngineer.phone || 'মোবাইল নেই'}</span>
+                                <span className="text-[10px] text-slate-500 font-mono">{selectedEngineer.phone ? formatDigits(selectedEngineer.phone) : t('invoices.noMobile')}</span>
                               </div>
                             </div>
                             {selectedEngineer.businessName && (
                               <div>
-                                <span className="text-[11px] text-slate-500 font-bold block">ফার্ম / প্রজেক্ট</span>
+                                <span className="text-[11px] text-slate-500 font-bold block">{t('invoices.firmOrProjectLabel')}</span>
                                 <span className="font-bold text-slate-800 text-xs">{selectedEngineer.businessName}</span>
                               </div>
                             )}
@@ -2862,9 +2879,9 @@ function InvoicesContent() {
                           {/* COMMISSION CALCULATION & RATE TWEAK */}
                           <div className="pt-2 bg-white/80 p-2.5 rounded-lg border border-orange-200 space-y-2">
                             <div className="flex items-center justify-between text-[11px]">
-                              <span className="font-black text-orange-950">👷‍♂️ কমিশন হিসাব (রড ও সিমেন্ট)</span>
+                              <span className="font-black text-orange-950">{t('invoices.commissionTitle')}</span>
                               <span className="font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                মোট কমিশন: ৳ {toBengaliDigits(engineerTotalCommission.toLocaleString('en-IN'))}
+                                {t('invoices.totalCommissionLabel')} ৳ {fmtNum(engineerTotalCommission)}
                               </span>
                             </div>
 
@@ -2872,38 +2889,38 @@ function InvoicesContent() {
                               {/* Rod Commission Line */}
                               <div className="flex items-center justify-between bg-white p-1.5 rounded border border-orange-100">
                                 <div className="space-y-0.5">
-                                  <span className="font-bold text-slate-700 block">রড ({toBengaliDigits(rodRingTotalKg)} কেজি)</span>
-                                  <span className="text-[10px] text-slate-400">কমিশন রেট (৳/কেজি)</span>
+                                  <span className="font-bold text-slate-700 block">{t('invoices.rodWeightBadge', { qty: formatDigits(rodRingTotalKg) })}</span>
+                                  <span className="text-[10px] text-slate-400">{t('invoices.commissionRateKg')}</span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <Input
                                     type="text"
                                     inputMode="decimal"
                                     value={engineerRodRateInput}
-                                    onChange={(e) => setEngineerRodRateInput(formatDecimalInput(e.target.value))}
-                                    placeholder="০.০০"
+                                    onChange={(e) => setEngineerRodRateInput(fmtDec(e.target.value))}
+                                    placeholder={formatDigits('0.00')}
                                     className="w-16 h-7 text-xs font-bold text-center bg-slate-50 border-orange-200 p-0 font-bengali"
                                   />
-                                  <span className="font-black text-slate-900 font-mono w-16 text-right">৳{toBengaliDigits(engineerRodCommission.toLocaleString('en-IN'))}</span>
+                                  <span className="font-black text-slate-900 font-mono w-16 text-right">৳{fmtNum(engineerRodCommission)}</span>
                                 </div>
                               </div>
 
                               {/* Cement Commission Line */}
                               <div className="flex items-center justify-between bg-white p-1.5 rounded border border-orange-100">
                                 <div className="space-y-0.5">
-                                  <span className="font-bold text-slate-700 block">সিমেন্ট ({toBengaliDigits(cementTotalBags)} বস্তা)</span>
-                                  <span className="text-[10px] text-slate-400">কমিশন রেট (৳/বস্তা)</span>
+                                  <span className="font-bold text-slate-700 block">{t('invoices.cementBagsBadge', { qty: formatDigits(cementTotalBags) })}</span>
+                                  <span className="text-[10px] text-slate-400">{t('invoices.commissionRateBag')}</span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <Input
                                     type="text"
                                     inputMode="decimal"
                                     value={engineerCementRateInput}
-                                    onChange={(e) => setEngineerCementRateInput(formatDecimalInput(e.target.value))}
-                                    placeholder="০.০০"
+                                    onChange={(e) => setEngineerCementRateInput(fmtDec(e.target.value))}
+                                    placeholder={formatDigits('0.00')}
                                     className="w-16 h-7 text-xs font-bold text-center bg-slate-50 border-orange-200 p-0 font-bengali"
                                   />
-                                  <span className="font-black text-slate-900 font-mono w-16 text-right">৳{toBengaliDigits(engineerCementCommission.toLocaleString('en-IN'))}</span>
+                                  <span className="font-black text-slate-900 font-mono w-16 text-right">৳{fmtNum(engineerCementCommission)}</span>
                                 </div>
                               </div>
                             </div>
@@ -2917,28 +2934,37 @@ function InvoicesContent() {
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                           <Label className="text-xs font-black text-sky-950 flex items-center gap-1.5">
                             <MapPin className="w-4 h-4 text-sky-600" />
-                            গ্রাহকের প্রজেক্ট / ডেলিভারি সাইট (কাজের স্থান)
+                            {t('invoices.siteSectionTitle')}
                           </Label>
                           {isLoadingSites && (
                             <span className="text-[11px] text-sky-600 font-semibold animate-pulse">
-                              সাইটের তথ্য লোড হচ্ছে...
+                              {t('invoices.loadingSites')}
                             </span>
                           )}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="space-y-1">
-                            <Label className="text-[11px] font-bold text-slate-600">সাইট নির্বাচন করুন বা নতুন যোগ করুন</Label>
+                            <Label className="text-[11px] font-bold text-slate-600">{t('invoices.selectOrAddSiteLabel')}</Label>
                             <Select 
                               value={selectedSiteId} 
                               onValueChange={handleSiteSelectionChange}
                             >
                               <SelectTrigger className="rounded-md h-10 bg-white border-sky-300 text-xs font-bold text-slate-800">
-                                <SelectValue placeholder="সাইট নির্বাচন করুন" />
+                                <SelectValue placeholder={t('invoices.selectSitePlaceholder')}>
+                                  {selectedSiteId === 'none'
+                                    ? t('invoices.siteOptionNone')
+                                    : selectedSiteId === 'new'
+                                    ? t('invoices.siteOptionNew')
+                                    : (() => {
+                                        const s = customerSites.find(st => String(st.id) === String(selectedSiteId));
+                                        return s ? `📍 ${s.name}${s.address ? ` (${s.address})` : ''}` : t('invoices.selectSitePlaceholder');
+                                      })()}
+                                </SelectValue>
                               </SelectTrigger>
                               <SelectContent className="font-bengali text-xs font-bold">
                                 <SelectItem value="none">
-                                  🏠 সাধারণ ডেলিভারি (মূল কাস্টমার ঠিকানা / নির্দিষ্ট সাইট ছাড়া)
+                                  {t('invoices.siteOptionNone')}
                                 </SelectItem>
                                 {customerSites.map(site => (
                                   <SelectItem key={String(site.id)} value={String(site.id)}>
@@ -2946,7 +2972,7 @@ function InvoicesContent() {
                                   </SelectItem>
                                 ))}
                                 <SelectItem value="new" className="text-emerald-700 font-black">
-                                  ➕ নতুন সাইট এন্ট্রি করুন (New Site)
+                                  {t('invoices.siteOptionNew')}
                                 </SelectItem>
                               </SelectContent>
                             </Select>
@@ -2956,13 +2982,13 @@ function InvoicesContent() {
                           {selectedSiteId !== 'none' && selectedSiteId !== 'new' && (
                             <div className="p-2.5 bg-white border border-sky-200 rounded-md text-xs space-y-1 self-end">
                               <div className="flex items-center gap-1 font-black text-sky-900">
-                                <span>📍 নির্বাচিত সাইট: {siteName}</span>
+                                <span>{t('invoices.selectedSiteLabel')} {siteName}</span>
                               </div>
                               {siteAddress && (
-                                <p className="text-slate-600 text-[11px]">ঠিকানা: {siteAddress}</p>
+                                <p className="text-slate-600 text-[11px]">{t('invoices.addressPrefix')} {siteAddress}</p>
                               )}
                               {siteContact && (
-                                <p className="text-slate-600 text-[11px]">যোগাযোগ: {siteContact}</p>
+                                <p className="text-slate-600 text-[11px]">{t('invoices.contactPrefix')} {siteContact}</p>
                               )}
                             </div>
                           )}
@@ -2972,22 +2998,22 @@ function InvoicesContent() {
                         {selectedSiteId === 'new' && (
                           <div className="p-3 bg-white border border-emerald-300 rounded-md space-y-3 mt-2">
                             <div className="flex items-center gap-1.5 text-xs font-black text-emerald-800 border-b border-emerald-100 pb-1.5">
-                              <span>➕ নতুন সাইটের বিবরণ লিখুন</span>
+                              <span>{t('invoices.newSiteDetailsHeader')}</span>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                               <div className="space-y-1">
-                                <Label className="text-[11px] font-bold text-slate-700">সাইটের নাম <span className="text-rose-500">*</span></Label>
+                                <Label className="text-[11px] font-bold text-slate-700">{t('invoices.siteNameLabel')} <span className="text-rose-500">*</span></Label>
                                 <Input 
-                                  placeholder="যেমন: উত্তরা সেক্টর-১০ প্রজেক্ট"
+                                  placeholder={t('invoices.siteNamePlaceholder')}
                                   value={siteName}
                                   onChange={e => setSiteName(e.target.value)}
                                   className="rounded-md h-9 bg-slate-50 border-slate-300 text-xs font-bold"
                                 />
                               </div>
                               <div className="space-y-1">
-                                <Label className="text-[11px] font-bold text-slate-700">সাইটের ডেলিভারি ঠিকানা</Label>
+                                <Label className="text-[11px] font-bold text-slate-700">{t('invoices.siteAddressLabel')}</Label>
                                 <Input 
-                                  placeholder="রোড-৪, বাড়ি-১২, উত্তরা, ঢাকা"
+                                  placeholder={t('invoices.siteAddressPlaceholder')}
                                   value={siteAddress}
                                   onChange={e => {
                                     setSiteAddress(e.target.value);
@@ -2997,9 +3023,9 @@ function InvoicesContent() {
                                 />
                               </div>
                               <div className="space-y-1">
-                                <Label className="text-[11px] font-bold text-slate-700">সাইট ইনচার্জ / কন্টাক্ট</Label>
+                                <Label className="text-[11px] font-bold text-slate-700">{t('invoices.siteContactLabel')}</Label>
                                 <Input 
-                                  placeholder="নাম ও মোবাইল (যেমন: রফিক - 017...)"
+                                  placeholder={t('invoices.siteContactPlaceholder')}
                                   value={siteContact}
                                   onChange={e => setSiteContact(e.target.value)}
                                   className="rounded-md h-9 bg-slate-50 border-slate-300 text-xs font-bold"
@@ -3015,7 +3041,7 @@ function InvoicesContent() {
                                   onChange={e => setSaveSiteForFuture(e.target.checked)}
                                   className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
                                 />
-                                <span>ভবিষ্যতের চালানে ব্যবহারের জন্য এই সাইটটি কাস্টমারের প্রোফাইলে সংরক্ষণ করুন</span>
+                                <span>{t('invoices.saveSiteCheckbox')}</span>
                               </label>
                             )}
                           </div>
@@ -3029,12 +3055,12 @@ function InvoicesContent() {
                   <CardContent className="p-5 space-y-4">
                     <div className="flex items-center justify-between">
                       <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-sm bg-emerald-100 text-emerald-700 text-[11px] font-black flex items-center justify-center">২</span>
-                        পণ্যসমূহ ও আইটেম লাইন (কার্ট)
+                        <span className="w-5 h-5 rounded-sm bg-emerald-100 text-emerald-700 text-[11px] font-black flex items-center justify-center">{formatDigits(2)}</span>
+                        {t('invoices.step2Title')}
                       </Label>
                       {cart.length > 0 && (
                         <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
-                          মোট আইটেম: {toBengaliDigits(cart.length)} টি
+                          {t('invoices.totalItemsBadge', { count: formatDigits(cart.length) })}
                         </span>
                       )}
                     </div>
@@ -3045,16 +3071,16 @@ function InvoicesContent() {
                         {/* 1. Single Input Field (Dropdown + Search) like Customer/Engineer */}
                         <div className="md:col-span-5 space-y-1.5">
                           <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                            <span>পণ্য নির্বাচন করুন <span className="text-rose-500">*</span></span>
+                            <span>{t('invoices.selectProductLabel')} <span className="text-rose-500">*</span></span>
                             {selectedInvoiceProduct && (
                               <div className="flex items-center gap-1.5">
                                 {selectedInvoiceProduct.buyPrice !== undefined && selectedInvoiceProduct.buyPrice > 0 && (
                                   <span className="text-[11px] font-black text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-300">
-                                    ক্রয়মূল্য: ৳{toBengaliDigits(selectedInvoiceProduct.buyPrice.toLocaleString('en-IN'))}
+                                    {t('invoices.buyPriceBadge')} ৳{fmtNum(selectedInvoiceProduct.buyPrice)}
                                   </span>
                                 )}
                                 <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                  মজুদ স্টক: {toBengaliDigits(selectedInvoiceProduct.stock ?? 0)} {selectedInvoiceProduct.unit || 'পিস'}
+                                  {t('invoices.availableStockBadge', { stock: formatDigits(selectedInvoiceProduct.stock ?? 0), unit: td(selectedInvoiceProduct.unit || 'পিস') })}
                                 </span>
                               </div>
                             )}
@@ -3074,7 +3100,7 @@ function InvoicesContent() {
                                 setItemUnit('পিস');
                               }
                             }}
-                            placeholder="পণ্য সার্চ করুন বা ড্রপডাউনে ক্লিক করুন..."
+                            placeholder={t('invoices.searchProductPlaceholder')}
                             onlyInStock={true}
                           />
                         </div>
@@ -3082,8 +3108,8 @@ function InvoicesContent() {
                         {/* 2. Quantity Input */}
                         <div className="md:col-span-2 space-y-1.5">
                           <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                            <span>পরিমাণ <span className="text-rose-500">*</span></span>
-                            <span className="text-[10px] text-slate-500 font-bold">({selectedInvoiceProduct?.unit || itemUnit || 'পিস'})</span>
+                            <span>{t('invoices.qtyLabel')} <span className="text-rose-500">*</span></span>
+                            <span className="text-[10px] text-slate-500 font-bold">({td(selectedInvoiceProduct?.unit || itemUnit || 'পিস')})</span>
                           </Label>
                           <Input
                             type="text"
@@ -3101,7 +3127,7 @@ function InvoicesContent() {
                                 handleAddCartItem();
                               }
                             }}
-                            placeholder="১ বা ০.৫"
+                            placeholder={t('invoices.qtyPlaceholder')}
                             className="h-10 bg-white border-slate-300 font-bold text-center text-sm"
                           />
                         </div>
@@ -3109,10 +3135,10 @@ function InvoicesContent() {
                         {/* 3. Sell Rate Input */}
                         <div className="md:col-span-2 space-y-1.5">
                           <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                            <span>বিক্রয় দর (৳)</span>
+                            <span>{t('invoices.sellRateLabel')}</span>
                             {selectedInvoiceProduct?.buyPrice !== undefined && selectedInvoiceProduct.buyPrice > 0 && (
-                              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200 font-mono" title="এই পণ্যের ক্রয়মূল্য">
-                                ক্রয়: ৳{toBengaliDigits(selectedInvoiceProduct.buyPrice.toLocaleString('en-IN'))}
+                              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200 font-mono" title={t('invoices.buyShortTitle')}>
+                                {t('invoices.buyShortLabel')} ৳{fmtNum(selectedInvoiceProduct.buyPrice)}
                               </span>
                             )}
                           </Label>
@@ -3128,22 +3154,22 @@ function InvoicesContent() {
                                 handleAddCartItem();
                               }
                             }}
-                            placeholder="০.০০"
+                            placeholder={formatDigits('0.00')}
                             className="h-10 bg-white border-slate-300 font-bold text-center text-sm"
                           />
                         </div>
 
                         {/* 4. Subtotal Preview */}
                         <div className="md:col-span-1 space-y-1.5">
-                          <Label className="text-xs font-bold text-slate-500">মোট (৳)</Label>
+                          <Label className="text-xs font-bold text-slate-500">{t('invoices.subtotalShortLabel')}</Label>
                           <div className="h-10 bg-slate-100 border border-slate-200 rounded-md flex flex-col items-center justify-center font-black text-slate-800 text-xs px-1 overflow-hidden leading-tight">
-                            <span>৳{toBengaliDigits(Math.round(((parseFloat(itemQty) || 0) * itemPrice) * 100) / 100 || 0)}</span>
+                            <span>৳{formatDigits(Math.round(((parseFloat(itemQty) || 0) * itemPrice) * 100) / 100 || 0)}</span>
                             {selectedInvoiceProduct?.buyPrice !== undefined && selectedInvoiceProduct.buyPrice > 0 && itemPrice > 0 && (
                               <span className={cn(
                                 "text-[10px] font-mono font-bold",
                                 (itemPrice - selectedInvoiceProduct.buyPrice) >= 0 ? "text-emerald-600" : "text-rose-600"
                               )}>
-                                {(itemPrice - selectedInvoiceProduct.buyPrice) >= 0 ? '+' : ''}৳{toBengaliDigits(Math.round(((itemPrice - selectedInvoiceProduct.buyPrice) * (parseFloat(itemQty) || 0)) * 100) / 100)}
+                                {(itemPrice - selectedInvoiceProduct.buyPrice) >= 0 ? '+' : ''}৳{formatDigits(Math.round(((itemPrice - selectedInvoiceProduct.buyPrice) * (parseFloat(itemQty) || 0)) * 100) / 100)}
                               </span>
                             )}
                           </div>
@@ -3157,7 +3183,7 @@ function InvoicesContent() {
                             disabled={!selectedInvoiceProduct && !selectedProductId}
                             className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-md shadow-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-40"
                           >
-                            <Plus className="w-4 h-4" /> কার্টে যোগ করুন
+                            <Plus className="w-4 h-4" /> {t('invoices.addToCartBtn')}
                           </Button>
                         </div>
                       </div>
@@ -3165,7 +3191,7 @@ function InvoicesContent() {
                       {/* Over-stock Warning Indicator */}
                       {selectedInvoiceProduct && (parseFloat(itemQty) || 0) > (selectedInvoiceProduct.stock ?? 0) && (
                         <div className="text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 p-2 rounded-md flex items-center gap-1.5 animate-pulse">
-                          <span>⚠️ সতর্কবার্তা: স্টকে মাত্র {toBengaliDigits(selectedInvoiceProduct.stock ?? 0)} {selectedInvoiceProduct.unit || 'পিস'} রয়েছে। আপনি কার্টে {toBengaliDigits(itemQty)} দিয়েছেন!</span>
+                          <span>{t('invoices.overStockWarning', { stock: formatDigits(selectedInvoiceProduct.stock ?? 0), unit: td(selectedInvoiceProduct.unit || 'পিস'), qty: formatDigits(itemQty) })}</span>
                         </div>
                       )}
                     </div>
@@ -3174,7 +3200,7 @@ function InvoicesContent() {
                     <div className="md:hidden space-y-2.5">
                       {cart.length === 0 ? (
                         <div className="border border-dashed border-slate-200 rounded-2xl py-8 px-4 text-center text-xs text-slate-400 font-semibold bg-slate-50/50">
-                          কার্ট খালি। উপর থেকে পণ্য নির্বাচন করে যোগ করুন।
+                          {t('invoices.cartEmpty')}
                         </div>
                       ) : (
                         cart.map((item, idx) => {
@@ -3187,7 +3213,7 @@ function InvoicesContent() {
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                   <p className="text-xs font-black text-slate-900 leading-snug">
-                                    {toBengaliDigits(idx + 1)}. {item.name || parsed.categoryName}
+                                    {formatDigits(idx + 1)}. {item.name || td(parsed.categoryName)}
                                   </p>
                                   <div className="flex flex-wrap items-center gap-1.5 mt-1">
                                     {parsed.brandName && (
@@ -3197,11 +3223,11 @@ function InvoicesContent() {
                                     )}
                                     {(item.category || parsed.sizeName) && (
                                       <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-bold border border-amber-200/70">
-                                        {item.category || parsed.sizeName}
+                                        {td(item.category || parsed.sizeName)}
                                       </span>
                                     )}
                                     <span className="text-[11px] font-semibold text-slate-500">
-                                      @ ৳{toBengaliDigits((item.price || 0).toLocaleString('en-IN'))}
+                                      @ ৳{fmtNum(item.price || 0)}
                                     </span>
                                   </div>
                                 </div>
@@ -3209,7 +3235,7 @@ function InvoicesContent() {
                                   type="button"
                                   onClick={() => handleRemoveCartItem(item.id, idx)}
                                   className="p-1.5 text-rose-500 bg-rose-50 hover:bg-rose-100 rounded-xl cursor-pointer transition-colors shrink-0"
-                                  title="আইটেম বাদ দিন"
+                                  title={t('invoices.removeItemTitle')}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -3222,9 +3248,9 @@ function InvoicesContent() {
                                   onChange={(val) => handleUpdateCartQty(item.id || idx, val, idx)}
                                 />
                                 <div className="text-right">
-                                  <span className="text-[10px] text-slate-400 font-semibold block">মোট মূল্য</span>
+                                  <span className="text-[10px] text-slate-400 font-semibold block">{t('invoices.colTotalPrice')}</span>
                                   <span className="text-sm font-black text-slate-900">
-                                    ৳{toBengaliDigits(((item.price || 0) * item.quantity).toLocaleString('en-IN'))}
+                                    ৳{fmtNum((item.price || 0) * item.quantity)}
                                   </span>
                                 </div>
                               </div>
@@ -3240,13 +3266,13 @@ function InvoicesContent() {
                         <TableHeader className="bg-slate-50">
                           <TableRow className="text-[11px]">
                             <TableHead className="w-10 text-center font-black">#</TableHead>
-                            <TableHead className="font-black">পণ্যের নাম</TableHead>
-                            <TableHead className="text-center font-black">ব্র্যান্ড</TableHead>
-                            <TableHead className="text-center font-black">ক্যাটাগরি / সাইজ</TableHead>
-                            <TableHead className="text-center font-black">পরিমাণ</TableHead>
-                            <TableHead className="text-right font-black">একক মূল্য</TableHead>
-                            <TableHead className="text-right font-black">মোট মূল্য</TableHead>
-                            <TableHead className="text-right font-black">লাভ (Profit)</TableHead>
+                            <TableHead className="font-black">{t('invoices.colProductName')}</TableHead>
+                            <TableHead className="text-center font-black">{t('invoices.colBrand')}</TableHead>
+                            <TableHead className="text-center font-black">{t('invoices.colCategorySize')}</TableHead>
+                            <TableHead className="text-center font-black">{t('invoices.colQty')}</TableHead>
+                            <TableHead className="text-right font-black">{t('invoices.colUnitPrice')}</TableHead>
+                            <TableHead className="text-right font-black">{t('invoices.colTotalPrice')}</TableHead>
+                            <TableHead className="text-right font-black">{t('invoices.colCartProfit')}</TableHead>
                             <TableHead className="w-10 text-center font-black">🗑️</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -3254,17 +3280,17 @@ function InvoicesContent() {
                           {cart.length === 0 ? (
                             <TableRow>
                               <TableCell colSpan={9} className="text-center py-8 text-xs text-slate-400 font-semibold">
-                                কার্ট খালি। উপর থেকে পণ্য নির্বাচন করে যোগ করুন।
+                                {t('invoices.cartEmpty')}
                               </TableCell>
                             </TableRow>
                           ) : cart.map((item, idx) => {
                             const parsed = parseProductDetails(item);
                             return (
                               <TableRow key={item.id ? `${item.id}-${idx}` : `${item.name}-${idx}`} className="text-xs border-b border-slate-100">
-                                <TableCell className="text-center font-bold text-slate-400">{toBengaliDigits(idx + 1)}</TableCell>
-                                <TableCell className="font-bold text-slate-900">{item.name || parsed.categoryName}</TableCell>
+                                <TableCell className="text-center font-bold text-slate-400">{formatDigits(idx + 1)}</TableCell>
+                                <TableCell className="font-bold text-slate-900">{item.name || td(parsed.categoryName)}</TableCell>
                                 <TableCell className="text-center font-bold text-slate-700">{parsed.brandName || '—'}</TableCell>
-                                <TableCell className="text-center font-bold text-slate-700">{item.category || parsed.sizeName || '—'}</TableCell>
+                                <TableCell className="text-center font-bold text-slate-700">{(item.category || parsed.sizeName) ? td(item.category || parsed.sizeName) : '—'}</TableCell>
                                 <TableCell className="text-center">
                                   <CartItemQtyInput
                                     value={item.quantity}
@@ -3272,8 +3298,8 @@ function InvoicesContent() {
                                     onChange={(val) => handleUpdateCartQty(item.id || idx, val, idx)}
                                   />
                                 </TableCell>
-                                <TableCell className="text-right font-medium text-slate-600">৳{toBengaliDigits((item.price || 0).toLocaleString('en-IN'))}</TableCell>
-                                <TableCell className="text-right font-black text-slate-900">৳{toBengaliDigits(((item.price || 0) * item.quantity).toLocaleString('en-IN'))}</TableCell>
+                                <TableCell className="text-right font-medium text-slate-600">৳{fmtNum(item.price || 0)}</TableCell>
+                                <TableCell className="text-right font-black text-slate-900">৳{fmtNum((item.price || 0) * item.quantity)}</TableCell>
                                 {(() => {
                                   const itemCost = item.buyPrice !== undefined && item.buyPrice > 0
                                     ? item.buyPrice 
@@ -3289,10 +3315,10 @@ function InvoicesContent() {
                                             "font-mono font-bold text-xs block",
                                             itemProfit >= 0 ? "text-emerald-600" : "text-rose-600"
                                           )}>
-                                            {itemProfit >= 0 ? '+' : ''}৳{toBengaliDigits(itemProfit.toLocaleString('en-IN'))}
+                                            {itemProfit >= 0 ? '+' : ''}৳{fmtNum(itemProfit)}
                                           </span>
                                           <span className="text-[10px] text-slate-400 block font-bengali">
-                                            (ক্রয়: ৳{toBengaliDigits(itemCost)})
+                                            ({t('invoices.buyShortLabel')} ৳{formatDigits(itemCost)})
                                           </span>
                                         </div>
                                       ) : (
@@ -3302,7 +3328,7 @@ function InvoicesContent() {
                                   );
                                 })()}
                                 <TableCell className="text-center">
-                                  <button type="button" onClick={() => handleRemoveCartItem(item.id, idx)} className="p-1 text-rose-500 hover:bg-rose-50 rounded-sm cursor-pointer transition-colors" title="আইটেম বাদ দিন">
+                                  <button type="button" onClick={() => handleRemoveCartItem(item.id, idx)} className="p-1 text-rose-500 hover:bg-rose-50 rounded-sm cursor-pointer transition-colors" title={t('invoices.removeItemTitle')}>
                                     <Trash2 className="w-4 h-4" />
                                   </button>
                                 </TableCell>
@@ -3322,47 +3348,47 @@ function InvoicesContent() {
                   <Card className="bg-white border-slate-200/80 rounded-md shadow-xs">
                     <CardContent className="p-5 space-y-4">
                       <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-sm bg-emerald-100 text-emerald-700 text-[11px] font-black flex items-center justify-center">৩</span>
-                        মোট বিল, ছাড় ও অতিরিক্ত খরচ
+                        <span className="w-5 h-5 rounded-sm bg-emerald-100 text-emerald-700 text-[11px] font-black flex items-center justify-center">{formatDigits(3)}</span>
+                        {t('invoices.step3Title')}
                       </Label>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-bold text-slate-600">ছাড়ের ধরণ</Label>
+                          <Label className="text-[11px] font-bold text-slate-600">{t('invoices.discountTypeLabel')}</Label>
                           <Select value={discountType} onValueChange={(v: any) => setDiscountType(v)}>
                             <SelectTrigger className="rounded-md h-10 bg-slate-50 border-slate-200 text-xs font-bold font-bengali">
                               <SelectValue>
-                                {discountType === 'percentage' ? 'শতকরা (%)' : 'ফ্ল্যাট (৳)'}
+                                {discountType === 'percentage' ? t('invoices.discountPercentage') : t('invoices.discountFlat')}
                               </SelectValue>
                             </SelectTrigger>
                             <SelectContent className="font-bengali text-xs font-bold">
-                              <SelectItem value="percentage">শতকরা (%)</SelectItem>
-                              <SelectItem value="flat">ফ্ল্যাট (৳)</SelectItem>
+                              <SelectItem value="percentage">{t('invoices.discountPercentage')}</SelectItem>
+                              <SelectItem value="flat">{t('invoices.discountFlat')}</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-bold text-slate-600">ছাড়ের পরিমাণ (% / ৳)</Label>
+                          <Label className="text-[11px] font-bold text-slate-600">{t('invoices.discountAmountLabel')}</Label>
                           <Input 
                             type="text"
                             inputMode="decimal"
                             value={discountType === 'percentage' ? discountPercentInput : discountFlatInput}
                             onChange={e => {
-                              const formatted = formatDecimalInput(e.target.value);
+                              const formatted = fmtDec(e.target.value);
                               if (discountType === 'percentage') setDiscountPercentInput(formatted);
                               else setDiscountFlatInput(formatted);
                             }}
-                            placeholder="০"
+                            placeholder={formatDigits('0')}
                             className="rounded-md h-10 bg-slate-50 border-slate-200 text-xs font-bold font-bengali"
                           />
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-bold text-slate-600">হিসাবকৃত মোট ছাড়</Label>
+                          <Label className="text-[11px] font-bold text-slate-600">{t('invoices.computedDiscountLabel')}</Label>
                           <Input 
                             disabled
-                            value={`৳ ${toBengaliDigits(computedDiscount.toLocaleString('en-IN'))}`}
+                            value={`৳ ${fmtNum(computedDiscount)}`}
                             className="rounded-md h-10 bg-slate-100 border-slate-200 text-xs font-black text-emerald-600 cursor-not-allowed font-bengali"
                           />
                         </div>
@@ -3372,15 +3398,15 @@ function InvoicesContent() {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-slate-50 p-2.5 rounded-md border border-slate-200 text-xs gap-2">
                         <div className="flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                          <span className="font-bold text-slate-800 font-bengali">প্রতি ইউনিট রেট অনুযায়ী (রড কেজি ও সিমেন্ট বস্তা)</span>
+                          <span className="font-bold text-slate-800 font-bengali">{t('invoices.extraChargesHeader')}</span>
                         </div>
                         <button
                           type="button"
                           onClick={handleSaveDefaultCharges}
                           className="text-[10px] font-black text-amber-700 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-sm border border-amber-300 transition-colors cursor-pointer font-bengali self-start sm:self-auto"
-                          title="বর্তমানে দেওয়া রেটগুলো সব সময় ডিফল্ট হিসেবে রাখতে এখানে ক্লিক করুন"
+                          title={t('invoices.saveDefaultRatesTitle')}
                         >
-                          📌 ডিফল্ট রেট সেভ করুন
+                          {t('invoices.saveDefaultRatesBtn')}
                         </button>
                       </div>
 
@@ -3390,10 +3416,10 @@ function InvoicesContent() {
                             <div className="bg-sky-50/60 border border-sky-200 rounded-md p-3 space-y-3">
                               <div className="flex items-center justify-between text-xs">
                                 <span className="font-black text-sky-900 flex items-center gap-1.5">
-                                  🔹 রড ও রিং লেবার খরচ
+                                  {t('invoices.rodRingLaborHeader')}
                                 </span>
                                 <span className="bg-sky-100 text-sky-800 font-bold px-2 py-0.5 rounded text-[11px]">
-                                  মোট ওজন: {toBengaliDigits(rodRingTotalKg.toLocaleString('en-IN'))} কেজি
+                                  {t('invoices.totalWeightBadge', { weight: fmtNum(rodRingTotalKg) })}
                                 </span>
                               </div>
 
@@ -3403,7 +3429,7 @@ function InvoicesContent() {
                                 rodLoadingToCustomerLedger ? "bg-sky-50/80 border border-sky-200" : "bg-slate-50/80 border border-slate-200"
                               )}>
                                 <div className="flex items-center justify-between gap-2">
-                                  <Label className="text-[11px] font-bold text-slate-700">লোডিং লেবার খরচ</Label>
+                                  <Label className="text-[11px] font-bold text-slate-700">{t('invoices.loadingLaborLabel')}</Label>
                                   <div className="flex items-center gap-1.5">
                                     <button
                                       type="button"
@@ -3414,7 +3440,7 @@ function InvoicesContent() {
                                         "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-1 focus:ring-sky-500",
                                         rodLoadingToCustomerLedger ? "bg-sky-600" : "bg-slate-300"
                                       )}
-                                      title="কাস্টমারের লেজারে যুক্ত বা বাদ দিতে ক্লিক করুন"
+                                      title={t('invoices.ledgerToggleTitle')}
                                     >
                                       <span
                                         className={cn(
@@ -3433,33 +3459,33 @@ function InvoicesContent() {
                                           : "bg-slate-200 text-slate-600 border-slate-300"
                                       )}
                                     >
-                                      {rodLoadingToCustomerLedger ? 'কাস্টমার লেজারে যুক্ত' : 'দোকান প্রদেয় / লেজারে বাদ'}
+                                      {rodLoadingToCustomerLedger ? t('invoices.inCustomerLedger') : t('invoices.shopBorneExcluded')}
                                     </button>
                                   </div>
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">
                                   <div className="space-y-0.5">
-                                    <span className="text-[10px] text-slate-500 font-medium">লোডিং রেট (৳/কেজি)</span>
+                                    <span className="text-[10px] text-slate-500 font-medium">{t('invoices.loadingRateKg')}</span>
                                     <Input 
                                       type="text"
                                       inputMode="decimal"
                                       value={rodLaborRateInput}
                                       onChange={e => handleRodLaborRateChange(e.target.value)}
-                                      placeholder="০.০০"
+                                      placeholder={formatDigits('0.00')}
                                       className="rounded-md h-9 bg-white border-sky-300 text-xs font-bold text-slate-800 font-bengali"
                                     />
                                   </div>
                                   <div className="space-y-0.5">
                                     <div className="flex items-center justify-between">
-                                      <span className="text-[10px] text-slate-500 font-medium">মোট লোডিং (৳)</span>
-                                      <span className="text-[9px] text-amber-700 font-bold">(রাউন্ড/এডিটযোগ্য)</span>
+                                      <span className="text-[10px] text-slate-500 font-medium">{t('invoices.totalLoadingLabel')}</span>
+                                      <span className="text-[9px] text-amber-700 font-bold">{t('invoices.editableRoundHint')}</span>
                                     </div>
                                     <Input 
                                       type="text"
                                       inputMode="decimal"
-                                      value={rodLaborTotalInput !== '' ? rodLaborTotalInput : (rodLaborTotal > 0 ? String(rodLaborTotal) : '')}
-                                      onChange={e => setRodLaborTotalInput(formatDecimalInput(e.target.value))}
-                                      placeholder={rodLaborTotal > 0 ? String(rodLaborTotal) : '০.০০'}
+                                      value={rodLaborTotalInput !== '' ? rodLaborTotalInput : (rodLaborTotal > 0 ? formatDigits(String(rodLaborTotal)) : '')}
+                                      onChange={e => setRodLaborTotalInput(fmtDec(e.target.value))}
+                                      placeholder={rodLaborTotal > 0 ? formatDigits(String(rodLaborTotal)) : formatDigits('0.00')}
                                       className="rounded-md h-9 bg-white border-sky-300 text-xs font-bold text-amber-700 font-bengali"
                                     />
                                   </div>
@@ -3469,8 +3495,8 @@ function InvoicesContent() {
                                   rodLoadingToCustomerLedger ? "text-sky-800" : "text-amber-800"
                                 )}>
                                   {rodLoadingToCustomerLedger 
-                                    ? '💡 রড লোডিং খরচ কাস্টমারের বিলে ও লেজারে যুক্ত হবে।' 
-                                    : '💡 রড লোডিং খরচ কাস্টমারের বিলে বা লেজারে যুক্ত হবে না (দোকান বহন করবে / আলাদা হিসাব)।'}
+                                    ? t('invoices.rodLoadingInLedgerNote')
+                                    : t('invoices.rodLoadingExcludedNote')}
                                 </span>
                               </div>
 
@@ -3480,7 +3506,7 @@ function InvoicesContent() {
                                 rodUnloadingToCustomerLedger ? "bg-emerald-50/40 border border-emerald-200/60" : "bg-slate-50/80 border border-slate-200"
                               )}>
                                 <div className="flex items-center justify-between gap-2">
-                                  <Label className="text-[11px] font-bold text-slate-700">আনলোডিং লেবার খরচ</Label>
+                                  <Label className="text-[11px] font-bold text-slate-700">{t('invoices.unloadingLaborLabel')}</Label>
                                   <div className="flex items-center gap-1.5">
                                     <button
                                       type="button"
@@ -3491,7 +3517,7 @@ function InvoicesContent() {
                                         "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-1 focus:ring-emerald-500",
                                         rodUnloadingToCustomerLedger ? "bg-emerald-600" : "bg-slate-300"
                                       )}
-                                      title="কাস্টমারের লেজারে যুক্ত বা বাদ দিতে ক্লিক করুন"
+                                      title={t('invoices.ledgerToggleTitle')}
                                     >
                                       <span
                                         className={cn(
@@ -3510,19 +3536,19 @@ function InvoicesContent() {
                                           : "bg-slate-200 text-slate-600 border-slate-300"
                                       )}
                                     >
-                                      {rodUnloadingToCustomerLedger ? 'কাস্টমার লেজারে যুক্ত' : 'দোকান প্রদেয় / লেজারে বাদ'}
+                                      {rodUnloadingToCustomerLedger ? t('invoices.inCustomerLedger') : t('invoices.shopBorneExcluded')}
                                     </button>
                                   </div>
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">
                                   <div className="space-y-0.5">
-                                    <span className="text-[10px] text-slate-500 font-medium">আনলোডিং রেট (৳/কেজি)</span>
+                                    <span className="text-[10px] text-slate-500 font-medium">{t('invoices.unloadingRateKg')}</span>
                                     <Input 
                                       type="text"
                                       inputMode="decimal"
                                       value={rodUnloadingRateInput}
                                       onChange={e => handleRodUnloadingRateChange(e.target.value)}
-                                      placeholder="০.০০"
+                                      placeholder={formatDigits('0.00')}
                                       className={cn(
                                         "rounded-md h-9 bg-white text-xs font-bold font-bengali transition-colors",
                                         rodUnloadingToCustomerLedger ? "border-emerald-300 text-slate-800" : "border-slate-300 text-slate-800"
@@ -3531,15 +3557,15 @@ function InvoicesContent() {
                                   </div>
                                   <div className="space-y-0.5">
                                     <div className="flex items-center justify-between">
-                                      <span className="text-[10px] text-slate-500 font-medium">মোট আনলোডিং (৳)</span>
-                                      <span className="text-[9px] text-emerald-700 font-bold">(রাউন্ড/এডিটযোগ্য)</span>
+                                      <span className="text-[10px] text-slate-500 font-medium">{t('invoices.totalUnloadingLabel')}</span>
+                                      <span className="text-[9px] text-emerald-700 font-bold">{t('invoices.editableRoundHint')}</span>
                                     </div>
                                     <Input 
                                       type="text"
                                       inputMode="decimal"
-                                      value={rodUnloadingTotalInput !== '' ? rodUnloadingTotalInput : (rodUnloadingTotal > 0 ? String(rodUnloadingTotal) : '')}
-                                      onChange={e => setRodUnloadingTotalInput(formatDecimalInput(e.target.value))}
-                                      placeholder={rodUnloadingTotal > 0 ? String(rodUnloadingTotal) : '০.০০'}
+                                      value={rodUnloadingTotalInput !== '' ? rodUnloadingTotalInput : (rodUnloadingTotal > 0 ? formatDigits(String(rodUnloadingTotal)) : '')}
+                                      onChange={e => setRodUnloadingTotalInput(fmtDec(e.target.value))}
+                                      placeholder={rodUnloadingTotal > 0 ? formatDigits(String(rodUnloadingTotal)) : formatDigits('0.00')}
                                       className={cn(
                                         "rounded-md h-9 bg-white text-xs font-bold font-bengali transition-colors",
                                         rodUnloadingToCustomerLedger ? "border-emerald-300 text-emerald-800" : "border-slate-300 text-slate-700"
@@ -3552,8 +3578,8 @@ function InvoicesContent() {
                                   rodUnloadingToCustomerLedger ? "text-emerald-800" : "text-amber-800"
                                 )}>
                                   {rodUnloadingToCustomerLedger 
-                                    ? '💡 রড আনলোডিং খরচ কাস্টমারের বিলে ও লেজারে যুক্ত হবে।' 
-                                    : '💡 রড আনলোডিং খরচ কাস্টমারের বিলে বা লেজারে যুক্ত হবে না (দোকান বহন করবে / আলাদা হিসাব)।'}
+                                    ? t('invoices.rodUnloadingInLedgerNote')
+                                    : t('invoices.rodUnloadingExcludedNote')}
                                 </span>
                               </div>
                             </div>
@@ -3564,10 +3590,10 @@ function InvoicesContent() {
                             <div className="bg-amber-50/60 border border-amber-200 rounded-md p-3 space-y-2">
                               <div className="flex items-center justify-between text-xs">
                                 <span className="font-black text-amber-900 flex items-center gap-1.5">
-                                  🔸 সিমেন্ট লোডিং ও আনলোডিং খরচ (বস্তা হিসেবে)
+                                  {t('invoices.cementLaborHeader')}
                                 </span>
                                 <span className="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded text-[11px]">
-                                  মোট পরিমাণ: {toBengaliDigits(cementTotalBags.toLocaleString('en-IN'))} বস্তা
+                                  {t('invoices.totalBagsBadge', { bags: fmtNum(cementTotalBags) })}
                                 </span>
                               </div>
 
@@ -3577,7 +3603,7 @@ function InvoicesContent() {
                                 cementLoadingToCustomerLedger ? "bg-amber-100/50 border border-amber-300" : "bg-slate-50/80 border border-slate-200"
                               )}>
                                 <div className="flex items-center justify-between gap-2">
-                                  <Label className="text-[11px] font-bold text-slate-700">লোডিং লেবার খরচ</Label>
+                                  <Label className="text-[11px] font-bold text-slate-700">{t('invoices.loadingLaborLabel')}</Label>
                                   
                                   {/* Toggle Button for Customer Ledger */}
                                   <div className="flex items-center gap-1.5">
@@ -3590,7 +3616,7 @@ function InvoicesContent() {
                                         "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-1 focus:ring-amber-500",
                                         cementLoadingToCustomerLedger ? "bg-amber-600" : "bg-slate-300"
                                       )}
-                                      title="কাস্টমারের লেজারে যুক্ত বা বাদ দিতে ক্লিক করুন"
+                                      title={t('invoices.ledgerToggleTitle')}
                                     >
                                       <span
                                         className={cn(
@@ -3609,33 +3635,33 @@ function InvoicesContent() {
                                           : "bg-slate-200 text-slate-600 border-slate-300"
                                       )}
                                     >
-                                      {cementLoadingToCustomerLedger ? 'কাস্টমার লেজারে যুক্ত' : 'দোকান প্রদেয় / লেজারে বাদ'}
+                                      {cementLoadingToCustomerLedger ? t('invoices.inCustomerLedger') : t('invoices.shopBorneExcluded')}
                                     </button>
                                   </div>
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">
                                   <div className="space-y-0.5">
-                                    <span className="text-[10px] text-slate-500 font-medium">রেট (৳/বস্তা)</span>
+                                    <span className="text-[10px] text-slate-500 font-medium">{t('invoices.ratePerBag')}</span>
                                     <Input 
                                       type="text"
                                       inputMode="decimal"
                                       value={cementLaborRateInput}
                                       onChange={e => handleCementLaborRateChange(e.target.value)}
-                                      placeholder="০.০০"
+                                      placeholder={formatDigits('0.00')}
                                       className="rounded-md h-9 bg-white border-amber-300 text-xs font-bold text-slate-800 font-bengali"
                                     />
                                   </div>
                                   <div className="space-y-0.5">
                                     <div className="flex items-center justify-between">
-                                      <span className="text-[10px] text-slate-500 font-medium">মোট লোডিং (৳)</span>
-                                      <span className="text-[9px] text-amber-700 font-bold">(রাউন্ড/এডিটযোগ্য)</span>
+                                      <span className="text-[10px] text-slate-500 font-medium">{t('invoices.totalLoadingLabel')}</span>
+                                      <span className="text-[9px] text-amber-700 font-bold">{t('invoices.editableRoundHint')}</span>
                                     </div>
                                     <Input 
                                       type="text"
                                       inputMode="decimal"
-                                      value={cementLaborTotalInput !== '' ? cementLaborTotalInput : (cementLaborTotal > 0 ? String(cementLaborTotal) : '')}
-                                      onChange={e => setCementLaborTotalInput(formatDecimalInput(e.target.value))}
-                                      placeholder={cementLaborTotal > 0 ? String(cementLaborTotal) : '০.০০'}
+                                      value={cementLaborTotalInput !== '' ? cementLaborTotalInput : (cementLaborTotal > 0 ? formatDigits(String(cementLaborTotal)) : '')}
+                                      onChange={e => setCementLaborTotalInput(fmtDec(e.target.value))}
+                                      placeholder={cementLaborTotal > 0 ? formatDigits(String(cementLaborTotal)) : formatDigits('0.00')}
                                       className="rounded-md h-9 bg-white border-amber-300 text-xs font-bold text-amber-700 font-bengali"
                                     />
                                   </div>
@@ -3645,8 +3671,8 @@ function InvoicesContent() {
                                   cementLoadingToCustomerLedger ? "text-amber-900" : "text-amber-800"
                                 )}>
                                   {cementLoadingToCustomerLedger 
-                                    ? '💡 সিমেন্ট লোডিং খরচ কাস্টমারের বিলে ও লেজারে যুক্ত হবে।' 
-                                    : '💡 লোডিং খরচ কাস্টমারের বিলে যুক্ত হবে না, দোকান লোডিং বিল হিসেবে পরিশোধ হবে।'}
+                                    ? t('invoices.cementLoadingInLedgerNote')
+                                    : t('invoices.cementLoadingExcludedNote')}
                                 </span>
                               </div>
 
@@ -3656,7 +3682,7 @@ function InvoicesContent() {
                                 cementUnloadingToCustomerLedger ? "bg-emerald-50/40" : "bg-slate-50/80 border border-slate-200"
                               )}>
                                 <div className="flex items-center justify-between gap-2">
-                                  <Label className="text-[11px] font-bold text-slate-700">আনলোডিং লেবার খরচ</Label>
+                                  <Label className="text-[11px] font-bold text-slate-700">{t('invoices.unloadingLaborLabel')}</Label>
                                   
                                   {/* Toggle Button for Customer Ledger */}
                                   <div className="flex items-center gap-1.5">
@@ -3669,7 +3695,7 @@ function InvoicesContent() {
                                         "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-1 focus:ring-emerald-500",
                                         cementUnloadingToCustomerLedger ? "bg-emerald-600" : "bg-slate-300"
                                       )}
-                                      title="কাস্টমারের লেজারে যুক্ত বা বাদ দিতে ক্লিক করুন"
+                                      title={t('invoices.ledgerToggleTitle')}
                                     >
                                       <span
                                         className={cn(
@@ -3688,19 +3714,19 @@ function InvoicesContent() {
                                           : "bg-slate-200 text-slate-600 border-slate-300"
                                       )}
                                     >
-                                      {cementUnloadingToCustomerLedger ? 'কাস্টমার লেজারে যুক্ত' : 'লেজারে যুক্ত নয়'}
+                                      {cementUnloadingToCustomerLedger ? t('invoices.inCustomerLedger') : t('invoices.notInLedger')}
                                     </button>
                                   </div>
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">
                                   <div className="space-y-0.5">
-                                    <span className="text-[10px] text-slate-500 font-medium">রেট (৳/বস্তা)</span>
+                                    <span className="text-[10px] text-slate-500 font-medium">{t('invoices.ratePerBag')}</span>
                                     <Input 
                                       type="text"
                                       inputMode="decimal"
                                       value={cementUnloadingRateInput}
                                       onChange={e => handleCementUnloadingRateChange(e.target.value)}
-                                      placeholder="০.০০"
+                                      placeholder={formatDigits('0.00')}
                                       className={cn(
                                         "rounded-md h-9 bg-white text-xs font-bold font-bengali transition-colors",
                                         cementUnloadingToCustomerLedger ? "border-emerald-300 text-slate-800" : "border-slate-300 text-slate-800"
@@ -3709,15 +3735,15 @@ function InvoicesContent() {
                                   </div>
                                   <div className="space-y-0.5">
                                     <div className="flex items-center justify-between">
-                                      <span className="text-[10px] text-slate-500 font-medium">মোট আনলোডিং (৳)</span>
-                                      <span className="text-[9px] text-emerald-700 font-bold">(রাউন্ড/এডিটযোগ্য)</span>
+                                      <span className="text-[10px] text-slate-500 font-medium">{t('invoices.totalUnloadingLabel')}</span>
+                                      <span className="text-[9px] text-emerald-700 font-bold">{t('invoices.editableRoundHint')}</span>
                                     </div>
                                     <Input 
                                       type="text"
                                       inputMode="decimal"
-                                      value={cementUnloadingTotalInput !== '' ? cementUnloadingTotalInput : (cementUnloadingTotal > 0 ? String(cementUnloadingTotal) : '')}
-                                      onChange={e => setCementUnloadingTotalInput(formatDecimalInput(e.target.value))}
-                                      placeholder={cementUnloadingTotal > 0 ? String(cementUnloadingTotal) : '০.০০'}
+                                      value={cementUnloadingTotalInput !== '' ? cementUnloadingTotalInput : (cementUnloadingTotal > 0 ? formatDigits(String(cementUnloadingTotal)) : '')}
+                                      onChange={e => setCementUnloadingTotalInput(fmtDec(e.target.value))}
+                                      placeholder={cementUnloadingTotal > 0 ? formatDigits(String(cementUnloadingTotal)) : formatDigits('0.00')}
                                       className={cn(
                                         "rounded-md h-9 bg-white text-xs font-bold font-bengali transition-colors",
                                         cementUnloadingToCustomerLedger ? "border-emerald-300 text-emerald-800" : "border-slate-300 text-slate-700"
@@ -3730,8 +3756,8 @@ function InvoicesContent() {
                                   cementUnloadingToCustomerLedger ? "text-emerald-800" : "text-amber-800"
                                 )}>
                                   {cementUnloadingToCustomerLedger 
-                                    ? '💡 আনলোডিং খরচ কাস্টমারের বিলে ও লেজারে যুক্ত হবে।' 
-                                    : '💡 আনলোডিং খরচ কাস্টমারের বিলে বা লেজারে যুক্ত হবে না (দোকান বহন করবে / আলাদা হিসাব)।'}
+                                    ? t('invoices.cementUnloadingInLedgerNote')
+                                    : t('invoices.cementUnloadingExcludedNote')}
                                 </span>
                               </div>
                             </div>
@@ -3745,10 +3771,10 @@ function InvoicesContent() {
                             <div className="flex items-center justify-between text-xs gap-2">
                               <div className="flex items-center gap-1.5">
                                 <Label className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
-                                  🚚 পরিবহন / গাড়ি ভাড়া
+                                  {t('invoices.vehicleFareHeader')}
                                 </Label>
                                 <span className="hidden sm:inline text-[10px] text-slate-500">
-                                  (রেট দিলে হিসাব হবে অথবা সরাসরি মোট ভাড়া লিখুন)
+                                  {t('invoices.vehicleFareHint')}
                                 </span>
                               </div>
                               {/* Toggle Button for Customer Ledger */}
@@ -3762,7 +3788,7 @@ function InvoicesContent() {
                                     "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-1 focus:ring-emerald-500",
                                     shippingCostToCustomerLedger ? "bg-emerald-600" : "bg-slate-300"
                                   )}
-                                  title="কাস্টমারের লেজারে যুক্ত বা বাদ দিতে ক্লিক করুন"
+                                  title={t('invoices.ledgerToggleTitle')}
                                 >
                                   <span
                                     className={cn(
@@ -3781,7 +3807,7 @@ function InvoicesContent() {
                                       : "bg-slate-200 text-slate-600 border-slate-300"
                                   )}
                                 >
-                                  {shippingCostToCustomerLedger ? 'কাস্টমার লেজারে যুক্ত' : 'লেজারে যুক্ত নয়'}
+                                  {shippingCostToCustomerLedger ? t('invoices.inCustomerLedger') : t('invoices.notInLedger')}
                                 </button>
                               </div>
                             </div>
@@ -3790,32 +3816,32 @@ function InvoicesContent() {
                               shippingCostToCustomerLedger ? "text-emerald-800" : "text-amber-800"
                             )}>
                               {shippingCostToCustomerLedger 
-                                ? '💡 গাড়ি ভাড়া কাস্টমারের বিলে ও লেজারে যুক্ত হবে।' 
-                                : '💡 গাড়ি ভাড়া কাস্টমারের বিলে বা লেজারে যুক্ত হবে না (দোকান বহন করবে / আলাদা হিসাব)।'}
+                                ? t('invoices.vehicleFareInLedgerNote')
+                                : t('invoices.vehicleFareExcludedNote')}
                             </span>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                               {rodRingTotalKg > 0 && (
                                 <div className="space-y-0.5">
-                                  <span className="text-[10px] text-slate-600 font-medium">রড গাড়ি ভাড়া (৳/কেজি)</span>
+                                  <span className="text-[10px] text-slate-600 font-medium">{t('invoices.rodFareRateLabel')}</span>
                                   <Input 
                                     type="text"
                                     inputMode="decimal"
                                     value={rodShippingRateInput}
                                     onChange={e => handleRodShippingRateChange(e.target.value)}
-                                    placeholder="০.০০"
+                                    placeholder={formatDigits('0.00')}
                                     className="rounded-md h-9 bg-white border-emerald-300 text-xs font-bold text-slate-800 font-bengali"
                                   />
                                 </div>
                               )}
                               {cementTotalBags > 0 && (
                                 <div className="space-y-0.5">
-                                  <span className="text-[10px] text-slate-600 font-medium">সিমেন্ট গাড়ি ভাড়া (৳/বস্তা)</span>
+                                  <span className="text-[10px] text-slate-600 font-medium">{t('invoices.cementFareRateLabel')}</span>
                                   <Input 
                                     type="text"
                                     inputMode="decimal"
                                     value={cementShippingRateInput}
                                     onChange={e => handleCementShippingRateChange(e.target.value)}
-                                    placeholder="০.০০"
+                                    placeholder={formatDigits('0.00')}
                                     className="rounded-md h-9 bg-white border-emerald-300 text-xs font-bold text-slate-800 font-bengali"
                                   />
                                 </div>
@@ -3826,15 +3852,15 @@ function InvoicesContent() {
                                 ((rodRingTotalKg > 0 && cementTotalBags === 0) || (cementTotalBags > 0 && rodRingTotalKg === 0)) && "sm:col-span-2"
                               )}>
                                 <div className="flex items-center justify-between">
-                                  <span className="text-[10px] text-slate-800 font-bold">মোট গাড়ি ভাড়া (৳)</span>
-                                  <span className="text-[9px] text-emerald-700 font-bold">(রাউন্ড/এডিটযোগ্য)</span>
+                                  <span className="text-[10px] text-slate-800 font-bold">{t('invoices.totalVehicleFareLabel')}</span>
+                                  <span className="text-[9px] text-emerald-700 font-bold">{t('invoices.editableRoundHint')}</span>
                                 </div>
                                 <Input 
                                   type="text"
                                   inputMode="decimal"
                                   value={shippingCostInput}
-                                  onChange={e => setShippingCostInput(formatDecimalInput(e.target.value))}
-                                  placeholder="০"
+                                  onChange={e => setShippingCostInput(fmtDec(e.target.value))}
+                                  placeholder={formatDigits('0')}
                                   className={cn(
                                     "rounded-md h-9 bg-white text-xs font-bold font-bengali transition-colors",
                                     shippingCostToCustomerLedger ? "border-emerald-300 text-slate-800" : "border-slate-300 text-slate-700"
@@ -3851,8 +3877,8 @@ function InvoicesContent() {
                   <Card className="bg-white border-slate-200/80 rounded-md shadow-xs">
                     <CardContent className="p-5 space-y-4">
                       <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-1.5 font-bengali">
-                        <span className="w-5 h-5 rounded-sm bg-emerald-100 text-emerald-700 text-[11px] font-black flex items-center justify-center">৪</span>
-                        পেমেন্ট এন্ট্রি বিবরণ
+                        <span className="w-5 h-5 rounded-sm bg-emerald-100 text-emerald-700 text-[11px] font-black flex items-center justify-center">{formatDigits(4)}</span>
+                        {t('invoices.step4Title')}
                       </Label>
 
                       <div className="flex items-center gap-4 text-xs font-bold pt-1 font-bengali">
@@ -3864,7 +3890,7 @@ function InvoicesContent() {
                             onChange={() => setPaymentOption('now')}
                             className="accent-emerald-600"
                           />
-                          <span>● এখনই পেমেন্ট জমা নিবেন</span>
+                          <span>{t('invoices.payNowOption')}</span>
                         </label>
 
                         <label className="flex items-center gap-1.5 cursor-pointer">
@@ -3880,7 +3906,7 @@ function InvoicesContent() {
                             }}
                             className="accent-emerald-600"
                           />
-                          <span>○ পরে পেমেন্ট রেকর্ড করবেন</span>
+                          <span>{t('invoices.payLaterOption')}</span>
                         </label>
                       </div>
 
@@ -3889,7 +3915,7 @@ function InvoicesContent() {
                           <div className="space-y-3">
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                               <div className="space-y-1 sm:col-span-1 min-w-0">
-                                <Label className="text-[11px] font-bold text-slate-600">পেমেন্ট মাধ্যম</Label>
+                                <Label className="text-[11px] font-bold text-slate-600">{t('invoices.paymentMethodLabel')}</Label>
                                 <Select value={invoicePaymentMethod} onValueChange={(val: string | null) => {
                                   const method = val || 'Cash';
                                   setInvoicePaymentMethod(method);
@@ -3900,19 +3926,19 @@ function InvoicesContent() {
                                 }}>
                                   <SelectTrigger className="rounded-md h-10 bg-slate-50 border-slate-200 text-xs font-bold font-bengali w-full overflow-hidden">
                                     <SelectValue>
-                                      {invoicePaymentMethod === 'Cash' ? '💵 নগদ (Cash)' :
-                                       invoicePaymentMethod === 'Split' ? '💵+📄 নগদ ও চেক (স্প্লিট)' :
-                                       invoicePaymentMethod === 'Cheque' ? '📄 চেক (Cheque)' :
-                                       invoicePaymentMethod === 'Bank' ? '🏦 ব্যাংক ট্রান্সফার' :
-                                       invoicePaymentMethod === 'BankToBank' ? '🔄 ব্যাংক-টু-ব্যাংক' : '💵 নগদ (Cash)'}
+                                      {invoicePaymentMethod === 'Cash' ? t('invoices.pmCash') :
+                                       invoicePaymentMethod === 'Split' ? t('invoices.pmSplitShort') :
+                                       invoicePaymentMethod === 'Cheque' ? t('invoices.pmCheque') :
+                                       invoicePaymentMethod === 'Bank' ? t('invoices.pmBank') :
+                                       invoicePaymentMethod === 'BankToBank' ? t('invoices.pmBankToBank') : t('invoices.pmCash')}
                                     </SelectValue>
                                   </SelectTrigger>
                                   <SelectContent className="font-bengali text-xs font-bold">
-                                    <SelectItem value="Cash">💵 নগদ (Cash)</SelectItem>
-                                    <SelectItem value="Split">💵+📄 নগদ ও চেক (স্প্লিট পেমেন্ট)</SelectItem>
-                                    <SelectItem value="Cheque">📄 চেক (Cheque)</SelectItem>
-                                    <SelectItem value="Bank">🏦 ব্যাংক ট্রান্সফার</SelectItem>
-                                    <SelectItem value="BankToBank">🔄 ব্যাংক-টু-ব্যাংক</SelectItem>
+                                    <SelectItem value="Cash">{t('invoices.pmCash')}</SelectItem>
+                                    <SelectItem value="Split">{t('invoices.pmSplitFull')}</SelectItem>
+                                    <SelectItem value="Cheque">{t('invoices.pmCheque')}</SelectItem>
+                                    <SelectItem value="Bank">{t('invoices.pmBank')}</SelectItem>
+                                    <SelectItem value="BankToBank">{t('invoices.pmBankToBank')}</SelectItem>
                                   </SelectContent>
                                 </Select>
                               </div>
@@ -3920,42 +3946,42 @@ function InvoicesContent() {
                               {invoicePaymentMethod === 'Split' ? (
                                 <>
                                   <div className="space-y-1 min-w-0">
-                                    <Label className="text-[11px] font-bold text-slate-700 truncate block">নগদ জমার পরিমাণ (৳)</Label>
+                                    <Label className="text-[11px] font-bold text-slate-700 truncate block">{t('invoices.cashPaidLabel')}</Label>
                                     <Input 
                                       type="text"
                                       inputMode="decimal"
                                       value={cashPaidAmountInput}
-                                      onChange={e => setCashPaidAmountInput(formatDecimalInput(e.target.value))}
-                                      placeholder="০"
+                                      onChange={e => setCashPaidAmountInput(fmtDec(e.target.value))}
+                                      placeholder={formatDigits('0')}
                                       className="rounded-md h-10 bg-emerald-50/70 border-emerald-300 text-xs font-black text-emerald-700 font-bengali w-full"
                                     />
                                   </div>
                                   <div className="space-y-1 min-w-0">
-                                    <Label className="text-[11px] font-bold text-slate-700 truncate block">চেক জমার পরিমাণ (৳)</Label>
+                                    <Label className="text-[11px] font-bold text-slate-700 truncate block">{t('invoices.chequePaidLabel')}</Label>
                                     <Input 
                                       type="text"
                                       inputMode="decimal"
                                       value={chequePaidAmountInput}
-                                      onChange={e => setChequePaidAmountInput(formatDecimalInput(e.target.value))}
-                                      placeholder="০"
+                                      onChange={e => setChequePaidAmountInput(fmtDec(e.target.value))}
+                                      placeholder={formatDigits('0')}
                                       className="rounded-md h-10 bg-purple-50/70 border-purple-300 text-xs font-black text-purple-700 font-bengali w-full"
                                     />
                                   </div>
                                 </>
                               ) : (
                                 <div className="space-y-1 sm:col-span-2">
-                                  <Label className="text-[11px] font-bold text-slate-600">পরিশোধিত জমার পরিমাণ (৳)</Label>
+                                  <Label className="text-[11px] font-bold text-slate-600">{t('invoices.paidAmountLabel')}</Label>
                                   <Input 
                                     type="text"
                                     inputMode="decimal"
                                     value={invoicePaidAmountInput}
                                     onChange={e => {
-                                      const formatted = formatDecimalInput(e.target.value);
+                                      const formatted = fmtDec(e.target.value);
                                       setInvoicePaidAmountInput(formatted);
                                       if (invoicePaymentMethod === 'Cash') setCashPaidAmountInput(formatted);
                                       if (invoicePaymentMethod === 'Cheque') setChequePaidAmountInput(formatted);
                                     }}
-                                    placeholder="০"
+                                    placeholder={formatDigits('0')}
                                     className="rounded-md h-10 bg-emerald-50/60 border-emerald-200 text-xs font-black text-emerald-600 font-bengali"
                                   />
                                 </div>
@@ -3965,8 +3991,8 @@ function InvoicesContent() {
                             {/* Total Paid Display Banner for Split */}
                             {invoicePaymentMethod === 'Split' && (
                               <div className="p-2.5 bg-slate-100/80 rounded-md border border-slate-200 flex items-center justify-between text-xs font-bold font-bengali">
-                                <span className="text-slate-600">মোট প্রাপ্তি (নগদ ৳{toBengaliDigits(cashPaidAmount.toLocaleString('en-IN'))} + চেক ৳{toBengaliDigits(chequePaidAmount.toLocaleString('en-IN'))}):</span>
-                                <span className="text-sm font-black text-emerald-700">৳{toBengaliDigits((cashPaidAmount + chequePaidAmount).toLocaleString('en-IN'))}</span>
+                                <span className="text-slate-600">{t('invoices.splitTotalBanner', { cash: fmtNum(cashPaidAmount), cheque: fmtNum(chequePaidAmount) })}</span>
+                                <span className="text-sm font-black text-emerald-700">৳{fmtNum(cashPaidAmount + chequePaidAmount)}</span>
                               </div>
                             )}
 
@@ -3974,13 +4000,15 @@ function InvoicesContent() {
                             {invoicePaymentMethod === 'Bank' && (
                               <div className="p-3 bg-blue-50/60 border border-blue-100 rounded-md space-y-2 font-bengali text-xs animate-in fade-in-0">
                                 <p className="font-bold text-blue-900 flex items-center gap-1">
-                                  🏦 সেভ করা দোকান ব্যাংক অ্যাকাউন্ট
+                                  {t('invoices.savedShopBankHeader')}
                                 </p>
                                 <div className="space-y-1">
-                                  <Label className="text-[10px] font-bold text-slate-600">গ্রহীতার ব্যাংক অ্যাকাউন্ট (দোকান)</Label>
+                                  <Label className="text-[10px] font-bold text-slate-600">{t('invoices.receiverShopBankLabel')}</Label>
                                   <Select value={selectedShopBank} onValueChange={(val: string | null) => setSelectedShopBank(val || '')}>
                                     <SelectTrigger className="h-8 rounded-md bg-white text-xs font-bold border-slate-200">
-                                      <SelectValue />
+                                      <SelectValue>
+                                        {selectedShopBank || t('invoices.selectBankPlaceholder')}
+                                      </SelectValue>
                                     </SelectTrigger>
                                     <SelectContent className="font-bengali text-xs font-bold">
                                       {savedBanks.length > 0 ? (
@@ -3991,14 +4019,14 @@ function InvoicesContent() {
                                         ))
                                       ) : (
                                         <SelectItem value="none" disabled>
-                                          ⚠️ কোনো ব্যাংক যুক্ত নেই (আগে ব্যাংক যোগ করুন)
+                                          {t('invoices.noBanksWarning')}
                                         </SelectItem>
                                       )}
                                     </SelectContent>
                                   </Select>
                                 </div>
                                 <div>
-                                  <Label className="text-[10px] font-bold text-slate-600">ট্রানজেকশন / রেফারেন্স আইডি (অপশনাল)</Label>
+                                  <Label className="text-[10px] font-bold text-slate-600">{t('invoices.txnRefOptionalLabel')}</Label>
                                   <Input 
                                     placeholder="Txn ID" 
                                     value={transactionRef} 
@@ -4013,17 +4041,19 @@ function InvoicesContent() {
                             {invoicePaymentMethod === 'BankToBank' && (
                               <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-md space-y-3 font-bengali text-xs animate-in fade-in-0">
                                 <p className="font-bold text-indigo-900 flex items-center gap-1">
-                                  🔄 ব্যাংক-টু-ব্যাংক ট্রান্সফার বিস্তারিত
+                                  {t('invoices.b2bDetailsHeader')}
                                 </p>
                                 
                                 {/* RECEIVER SHOP BANK */}
                                 <div className="space-y-1">
                                   <Label className="text-[10px] font-bold text-indigo-950 block">
-                                    ১. গ্রহীতার ব্যাংক অ্যাকাউন্ট (দোকানের সেভ করা অ্যাকাউন্ট)
+                                    {t('invoices.b2bReceiverLabel')}
                                   </Label>
                                   <Select value={selectedShopBank} onValueChange={(val: string | null) => setSelectedShopBank(val || '')}>
                                     <SelectTrigger className="h-8 rounded-md bg-white text-xs font-bold border-indigo-200">
-                                      <SelectValue />
+                                      <SelectValue>
+                                        {selectedShopBank || t('invoices.selectBankPlaceholder')}
+                                      </SelectValue>
                                     </SelectTrigger>
                                     <SelectContent className="font-bengali text-xs font-bold">
                                       {savedBanks.length > 0 ? (
@@ -4034,7 +4064,7 @@ function InvoicesContent() {
                                         ))
                                       ) : (
                                         <SelectItem value="none" disabled>
-                                          ⚠️ কোনো ব্যাংক যুক্ত নেই (আগে ব্যাংক যোগ করুন)
+                                          {t('invoices.noBanksWarning')}
                                         </SelectItem>
                                       )}
                                     </SelectContent>
@@ -4044,20 +4074,20 @@ function InvoicesContent() {
                                 {/* SENDER CUSTOMER BANK INPUTS */}
                                 <div className="space-y-2 pt-2 border-t border-indigo-100">
                                   <Label className="text-[10px] font-bold text-slate-700 block">
-                                    ২. প্রেরকের ব্যাংক তথ্য (কাস্টমারের ব্যাংক অ্যাকাউন্ট)
+                                    {t('invoices.b2bSenderLabel')}
                                   </Label>
                                   <div className="grid grid-cols-2 gap-2">
                                     <div>
-                                      <Label className="text-[10px] font-bold text-slate-600">প্রেরক ব্যাংকের নাম</Label>
+                                      <Label className="text-[10px] font-bold text-slate-600">{t('invoices.senderBankNameLabel')}</Label>
                                       <Input 
-                                        placeholder="ইবিএল / প্রাইম ব্যাংক / ব্যাংকের নাম" 
+                                        placeholder={t('invoices.senderBankNamePlaceholder')} 
                                         value={senderBankName} 
                                         onChange={e => setSenderBankName(e.target.value)}
                                         className="h-8 rounded-md bg-white text-xs"
                                       />
                                     </div>
                                     <div>
-                                      <Label className="text-[10px] font-bold text-slate-600">প্রেরকের অ্যাকাউন্ট নং / নাম</Label>
+                                      <Label className="text-[10px] font-bold text-slate-600">{t('invoices.senderAccountLabel')}</Label>
                                       <Input 
                                         placeholder="A/C No or Name" 
                                         value={senderAccountNo} 
@@ -4066,7 +4096,7 @@ function InvoicesContent() {
                                       />
                                     </div>
                                     <div className="col-span-2">
-                                      <Label className="text-[10px] font-bold text-slate-600">ট্রানজেকশন / রেফারেন্স আইডি</Label>
+                                      <Label className="text-[10px] font-bold text-slate-600">{t('invoices.senderTxnRefLabel')}</Label>
                                       <Input 
                                         placeholder="Txn ID / Ref No" 
                                         value={senderTxnRef} 
@@ -4083,20 +4113,20 @@ function InvoicesContent() {
                             {(invoicePaymentMethod === 'Cheque' || invoicePaymentMethod === 'Split' || chequePaidAmount > 0) && (
                               <div className="p-3 bg-purple-50/80 border border-purple-200 rounded-md space-y-2 font-bengali text-xs animate-in fade-in-0 shadow-2xs">
                                 <p className="font-bold text-purple-900 flex items-center gap-1.5">
-                                  📄 অভাঙানো চেকের বিস্তারিত (পেন্ডিং চেকের তালিকায় যুক্ত হবে)
+                                  {t('invoices.chequeDetailsHeader')}
                                 </p>
                                 <div className="grid grid-cols-3 gap-2">
                                   <div>
-                                    <Label className="text-[10px] font-bold text-purple-900">ব্যাংকের নাম</Label>
+                                    <Label className="text-[10px] font-bold text-purple-900">{t('invoices.chequeBankNameLabel')}</Label>
                                     <Input 
-                                      placeholder="ব্যাংকের নাম" 
+                                      placeholder={t('invoices.chequeBankNameLabel')} 
                                       value={bankName} 
                                       onChange={e => setBankName(e.target.value)}
                                       className="h-8 rounded-md bg-white text-xs"
                                     />
                                   </div>
                                   <div>
-                                    <Label className="text-[10px] font-bold text-purple-900">চেক নম্বর</Label>
+                                    <Label className="text-[10px] font-bold text-purple-900">{t('invoices.chequeNoLabel')}</Label>
                                     <Input 
                                       placeholder="CQ-10023" 
                                       value={chequeNo} 
@@ -4105,11 +4135,11 @@ function InvoicesContent() {
                                     />
                                   </div>
                                   <div>
-                                    <Label className="text-[10px] font-bold text-purple-900">চেকের তারিখ</Label>
+                                    <Label className="text-[10px] font-bold text-purple-900">{t('invoices.chequeDateLabel')}</Label>
                                     <BengaliDatePicker 
                                       value={chequeDate} 
                                       onChange={val => setChequeDate(val)} 
-                                      placeholder="তারিখ নির্বাচন" 
+                                      placeholder={t('invoices.selectDatePlaceholder')} 
                                       className="w-full" 
                                     />
                                   </div>
@@ -4128,15 +4158,15 @@ function InvoicesContent() {
                 <Card className="bg-white border-slate-200/80 rounded-md shadow-xs">
                   <CardContent className="p-5 space-y-3">
                     <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-1.5">
-                      <span className="w-5 h-5 rounded-sm bg-emerald-100 text-emerald-700 text-[11px] font-black flex items-center justify-center">৫</span>
-                      বিশেষ নির্দেশনার নোট (ঐচ্ছিক)
+                      <span className="w-5 h-5 rounded-sm bg-emerald-100 text-emerald-700 text-[11px] font-black flex items-center justify-center">{formatDigits(5)}</span>
+                      {t('invoices.step5Title')}
                     </Label>
 
                     <textarea
                       rows={3}
                       value={invoiceNote}
                       onChange={e => setInvoiceNote(e.target.value)}
-                      placeholder="যে কোনো বিশেষ নির্দেশনার নোট লিখুন..."
+                      placeholder={t('invoices.notePlaceholder')}
                       className="w-full rounded-md p-3 bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-500"
                     />
                   </CardContent>
@@ -4153,67 +4183,67 @@ function InvoicesContent() {
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <div className="flex items-center gap-2">
                         <Receipt className="w-4 h-4 text-emerald-600" />
-                        <h3 className="text-sm font-black text-slate-900 tracking-tight">ইনভয়েস সারসংক্ষেপ</h3>
+                        <h3 className="text-sm font-black text-slate-900 tracking-tight">{t('invoices.summaryTitle')}</h3>
                       </div>
                       <span className="bg-emerald-50 text-emerald-600 text-[10px] font-black px-2 py-0.5 rounded-sm border border-emerald-200 uppercase tracking-widest">
-                        ড্রাফট
+                        {t('invoices.draftBadge')}
                       </span>
                     </div>
 
                     <div className="space-y-2 text-xs font-semibold">
                       <div className="flex justify-between text-slate-500">
-                        <span>কাস্টমার / দোকান</span>
-                        <span className="font-bold text-slate-900">{selectedCustomer?.name || 'সাধারণ ক্রেতা'}</span>
+                        <span>{t('invoices.customerShopLabel')}</span>
+                        <span className="font-bold text-slate-900">{selectedCustomer?.name || t('invoices.walkInCustomer')}</span>
                       </div>
 
                       <div className="flex justify-between text-slate-500">
-                        <span>মোবাইল নম্বর</span>
-                        <span className="font-bold text-slate-800">{selectedCustomer?.phone ? toBengaliDigits(selectedCustomer.phone) : '—'}</span>
+                        <span>{t('invoices.mobileNumberLabel')}</span>
+                        <span className="font-bold text-slate-800">{selectedCustomer?.phone ? formatDigits(selectedCustomer.phone) : '—'}</span>
                       </div>
 
                       <div className="flex justify-between text-slate-500">
-                        <span>ঠিকানা</span>
-                        <span className="font-bold text-slate-800 text-right max-w-[120px] truncate">{selectedCustomer?.address || 'ঠিকানা দেওয়া হয়নি'}</span>
+                        <span>{t('invoices.addressLabel')}</span>
+                        <span className="font-bold text-slate-800 text-right max-w-[120px] truncate">{selectedCustomer?.address || t('invoices.addressNotProvided')}</span>
                       </div>
 
                       <div className="flex justify-between text-slate-500 pt-2 border-t border-slate-100">
-                        <span>ইনভয়েস নম্বর</span>
-                        <span className="font-bold text-slate-800">স্বয়ংক্রিয় (অটো)</span>
+                        <span>{t('invoices.invoiceNumberLabel')}</span>
+                        <span className="font-bold text-slate-800">{t('invoices.autoShort')}</span>
                       </div>
 
                       <div className="flex justify-between text-slate-500">
-                        <span>ইনভয়েস তারিখ</span>
-                        <span className="font-bold text-slate-800">{invoiceDate || toBengaliDigits(format(new Date(), 'dd/MM/yyyy'))}</span>
+                        <span>{t('invoices.invoiceDateLabel')}</span>
+                        <span className="font-bold text-slate-800">{invoiceDate ? formatDigits(invoiceDate) : formatDigits(format(new Date(), 'dd/MM/yyyy'))}</span>
                       </div>
 
                       <div className="flex justify-between text-slate-500">
-                        <span>চালানের ধরণ</span>
-                        <span className="font-bold text-slate-800">বিক্রয়</span>
+                        <span>{t('invoices.invoiceTypeLabel')}</span>
+                        <span className="font-bold text-slate-800">{t('invoices.invoiceTypeSale')}</span>
                       </div>
 
                       <div className="space-y-1.5 pt-3 border-t border-slate-100">
                         <div className="flex justify-between text-slate-600">
-                          <span>পণ্যের মোট মূল্য</span>
-                          <span className="font-bold text-slate-900">৳ {toBengaliDigits(cartSubtotal.toLocaleString('en-IN'))}</span>
+                          <span>{t('invoices.subtotalLabel')}</span>
+                          <span className="font-bold text-slate-900">৳ {fmtNum(cartSubtotal)}</span>
                         </div>
 
                         {cartTotalDiscount > 0 && (
                           <div className="flex justify-between text-emerald-600">
-                            <span>মোট ছাড়</span>
-                            <span className="font-bold">- ৳ {toBengaliDigits(cartTotalDiscount.toLocaleString('en-IN'))}</span>
+                            <span>{t('invoices.totalDiscountLabel')}</span>
+                            <span className="font-bold">- ৳ {fmtNum(cartTotalDiscount)}</span>
                           </div>
                         )}
 
                         {shippingCost > 0 && (
                           shippingCostToCustomerLedger ? (
                             <div className="flex justify-between text-blue-600">
-                              <span>গাড়ি ভাড়া</span>
-                              <span className="font-bold">+ ৳ {toBengaliDigits(shippingCost.toLocaleString('en-IN'))}</span>
+                              <span>{t('invoices.vehicleFareLabel')}</span>
+                              <span className="font-bold">+ ৳ {fmtNum(shippingCost)}</span>
                             </div>
                           ) : (
                             <div className="flex justify-between items-center bg-blue-50/60 p-1.5 rounded border border-blue-200 text-[11px] text-blue-900 font-bold">
-                              <span>গাড়ি ভাড়া (দোকান প্রদেয় / লেজারে বাদ):</span>
-                              <span className="font-black font-mono">৳ {toBengaliDigits(shippingCost.toLocaleString('en-IN'))} (বিলে যুক্ত নয়)</span>
+                              <span>{t('invoices.vehicleFareShopBorne')}</span>
+                              <span className="font-black font-mono">৳ {fmtNum(shippingCost)} ({t('invoices.notAddedToBill')})</span>
                             </div>
                           )
                         )}
@@ -4221,13 +4251,13 @@ function InvoicesContent() {
                         {rodLaborTotal > 0 && (
                           rodLoadingToCustomerLedger ? (
                             <div className="flex justify-between text-sky-700">
-                              <span>রড লোডিং লেবার</span>
-                              <span className="font-bold">+ ৳ {toBengaliDigits(rodLaborTotal.toLocaleString('en-IN'))}</span>
+                              <span>{t('invoices.rodLoadingSummary')}</span>
+                              <span className="font-bold">+ ৳ {fmtNum(rodLaborTotal)}</span>
                             </div>
                           ) : (
                             <div className="flex justify-between items-center bg-sky-50/60 p-1.5 rounded border border-sky-200 text-[11px] text-sky-900 font-bold">
-                              <span>রড লোডিং (দোকান প্রদেয়):</span>
-                              <span className="font-black font-mono">৳ {toBengaliDigits(rodLaborTotal.toLocaleString('en-IN'))} (বিলে যুক্ত নয়)</span>
+                              <span>{t('invoices.rodLoadingShopBorne')}</span>
+                              <span className="font-black font-mono">৳ {fmtNum(rodLaborTotal)} ({t('invoices.notAddedToBill')})</span>
                             </div>
                           )
                         )}
@@ -4235,13 +4265,13 @@ function InvoicesContent() {
                         {rodUnloadingTotal > 0 && (
                           rodUnloadingToCustomerLedger ? (
                             <div className="flex justify-between text-emerald-700">
-                              <span>রড আনলোডিং লেবার</span>
-                              <span className="font-bold">+ ৳ {toBengaliDigits(rodUnloadingTotal.toLocaleString('en-IN'))}</span>
+                              <span>{t('invoices.rodUnloadingSummary')}</span>
+                              <span className="font-bold">+ ৳ {fmtNum(rodUnloadingTotal)}</span>
                             </div>
                           ) : (
                             <div className="flex justify-between items-center bg-emerald-50/60 p-1.5 rounded border border-emerald-200 text-[11px] text-emerald-900 font-bold">
-                              <span>রড আনলোডিং (দোকান প্রদেয়):</span>
-                              <span className="font-black font-mono">৳ {toBengaliDigits(rodUnloadingTotal.toLocaleString('en-IN'))} (বিলে যুক্ত নয়)</span>
+                              <span>{t('invoices.rodUnloadingShopBorne')}</span>
+                              <span className="font-black font-mono">৳ {fmtNum(rodUnloadingTotal)} ({t('invoices.notAddedToBill')})</span>
                             </div>
                           )
                         )}
@@ -4249,13 +4279,13 @@ function InvoicesContent() {
                         {cementLaborTotal > 0 && (
                           cementLoadingToCustomerLedger ? (
                             <div className="flex justify-between text-amber-700">
-                              <span>সিমেন্ট লোডিং লেবার</span>
-                              <span className="font-bold">+ ৳ {toBengaliDigits(cementLaborTotal.toLocaleString('en-IN'))}</span>
+                              <span>{t('invoices.cementLoadingSummary')}</span>
+                              <span className="font-bold">+ ৳ {fmtNum(cementLaborTotal)}</span>
                             </div>
                           ) : (
                             <div className="flex justify-between items-center bg-amber-50 p-1.5 rounded border border-amber-200 text-[11px] text-amber-900 font-bold">
-                              <span>সিমেন্ট লোডিং (দোকান প্রদেয়):</span>
-                              <span className="font-black font-mono">৳ {toBengaliDigits(cementLaborTotal.toLocaleString('en-IN'))} (বিলে যুক্ত নয়)</span>
+                              <span>{t('invoices.cementLoadingShopBorne')}</span>
+                              <span className="font-black font-mono">৳ {fmtNum(cementLaborTotal)} ({t('invoices.notAddedToBill')})</span>
                             </div>
                           )
                         )}
@@ -4263,38 +4293,38 @@ function InvoicesContent() {
                         {cementUnloadingTotal > 0 && (
                           cementUnloadingToCustomerLedger ? (
                             <div className="flex justify-between text-emerald-700">
-                              <span>সিমেন্ট আনলোডিং লেবার</span>
-                              <span className="font-bold">+ ৳ {toBengaliDigits(cementUnloadingTotal.toLocaleString('en-IN'))}</span>
+                              <span>{t('invoices.cementUnloadingSummary')}</span>
+                              <span className="font-bold">+ ৳ {fmtNum(cementUnloadingTotal)}</span>
                             </div>
                           ) : (
                             <div className="flex justify-between items-center bg-emerald-50/60 p-1.5 rounded border border-emerald-200 text-[11px] text-emerald-900 font-bold">
-                              <span>সিমেন্ট আনলোডিং (দোকান প্রদেয়):</span>
-                              <span className="font-black font-mono">৳ {toBengaliDigits(cementUnloadingTotal.toLocaleString('en-IN'))} (বিলে যুক্ত নয়)</span>
+                              <span>{t('invoices.cementUnloadingShopBorne')}</span>
+                              <span className="font-black font-mono">৳ {fmtNum(cementUnloadingTotal)} ({t('invoices.notAddedToBill')})</span>
                             </div>
                           )
                         )}
 
                         {chargeCalcMode === 'manual' && manualLaborCost > 0 && (
                           <div className="flex justify-between text-amber-600">
-                            <span>লেবার খরচ</span>
-                            <span className="font-bold">+ ৳ {toBengaliDigits(manualLaborCost.toLocaleString('en-IN'))}</span>
+                            <span>{t('invoices.manualLaborLabel')}</span>
+                            <span className="font-bold">+ ৳ {fmtNum(manualLaborCost)}</span>
                           </div>
                         )}
 
                         <div className="flex justify-between text-slate-700 font-bold pt-1">
-                          <span>সর্বমোট ইনভয়েস বিল</span>
-                          <span className="font-black text-slate-900">৳ {toBengaliDigits(cartTotalAmount.toLocaleString('en-IN'))}</span>
+                          <span>{t('invoices.grandTotalBill')}</span>
+                          <span className="font-black text-slate-900">৳ {fmtNum(cartTotalAmount)}</span>
                         </div>
 
                         {selectedCustomerAdvance > 0 ? (
                           <div className="flex justify-between text-emerald-600 font-bold">
-                            <span>পূর্বের অগ্রিম জমা</span>
-                            <span className="font-black">- ৳ {toBengaliDigits(selectedCustomerAdvance.toLocaleString('en-IN'))}</span>
+                            <span>{t('invoices.prevAdvanceShort')}</span>
+                            <span className="font-black">- ৳ {fmtNum(selectedCustomerAdvance)}</span>
                           </div>
                         ) : (
                           <div className="flex justify-between text-rose-600 font-bold">
-                            <span>পূর্বের বকেয়া</span>
-                            <span className="font-black">+ ৳ {toBengaliDigits(selectedCustomerDue.toLocaleString('en-IN'))}</span>
+                            <span>{t('invoices.prevDueShort')}</span>
+                            <span className="font-black">+ ৳ {fmtNum(selectedCustomerDue)}</span>
                           </div>
                         )}
                       </div>
@@ -4302,13 +4332,13 @@ function InvoicesContent() {
                       <div className="pt-3 border-t border-slate-100 flex justify-between items-baseline">
                         <div>
                           <span className="text-xs font-bold text-slate-700 block">
-                            {selectedCustomerAdvance > 0 ? 'সমন্বয় পরবর্তী প্রদেয়' : 'সর্বমোট প্রদেয় বিল (বকেয়াসহ)'}
+                            {selectedCustomerAdvance > 0 ? t('invoices.netPayableAfterAdvance') : t('invoices.netPayableWithDue')}
                           </span>
                           <span className="text-[10px] text-slate-400 font-bold">
-                            {selectedCustomerAdvance > 0 ? 'চালান বিল - পূর্বের অগ্রিম' : 'চালান + পূর্বের বকেয়া'}
+                            {selectedCustomerAdvance > 0 ? t('invoices.formulaAfterAdvance') : t('invoices.formulaWithDue')}
                           </span>
                         </div>
-                        <span className="text-2xl font-black text-orange-600">৳ {toBengaliDigits(netPayableWithPrevious.toLocaleString('en-IN'))}</span>
+                        <span className="text-2xl font-black text-orange-600">৳ {fmtNum(netPayableWithPrevious)}</span>
                       </div>
 
                       {/* Real-time Estimated Profit Box */}
@@ -4328,16 +4358,16 @@ function InvoicesContent() {
                             </div>
                             <div>
                               <div className="text-xs font-black flex items-center gap-1.5">
-                                <span>চালানের আনুমানিক নিট লাভ</span>
+                                <span>{t('invoices.estNetProfitTitle')}</span>
                                 <span className={cn(
                                   "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
                                   cartEstimatedProfit >= 0 ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
                                 )}>
-                                  {toBengaliDigits(cartProfitMargin)}% মার্জিন
+                                  {t('invoices.marginLabel', { margin: formatDigits(cartProfitMargin) })}
                                 </span>
                               </div>
                               <div className="text-[10px] text-slate-500 font-medium">
-                                নিট বিক্রয়: ৳{toBengaliDigits(cartNetRevenue.toLocaleString('en-IN'))} | মোট ক্রয়মূল্য: ৳{toBengaliDigits(cartCostTotal.toLocaleString('en-IN'))}
+                                {t('invoices.netSalesAndCost', { sales: fmtNum(cartNetRevenue), cost: fmtNum(cartCostTotal) })}
                               </div>
                             </div>
                           </div>
@@ -4346,10 +4376,10 @@ function InvoicesContent() {
                               "text-lg font-black block font-mono",
                               cartEstimatedProfit >= 0 ? "text-emerald-700" : "text-rose-700"
                             )}>
-                              {cartEstimatedProfit >= 0 ? '+' : ''}৳ {toBengaliDigits(cartEstimatedProfit.toLocaleString('en-IN'))}
+                              {cartEstimatedProfit >= 0 ? '+' : ''}৳ {fmtNum(cartEstimatedProfit)}
                             </span>
                             <span className="text-[10px] text-slate-400 font-bold block">
-                              {cartCostTotal > 0 ? 'লাইভ হিসাবকৃত' : 'ক্রয়মূল্য অন্তর্ভুক্ত করুন'}
+                              {cartCostTotal > 0 ? t('invoices.liveCalculated') : t('invoices.includeBuyPrice')}
                             </span>
                           </div>
                         </div>
@@ -4364,19 +4394,19 @@ function InvoicesContent() {
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <div className="flex items-center gap-2">
                         <Banknote className="w-4 h-4 text-emerald-600" />
-                        <h3 className="text-sm font-black text-slate-900 tracking-tight">পেমেন্ট সারসংক্ষেপ</h3>
+                        <h3 className="text-sm font-black text-slate-900 tracking-tight">{t('invoices.paymentSummaryTitle')}</h3>
                       </div>
                     </div>
 
                     <div className="text-center py-2 bg-slate-50 rounded-md border border-slate-100">
                       <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase block">
-                        {invoicePaidAmount > 0 ? `জমা: ৳ ${toBengaliDigits(invoicePaidAmount.toLocaleString('en-IN'))}` : 'কোনো পেমেন্ট দেওয়া হয়নি'}
+                        {invoicePaidAmount > 0 ? t('invoices.paidSummaryText', { amount: fmtNum(invoicePaidAmount) }) : t('invoices.noPaymentGiven')}
                       </span>
                     </div>
 
                     <div className="flex justify-between items-center text-xs border-t border-slate-100 pt-3">
-                      <span className="font-bold text-slate-600">সর্বশেষ অবশিষ্ট বকেয়া</span>
-                      <span className="text-lg font-black text-rose-600">৳ {toBengaliDigits(cartDueAmount.toLocaleString('en-IN'))}</span>
+                      <span className="font-bold text-slate-600">{t('invoices.finalRemainingDue')}</span>
+                      <span className="text-lg font-black text-rose-600">৳ {fmtNum(cartDueAmount)}</span>
                     </div>
                   </CardContent>
                 </Card>
@@ -4388,7 +4418,7 @@ function InvoicesContent() {
           <div className="bg-white border-t border-slate-300 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm font-bengali flex-shrink-0">
             <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
               <Lightbulb className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-              <span>সংরক্ষণের পূর্বে সব তথ্য পুনরায় পরীক্ষা করে নিন।</span>
+              <span>{t('invoices.verifyBeforeSaveTip')}</span>
             </div>
 
             <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -4398,14 +4428,14 @@ function InvoicesContent() {
                 onClick={() => { setIsCreateInvoiceOpen(false); resetCreateForm(); }}
                 className="rounded-md h-11 px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50"
               >
-                বাতিল করুন
+                {t('invoices.cancelBtn')}
               </Button>
               <Button 
                 type="submit" 
                 disabled={isSubmitting}
                 className="rounded-md h-11 px-6 font-black text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20 active:scale-95 transition-all disabled:opacity-50"
               >
-                {isSubmitting ? 'সংরক্ষণ হচ্ছে...' : 'চালান সম্পূর্ণ করুন ✓'}
+                {isSubmitting ? t('invoices.savingBtn') : t('invoices.completeInvoiceBtn')}
               </Button>
             </div>
           </div>
@@ -4425,7 +4455,7 @@ function InvoicesContent() {
                 <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
                   <span>{shopName}</span>
                 </DialogTitle>
-                <p className="text-xs font-bold text-emerald-600 tracking-wider uppercase mt-0.5">ডেলিভারি চালান / গেট পাস (Delivery Chalan & Gate Pass)</p>
+                <p className="text-xs font-bold text-emerald-600 tracking-wider uppercase mt-0.5">{t('invoices.gatePassSubtitle')}</p>
               </div>
               <span className="text-xs font-mono font-bold bg-slate-100 px-3 py-1 rounded-sm">#{(selectedInvoice as any)?.id?.toUpperCase() || ''}</span>
             </div>
@@ -4438,21 +4468,21 @@ function InvoicesContent() {
               <div id="gate-pass-printable-wrapper" className="space-y-4 py-3 text-xs">
                 <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 border border-slate-200 rounded-md">
                   <div>
-                    <span className="font-bold text-slate-400 text-[11px] block">কাস্টমার / দোকান</span>
+                    <span className="font-bold text-slate-400 text-[11px] block">{t('invoices.customerShopLabel')}</span>
                     <span className="font-black text-slate-900 text-sm">{currentInvoice.customerName}</span>
-                    <span className="block text-slate-500">{currentInvoice.customerPhone}</span>
+                    <span className="block text-slate-500">{currentInvoice.customerPhone ? formatDigits(currentInvoice.customerPhone) : ''}</span>
                   </div>
                   <div>
-                    <span className="font-bold text-slate-400 text-[11px] block">ডেলিভারি সাইটের ঠিকানা</span>
-                    <span className="font-bold text-slate-800">{currentInvoice.deliveryAddress || currentInvoice.customerAddress || 'প্রধান ঠিকানা'}</span>
+                    <span className="font-bold text-slate-400 text-[11px] block">{t('invoices.deliverySiteAddressLabel')}</span>
+                    <span className="font-bold text-slate-800">{currentInvoice.deliveryAddress || currentInvoice.customerAddress || t('invoices.mainAddressFallback')}</span>
                   </div>
                   <div>
-                    <span className="font-bold text-slate-400 text-[11px] block">গাড়ি / ট্রাক নম্বর</span>
-                    <span className="font-black text-emerald-600">{currentInvoice.vehicleNo || 'তথ্য দেওয়া হয়নি'}</span>
+                    <span className="font-bold text-slate-400 text-[11px] block">{t('invoices.vehicleNoLabel')}</span>
+                    <span className="font-black text-emerald-600">{currentInvoice.vehicleNo || t('invoices.notProvidedFallback')}</span>
                   </div>
                   <div>
-                    <span className="font-bold text-slate-400 text-[11px] block">ড্রাইভারের নাম ও মোবাইল</span>
-                    <span className="font-bold text-slate-800">{currentInvoice.driverName || '—'} {currentInvoice.driverPhone ? `(${currentInvoice.driverPhone})` : ''}</span>
+                    <span className="font-bold text-slate-400 text-[11px] block">{t('invoices.driverInfoLabel')}</span>
+                    <span className="font-bold text-slate-800">{currentInvoice.driverName || '—'} {currentInvoice.driverPhone ? `(${formatDigits(currentInvoice.driverPhone)})` : ''}</span>
                   </div>
                 </div>
 
@@ -4462,18 +4492,18 @@ function InvoicesContent() {
                     <TableHeader className="bg-slate-100">
                       <TableRow className="text-[11px]">
                         <TableHead className="w-12 text-center font-black">#</TableHead>
-                        <TableHead className="font-black">পণ্যের নাম (Product)</TableHead>
-                        <TableHead className="text-center font-black">পরিমাণ (Quantity)</TableHead>
-                        <TableHead className="text-center font-black">একক (Unit)</TableHead>
+                        <TableHead className="font-black">{t('invoices.gpColProduct')}</TableHead>
+                        <TableHead className="text-center font-black">{t('invoices.gpColQty')}</TableHead>
+                        <TableHead className="text-center font-black">{t('invoices.gpColUnit')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {currentInvoice.items?.map((item: any, idx: number) => (
                         <TableRow key={idx} className="border-b border-slate-100">
-                          <TableCell className="text-center font-bold text-slate-400">{idx + 1}</TableCell>
+                          <TableCell className="text-center font-bold text-slate-400">{formatDigits(idx + 1)}</TableCell>
                           <TableCell className="font-black text-slate-800 text-sm">{item.name}</TableCell>
-                          <TableCell className="text-center font-black text-emerald-600 text-base">{item.quantity}</TableCell>
-                          <TableCell className="text-center font-bold text-slate-600">{item.unit}</TableCell>
+                          <TableCell className="text-center font-black text-emerald-600 text-base">{formatDigits(item.quantity)}</TableCell>
+                          <TableCell className="text-center font-bold text-slate-600">{td(item.unit)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -4481,9 +4511,9 @@ function InvoicesContent() {
                 </div>
 
                 <div className="pt-6 grid grid-cols-3 gap-4 text-center text-[11px] font-bold text-slate-500">
-                  <div className="border-t border-slate-300 pt-2">প্রস্তুতকারীর স্বাক্ষর</div>
-                  <div className="border-t border-slate-300 pt-2">ড্রাইভারের স্বাক্ষর</div>
-                  <div className="border-t border-slate-300 pt-2">গ্রহীতার স্বাক্ষর</div>
+                  <div className="border-t border-slate-300 pt-2">{t('invoices.sigPreparedBy')}</div>
+                  <div className="border-t border-slate-300 pt-2">{t('invoices.sigDriver')}</div>
+                  <div className="border-t border-slate-300 pt-2">{t('invoices.sigReceiver')}</div>
                 </div>
               </div>
             );
@@ -4491,10 +4521,10 @@ function InvoicesContent() {
 
           <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
             <Button variant="outline" onClick={() => setIsGatePassOpen(false)} className="rounded-md font-bold">
-              বন্ধ করুন
+              {t('invoices.closeTitle')}
             </Button>
             <Button onClick={() => printElement('gate-pass-printable-wrapper')} className="rounded-md font-bold bg-slate-900 text-white hover:bg-slate-800">
-              🖨️ গেট পাস প্রিন্ট করুন
+              {t('invoices.printGatePassBtn')}
             </Button>
           </div>
         </DialogContent>
@@ -4508,13 +4538,13 @@ function InvoicesContent() {
               <AlertCircle className="w-6 h-6" />
             </div>
             <DialogTitle className="text-lg font-black text-slate-900">
-              চালানটি মুছে ফেলতে চান?
+              {t('invoices.deleteDialogTitle')}
             </DialogTitle>
             <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-              আপনি কি নিশ্চিত যে চালান <span className="font-mono font-bold text-slate-700">#{deletingInvoice?.id.slice(0, 8).toUpperCase()}</span> মুছে ফেলতে চান? 
+              {t('invoices.deleteDialogConfirmPrefix')} <span className="font-mono font-bold text-slate-700">#{deletingInvoice?.id.slice(0, 8).toUpperCase()}</span> {t('invoices.deleteDialogConfirmSuffix')}
               <br /><br />
-              <strong className="text-rose-600 block">⚠️ সতর্কতা:</strong>
-              চালানটি মুছে ফেললে পণ্যের স্টক পুনরায় গুদামে যুক্ত হবে এবং কাস্টমারের বকেয়া/মোট খরচ ব্যালেন্স স্বয়ংক্রিয়ভাবে সমন্বয় করা হবে।
+              <strong className="text-rose-600 block">{t('invoices.deleteWarningLabel')}</strong>
+              {t('invoices.deleteWarningBody')}
             </p>
           </DialogHeader>
 
@@ -4525,14 +4555,14 @@ function InvoicesContent() {
               className="rounded-md font-bold flex-1"
               disabled={isDeleting}
             >
-              বাতিল
+              {t('invoices.cancelShort')}
             </Button>
             <Button 
               onClick={handleDeleteInvoiceConfirm} 
               disabled={isDeleting}
               className="rounded-md font-black bg-rose-600 hover:bg-rose-700 text-white flex-1 shadow-md shadow-rose-600/20"
             >
-              {isDeleting ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, মুছে ফেলুন'}
+              {isDeleting ? t('invoices.deletingBtn') : t('invoices.confirmDeleteBtn')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -4541,9 +4571,14 @@ function InvoicesContent() {
   );
 }
 
+function InvoicesSuspenseFallback() {
+  const { t } = useLanguage();
+  return <div className="p-10 text-center font-bengali font-bold text-slate-400">{t('invoices.loading')}</div>;
+}
+
 export default function InvoicesPage() {
   return (
-    <Suspense fallback={<div className="p-10 text-center font-bengali font-bold text-slate-400">লোড হচ্ছে...</div>}>
+    <Suspense fallback={<InvoicesSuspenseFallback />}>
       <InvoicesContent />
     </Suspense>
   );

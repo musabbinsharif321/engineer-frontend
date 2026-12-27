@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Search, X, ChevronDown, Check, Plus, Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/lib/languageContext';
 
 export interface SupplierOption {
   id: string;
@@ -30,11 +31,13 @@ export function SupplierSearchSelect({
   suppliers,
   selectedSupplier,
   onSelectSupplier,
-  placeholder = 'কোম্পানি বা সরবরাহকারীর নাম/মোবাইল দিয়ে খুঁজুন...',
+  placeholder,
   className,
   onAddNewClick,
   disabled = false,
 }: SupplierSearchSelectProps) {
+  const { t, isEn } = useTranslation();
+  const resolvedPlaceholder = placeholder || t('searchSelect.supplierPlaceholder');
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [coords, setCoords] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 });
@@ -118,7 +121,7 @@ export function SupplierSearchSelect({
   const displayName = selectedSupplier ? selectedSupplier.businessName || selectedSupplier.name : '';
 
   return (
-    <div ref={containerRef} className={cn('relative w-full font-bengali', className)}>
+    <div ref={containerRef} className={cn('relative w-full', isEn ? 'font-sans' : 'font-bengali', className)}>
       <div
         className={cn(
           'relative flex items-center w-full rounded-xl border bg-slate-50 transition-all cursor-text min-h-[44px]',
@@ -141,7 +144,7 @@ export function SupplierSearchSelect({
               type="button"
               onClick={handleClear}
               className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors ml-2 shrink-0"
-              title="সরবরাহকারী বাদ দিন"
+              title={t('searchSelect.clearSupplier')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -162,7 +165,7 @@ export function SupplierSearchSelect({
             placeholder={
               selectedSupplier
                 ? `${displayName} ${selectedSupplier.phone ? `(${selectedSupplier.phone})` : ''}`
-                : placeholder
+                : resolvedPlaceholder
             }
             className="w-full py-2.5 pl-2.5 pr-8 bg-transparent text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none"
             disabled={disabled}
@@ -206,7 +209,7 @@ export function SupplierSearchSelect({
               width: `${coords.width}px`,
               zIndex: 99999,
             }}
-            className="bg-white border border-slate-200/90 rounded-2xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-100 font-bengali animate-in fade-in-50 zoom-in-95 duration-100"
+            className={cn('bg-white border border-slate-200/90 rounded-2xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-100 animate-in fade-in-50 zoom-in-95 duration-100', isEn ? 'font-sans' : 'font-bengali')}
           >
             {filteredSuppliers.length > 0 ? (
               <div className="py-1">
@@ -242,7 +245,7 @@ export function SupplierSearchSelect({
               </div>
             ) : (
               <div className="p-4 text-center space-y-2">
-                <p className="text-xs text-slate-400 font-bold">কোনো কোম্পানি পাওয়া যায়নি</p>
+                <p className="text-xs text-slate-400 font-bold">{t('searchSelect.noSupplierFound')}</p>
                 {onAddNewClick && (
                   <Button
                     type="button"
@@ -254,7 +257,7 @@ export function SupplierSearchSelect({
                     }}
                     className="rounded-xl h-8 text-xs font-bold text-emerald-600 border-emerald-300 hover:bg-emerald-50"
                   >
-                    <Plus className="w-3.5 h-3.5 mr-1" /> নতুন কোম্পানি এন্ট্রি করুন
+                    <Plus className="w-3.5 h-3.5 mr-1" /> {t('searchSelect.addNewSupplier')}
                   </Button>
                 )}
               </div>

@@ -1,5 +1,6 @@
-import { toBengaliDigits } from './bengaliUtils';
+import { formatDigits } from './bengaliUtils';
 import { DEVELOPER_LOGO_BASE64 } from './developerLogo';
+import { translate, getStoredLanguage, type AppLanguage } from './i18n';
 
 export interface SoftwarePromoInfo {
   softwareCompany?: string;
@@ -10,6 +11,17 @@ export interface SoftwarePromoInfo {
   showWatermark?: boolean;
   showFooter?: boolean;
 }
+
+export const getEffectivePrintLanguage = (overrideLang?: AppLanguage): AppLanguage => {
+  if (overrideLang === 'en' || overrideLang === 'bn') return overrideLang;
+  if (typeof window !== 'undefined') {
+    try {
+      const savedPrint = localStorage.getItem('hts_ghor_print_lang');
+      if (savedPrint === 'en' || savedPrint === 'bn') return savedPrint;
+    } catch {}
+  }
+  return getStoredLanguage();
+};
 
 export const getSoftwarePromoInfo = (): Required<SoftwarePromoInfo> => {
   const defaults: Required<SoftwarePromoInfo> = {
@@ -47,7 +59,7 @@ export const getSoftwarePromoInfo = (): Required<SoftwarePromoInfo> => {
  * Avoids browser scroll offset, modal translation, and page background interference.
  * Injects marketing footer on all printed documents (watermark removed).
  */
-export const printElement = (elementId: string) => {
+export const printElement = (elementId: string, overrideLang?: AppLanguage) => {
   if (typeof window === 'undefined') return;
 
   const elem = document.getElementById(elementId);
@@ -70,6 +82,7 @@ export const printElement = (elementId: string) => {
   }
 
   const promo = getSoftwarePromoInfo();
+  const printLang = getEffectivePrintLanguage(overrideLang);
   const hasLocalFooter = elem.querySelector('[data-has-dev-footer="true"]') !== null || elem.getAttribute('data-has-dev-footer') === 'true';
 
   // Create isolated hidden iframe
@@ -96,16 +109,20 @@ export const printElement = (elementId: string) => {
     .map(s => s.outerHTML)
     .join('\n');
 
+  const poweredByLabel = translate(printLang, 'printMemos.poweredBy');
+  const hotlineLabel = translate(printLang, 'printMemos.hotline');
+  const formattedPhone = formatDigits(promo.softwarePhone, printLang);
+
   const footerHtml = (!hasLocalFooter && promo.showFooter) ? `
     <div class="print-global-dev-footer" data-has-dev-footer="true">
       <div class="dev-footer-left">
         <img src="${promo.softwareLogo || DEVELOPER_LOGO_BASE64}" class="dev-footer-logo" alt="" />
         <span class="dev-badge">SYS</span>
-        <span class="dev-text">সফটওয়্যার পরিচালনায়: <strong>${promo.softwareCompany}</strong></span>
+        <span class="dev-text">${poweredByLabel} <strong>${promo.softwareCompany}</strong></span>
       </div>
       <div class="dev-footer-right">
         ${promo.softwareWebsite ? `<span class="dev-web">${promo.softwareWebsite}</span><span class="dev-dot">•</span>` : ''}
-        <span class="dev-phone">হটলাইন: <strong>${toBengaliDigits(promo.softwarePhone)}</strong></span>
+        <span class="dev-phone">${hotlineLabel} <strong>${formattedPhone}</strong></span>
       </div>
     </div>
   ` : '';

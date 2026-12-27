@@ -18,11 +18,15 @@ import {
 import { api, UserData, PartyData } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useTranslation } from '@/lib/languageContext';
+import { LanguageSettingsCard } from '@/components/LanguageSettingsCard';
 import { cn } from '@/lib/utils';
 import { toEnglishDigits } from '@/lib/bengaliUtils';
 
 export default function SettingsPage() {
   const { user: currentUser, token, isAdmin, refreshUser } = useAuth();
+  const { t, isEn, formatDigits } = useTranslation();
+  const fontClass = isEn ? 'font-sans' : 'font-bengali';
   const { settings: shopSettings, updateSettings } = useShopSettings();
 
   // 0. Shop / Business Info State (for Admin)
@@ -57,13 +61,9 @@ export default function SettingsPage() {
     try {
       setIsSavingWac(true);
       await updateSettings({ weighted_average_cost_enabled: nextVal });
-      toast.success(
-        nextVal
-          ? 'ওয়েটেড এভারেজ কস্ট (গড় ক্রয়মূল্য) সিস্টেম চালু করা হয়েছে এবং সকল পণ্যের গড় ক্রয়মূল্য সিঙ্ক হয়েছে!'
-          : 'ওয়েটেড এভারেজ কস্ট বন্ধ করা হয়েছে — এখন ইনভেন্টরি থেকে ম্যানুয়ালি ক্রয়মূল্য পরিবর্তন করা যাবে।'
-      );
+      toast.success(nextVal ? t('settings.wacEnabledToast') : t('settings.wacDisabledToast'));
     } catch (err: any) {
-      toast.error(err?.message || 'সেটিংস আপডেট করা যায়নি');
+      toast.error(err?.message || t('settings.wacUpdateError'));
     } finally {
       setIsSavingWac(false);
     }
@@ -77,7 +77,7 @@ export default function SettingsPage() {
   const smsTemplate =
     smsDraft.sms_template ??
     shopSettings?.sms_template ??
-    'প্রিয় {customer_name}, {shop_name}-এ আপনার ইনভয়েস #{invoice_no} তৈরি হয়েছে। পণ্য: {items}। বিল: {total} টাকা, জমা: {paid} টাকা, বাকি: {due} টাকা, মোট বাকি: {total_due} টাকা। ধন্যবাদ!';
+    t('settings.defaultSmsTemplate');
 
   const handleSaveSmsSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,9 +92,9 @@ export default function SettingsPage() {
         sms_template: smsTemplate.trim(),
       });
       setSmsDraft({});
-      toast.success('অটো SMS সেটিংস সফলভাবে সংরক্ষণ করা হয়েছে!');
+      toast.success(t('settings.smsSavedToast'));
     } catch (err: any) {
-      toast.error(err?.message || 'SMS সেটিংস সংরক্ষণ করা যায়নি');
+      toast.error(err?.message || t('settings.smsSaveError'));
     } finally {
       setIsSavingSms(false);
     }
@@ -102,7 +102,7 @@ export default function SettingsPage() {
 
   const handleSendTestSms = async () => {
     if (!testSmsPhone.trim()) {
-      toast.error('টেস্ট SMS পাঠাতে একটি মোবাইল নম্বর দিন।');
+      toast.error(t('settings.smsTestPhoneRequired'));
       return;
     }
     try {
@@ -116,9 +116,9 @@ export default function SettingsPage() {
         sms_template: smsTemplate.trim(),
       });
       const res = await api.settings.testSms(testSmsPhone.trim());
-      toast.success(res.detail || 'টেস্ট SMS পাঠানো হয়েছে!');
+      toast.success(res.detail || t('settings.smsTestSent'));
     } catch (err: any) {
-      toast.error(err?.message || 'টেস্ট SMS পাঠানো যায়নি। API Key ও নম্বর যাচাই করুন।');
+      toast.error(err?.message || t('settings.smsTestError'));
     } finally {
       setIsTestingSms(false);
     }
@@ -133,7 +133,7 @@ export default function SettingsPage() {
   const handleSaveShopSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!shopBusinessName.trim()) {
-      toast.error('দোকানের নাম খালি রাখা যাবে না!');
+      toast.error(t('settings.shopNameRequired'));
       return;
     }
     try {
@@ -146,10 +146,10 @@ export default function SettingsPage() {
         receipt_footer: shopReceiptFooter.trim(),
       });
       setShopDraft({});
-      toast.success('দোকানের নাম ও তথ্য সফলভাবে আপডেট হয়েছে! পুরো সফটওয়্যারে নতুন নাম দেখাবে।');
+      toast.success(t('settings.shopSavedToast'));
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || 'দোকানের তথ্য সংরক্ষণ করা সম্ভব হয়নি');
+      toast.error(err?.message || t('settings.shopSaveError'));
     } finally {
       setIsSavingShop(false);
     }
@@ -196,11 +196,11 @@ export default function SettingsPage() {
     const cleanName = partnerName.trim();
     const cleanPhone = toEnglishDigits(partnerPhone).trim();
     if (!cleanName) {
-      toast.error('পার্টনারের নাম প্রদান করুন!');
+      toast.error(t('settings.partnerNameRequired'));
       return;
     }
     if (!cleanPhone) {
-      toast.error('পার্টনারের মোবাইল নম্বর প্রদান করুন!');
+      toast.error(t('settings.partnerPhoneRequired'));
       return;
     }
     try {
@@ -210,13 +210,13 @@ export default function SettingsPage() {
         name: cleanName,
         phone: cleanPhone,
       });
-      toast.success('পার্টনার সফলভাবে যোগ করা হয়েছে!');
+      toast.success(t('settings.partnerAddedToast'));
       setPartnerName('');
       setPartnerPhone('');
       await loadPartners();
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || 'পার্টনার যোগ করা সম্ভব হয়নি');
+      toast.error(err?.message || t('settings.partnerAddError'));
     } finally {
       setIsSavingPartner(false);
     }
@@ -226,11 +226,11 @@ export default function SettingsPage() {
     if (!p.id) return;
     try {
       await api.parties.delete(p.id);
-      toast.success(`"${p.name}" পার্টনার তালিকা থেকে মুছে ফেলা হয়েছে`);
+      toast.success(t('settings.partnerDeletedToast', { name: p.name }));
       await loadPartners();
     } catch (err: any) {
       console.error(err);
-      toast.error('পার্টনার মুছে ফেলা সম্ভব হয়নি');
+      toast.error(t('settings.partnerDeleteError'));
     }
   };
 
@@ -263,12 +263,12 @@ export default function SettingsPage() {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      toast.error('অনুগ্রহ করে শুধুমাত্র ছবি ফাইল (JPG, PNG, WebP) নির্বাচন করুন');
+      toast.error(t('settings.avatarInvalidType'));
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      toast.error('ছবির সাইজ সর্বোচ্চ ৫ মেগাবাইট হতে পারবে');
+      toast.error(t('settings.avatarTooLarge'));
       return;
     }
 
@@ -307,7 +307,7 @@ export default function SettingsPage() {
     e.preventDefault();
 
     if (profileNewPassword && profileNewPassword !== profileConfirmPassword) {
-      toast.error('নতুন পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মিলছে না!');
+      toast.error(t('settings.passwordMismatch'));
       return;
     }
 
@@ -327,10 +327,10 @@ export default function SettingsPage() {
       await refreshUser();
       setProfileNewPassword('');
       setProfileConfirmPassword('');
-      toast.success('আপনার প্রোফাইল তথ্য ও ছবি সফলভাবে সংরক্ষিত হয়েছে!');
+      toast.success(t('settings.profileSavedToast'));
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || 'প্রোফাইল আপডেট করতে সমস্যা হয়েছে');
+      toast.error(err?.message || t('settings.profileSaveError'));
     } finally {
       setIsUpdatingProfile(false);
     }
@@ -370,9 +370,9 @@ export default function SettingsPage() {
         window.dispatchEvent(new CustomEvent('waivePinUpdated', { detail: pinVal }));
       }
       setWaivePin(pinVal);
-      toast.success('বাকি মওকুফ সিকিউরিটি পাসওয়ার্ড সফলভাবে সংরক্ষিত হয়েছে!');
+      toast.success(t('settings.waivePinSavedToast'));
     } catch (err) {
-      toast.error('মওকুফ পাসওয়ার্ড সংরক্ষণ করা সম্ভব হয়নি');
+      toast.error(t('settings.waivePinSaveError'));
     } finally {
       setIsSavingWaivePin(false);
     }
@@ -388,9 +388,9 @@ export default function SettingsPage() {
       }
       await updateSettings({ commission_pin: pinVal });
       setCommissionPin(pinVal);
-      toast.success('কমিশন অনুমোদন পাসওয়ার্ড সফলভাবে সংরক্ষিত হয়েছে!');
+      toast.success(t('settings.commissionPinSavedToast'));
     } catch (err) {
-      toast.error('কমিশন পাসওয়ার্ড সংরক্ষণ করা সম্ভব হয়নি');
+      toast.error(t('settings.commissionPinSaveError'));
     } finally {
       setIsSavingPin(false);
     }
@@ -450,16 +450,19 @@ export default function SettingsPage() {
 
   const handleToggleUserActive = async (u: UserData) => {
     if (currentUser?.id === u.id) {
-      toast.error('আপনি নিজের একাউন্টের অ্যাক্সেস বন্ধ করতে পারবেন না');
+      toast.error(t('settings.cannotDeactivateSelf'));
       return;
     }
     const nextActive = u.is_active === false ? true : false;
     try {
       await api.auth.users.update(u.id, { is_active: nextActive });
-      toast.success(`"${u.full_name || u.email || u.username}"-এর অ্যাক্সেস ${nextActive ? 'সক্রিয় (Active)' : 'বন্ধ (Inactive)'} করা হয়েছে`);
+      toast.success(t('settings.userAccessUpdated', {
+        name: u.full_name || u.email || u.username,
+        status: nextActive ? t('settings.statusActiveLabel') : t('settings.statusInactiveLabel'),
+      }));
       fetchUsers();
     } catch (err: any) {
-      toast.error(err.message || 'অ্যাক্সেস স্ট্যাটাস পরিবর্তন করা সম্ভব হয়নি');
+      toast.error(err.message || t('settings.accessStatusChangeError'));
     }
   };
 
@@ -535,11 +538,11 @@ export default function SettingsPage() {
     const cleanUsername = formData.username.trim();
 
     if (!cleanEmail && !cleanUsername) {
-      toast.error('অনুগ্রহ করে অনুমোদিত জিমেইল (Gmail) অথবা ইউজারনেম দিন');
+      toast.error(t('settings.emailOrUsernameRequired'));
       return;
     }
     if (!editingUser && !formData.password.trim()) {
-      toast.error('অনুগ্রহ করে পাসওয়ার্ড দিন');
+      toast.error(t('settings.passwordRequired'));
       return;
     }
 
@@ -559,7 +562,7 @@ export default function SettingsPage() {
           payload.password = formData.password.trim();
         }
         await api.auth.users.update(editingUser.id, payload);
-        toast.success(`ব্যবহারকারী "${formData.full_name || cleanEmail || cleanUsername}" সফলভাবে আপডেট হয়েছে`);
+        toast.success(t('settings.userUpdatedToast', { name: formData.full_name || cleanEmail || cleanUsername }));
       } else {
         await api.auth.users.create({
           username: cleanUsername || cleanEmail.split('@')[0],
@@ -571,13 +574,13 @@ export default function SettingsPage() {
           avatar: formData.avatar,
           is_active: formData.is_active
         });
-        toast.success(`নতুন জিমেইল "${cleanEmail || cleanUsername}" সফলভাবে অনুমোদিত হয়েছে`);
+        toast.success(t('settings.userCreatedToast', { name: cleanEmail || cleanUsername }));
       }
       setIsUserModalOpen(false);
       fetchUsers();
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || 'ব্যবহারকারী সংরক্ষণ করতে সমস্যা হয়েছে');
+      toast.error(err.message || t('settings.userSaveError'));
     } finally {
       setIsSubmittingUser(false);
     }
@@ -585,20 +588,20 @@ export default function SettingsPage() {
 
   const handleDeleteUser = async (userId: number, userName: string) => {
     if (currentUser?.id === userId) {
-      toast.error('আপনি নিজের একাউন্ট ডিলিট করতে পারবেন না');
+      toast.error(t('settings.cannotDeleteSelf'));
       return;
     }
-    if (!confirm(`আপনি কি নিশ্চিতভাবে ব্যবহারকারী "${userName}" মুছে ফেলতে চান?`)) {
+    if (!confirm(t('settings.confirmDeleteUser', { name: userName }))) {
       return;
     }
 
     try {
       setDeletingUserId(userId);
       await api.auth.users.delete(userId);
-      toast.success('ব্যবহারকারী সফলভাবে মুছে ফেলা হয়েছে');
+      toast.success(t('settings.userDeletedToast'));
       fetchUsers();
     } catch (err: any) {
-      toast.error(err.message || 'ব্যবহারকারী মুছে ফেলতে সমস্যা হয়েছে');
+      toast.error(err.message || t('settings.userDeleteError'));
     } finally {
       setDeletingUserId(null);
     }
@@ -609,26 +612,26 @@ export default function SettingsPage() {
       case 'developer':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-900 border border-purple-200">
-            🛠️ ডেভেলপার
+            {t('settings.roleBadgeDeveloper')}
           </span>
         );
       case 'admin':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200">
-            👑 অ্যাডমিন (পূর্ণ ক্ষমতা)
+            {t('settings.roleBadgeAdmin')}
           </span>
         );
       case 'manager':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
-            💼 ম্যানেজার (লেনদেন ও বিক্রয়)
+            {t('settings.roleBadgeManager')}
           </span>
         );
       case 'staff':
       default:
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-900 border border-blue-200">
-            👔 স্টাফ (ভিউয়ার)
+            {t('settings.roleBadgeStaff')}
           </span>
         );
     }
@@ -636,16 +639,19 @@ export default function SettingsPage() {
 
   return (
     <Shell>
-      <div className="max-w-5xl mx-auto space-y-5 sm:space-y-8 font-bengali pb-12" data-no-bangla="true">
+      <div className={cn('max-w-5xl mx-auto space-y-5 sm:space-y-8 pb-12', isEn ? 'font-sans' : 'font-bengali')} data-no-bangla="true">
         <div>
           <h2 className="text-xl sm:text-3xl font-black text-slate-900 flex items-center gap-2 sm:gap-2.5">
             <SettingsIcon className="w-6 h-6 sm:w-7 sm:h-7 text-indigo-600 shrink-0" />
-            অ্যাকাউন্ট ও প্রোফাইল সেটিংস
+            {t('settings.pageTitle')}
           </h2>
           <p className="text-slate-500 text-xs sm:text-sm font-semibold mt-1">
-            ব্যক্তিগত প্রোফাইল তথ্য, ছবি এবং নিরাপত্তা নিয়ন্ত্রণ
+            {t('settings.pageSubtitle')}
           </p>
         </div>
+
+        {/* 0. LANGUAGE & LOCALIZATION CARD (ACCESSIBLE TO ALL ROLES) */}
+        <LanguageSettingsCard isAdmin={isAdmin} />
 
         {/* 1. MY PROFILE SETTINGS CARD (ACCESSIBLE TO ADMIN, MANAGER, STAFF, DEVELOPER) */}
         <Card className="border-slate-200 shadow-sm rounded-3xl overflow-hidden bg-white">
@@ -654,10 +660,10 @@ export default function SettingsPage() {
               <div>
                 <CardTitle className="flex items-center gap-2.5 text-lg font-black text-slate-900">
                   <User className="w-5 h-5 text-indigo-600" />
-                  আমার প্রোফাইল সেটিংস (My Profile)
+                  {t('settings.profileCardTitle')}
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500 font-semibold mt-0.5">
-                  আপনার ছবি (Avatar), নাম, যোগাযোগ তথ্য এবং লগইন পাসওয়ার্ড হালনাগাদ করুন
+                  {t('settings.profileCardDesc')}
                 </CardDescription>
               </div>
 
@@ -682,7 +688,7 @@ export default function SettingsPage() {
                     ) : (
                       <div className="flex flex-col items-center justify-center text-slate-400">
                         <User className="w-10 h-10 stroke-[1.5]" />
-                        <span className="text-[10px] font-bold mt-1 text-slate-400">ছবি নেই</span>
+                        <span className="text-[10px] font-bold mt-1 text-slate-400">{t('settings.noPhoto')}</span>
                       </div>
                     )}
                   </div>
@@ -690,7 +696,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 cursor-pointer"
-                    title="ছবি পরিবর্তন করুন"
+                    title={t('settings.changePhotoTitle')}
                   >
                     <Camera className="w-4 h-4" />
                   </button>
@@ -706,13 +712,13 @@ export default function SettingsPage() {
                 <div className="space-y-2 text-center sm:text-left flex-1">
                   <div>
                     <h3 className="text-base font-black text-slate-900 flex items-center justify-center sm:justify-start gap-2">
-                      <span>{profileName || currentUser?.username || 'ইউজার প্রোফাইল'}</span>
+                      <span>{profileName || currentUser?.username || t('settings.userProfileFallback')}</span>
                       {currentUser?.username && (
                         <span className="text-xs font-mono font-bold text-slate-500">@{currentUser.username}</span>
                       )}
                     </h3>
                     <p className="text-xs text-slate-500 font-medium mt-0.5">
-                      এখানে আপনার প্রোফাইল ছবি যুক্ত করুন যা সিস্টেমের উপরে ও কর্মীর তালিকায় প্রদর্শিত হবে।
+                      {t('settings.avatarHelperText')}
                     </p>
                   </div>
 
@@ -725,7 +731,7 @@ export default function SettingsPage() {
                       className="rounded-xl text-xs font-bold gap-1.5 h-8 border-indigo-200 text-indigo-700 hover:bg-indigo-50 cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>ছবি আপলোড করুন</span>
+                      <span>{t('settings.uploadPhotoBtn')}</span>
                     </Button>
 
                     {profileAvatar && (
@@ -737,7 +743,7 @@ export default function SettingsPage() {
                         className="rounded-xl text-xs font-bold gap-1.5 h-8 text-rose-600 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        <span>ছবি মুছে ফেলুন</span>
+                        <span>{t('settings.removePhotoBtn')}</span>
                       </Button>
                     )}
                   </div>
@@ -749,12 +755,12 @@ export default function SettingsPage() {
                 <div className="space-y-1.5">
                   <Label className="font-bold text-xs text-slate-700 flex items-center gap-1.5">
                     <User className="w-3.5 h-3.5 text-slate-500" />
-                    <span>পূর্ণ নাম (Full Name)</span>
+                    <span>{t('settings.fullNameLabel')}</span>
                   </Label>
                   <Input
                     value={profileName}
                     onChange={(e) => setProfileName(e.target.value)}
-                    placeholder="আপনার পূর্ণ নাম দিন"
+                    placeholder={t('settings.fullNamePlaceholder')}
                     data-no-bangla="true"
                     className="font-bold rounded-xl no-bangla"
                   />
@@ -763,7 +769,7 @@ export default function SettingsPage() {
                 <div className="space-y-1.5">
                   <Label className="font-bold text-xs text-slate-700 flex items-center gap-1.5">
                     <Phone className="w-3.5 h-3.5 text-slate-500" />
-                    <span>মোবাইল নম্বর</span>
+                    <span>{t('settings.mobileLabel')}</span>
                   </Label>
                   <Input
                     value={profilePhone}
@@ -777,7 +783,7 @@ export default function SettingsPage() {
                 <div className="space-y-1.5">
                   <Label className="font-bold text-xs text-slate-700 flex items-center gap-1.5">
                     <Mail className="w-3.5 h-3.5 text-slate-500" />
-                    <span>জিমেইল / ইমেইল ঠিকানা</span>
+                    <span>{t('settings.emailLabel')}</span>
                   </Label>
                   <Input
                     type="email"
@@ -793,7 +799,7 @@ export default function SettingsPage() {
                 <div className="space-y-1.5">
                   <Label className="font-bold text-xs text-slate-700 flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-slate-500" />
-                    <span>ইউজারনেম (স্বয়ংক্রিয়)</span>
+                    <span>{t('settings.usernameAutoLabel')}</span>
                   </Label>
                   <Input
                     value={currentUser?.username || ''}
@@ -809,17 +815,17 @@ export default function SettingsPage() {
                 <div className="flex items-center justify-between">
                   <Label className="font-black text-xs text-amber-950 flex items-center gap-1.5">
                     <KeyRound className="w-4 h-4 text-amber-600" />
-                    লগইন পাসওয়ার্ড পরিবর্তন (English Password)
+                    {t('settings.changePasswordTitle')}
                   </Label>
                   <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
-                    পাসওয়ার্ড না বদলালে খালি রাখুন
+                    {t('settings.leaveBlankHint')}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
                   <div className="space-y-1.5">
                     <Label className="font-bold text-xs text-slate-700 flex items-center justify-between">
-                      <span>নতুন পাসওয়ার্ড (New Password)</span>
+                      <span>{t('settings.newPasswordLabel')}</span>
                       <span className="text-[10px] text-slate-400 font-normal">English (EN)</span>
                     </Label>
                     <div className="relative">
@@ -827,7 +833,7 @@ export default function SettingsPage() {
                         type={showProfilePassword ? "text" : "password"}
                         value={profileNewPassword}
                         onChange={(e) => setProfileNewPassword(e.target.value)}
-                        placeholder="নতুন পাসওয়ার্ড দিন..."
+                        placeholder={t('settings.newPasswordPlaceholder')}
                         data-no-bangla="true"
                         name="password"
                         autoComplete="new-password"
@@ -837,7 +843,7 @@ export default function SettingsPage() {
                         type="button"
                         onClick={() => setShowProfilePassword(!showProfilePassword)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                        title={showProfilePassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                        title={showProfilePassword ? t('settings.hidePasswordTitle') : t('settings.showPasswordTitle')}
                       >
                         {showProfilePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -846,14 +852,14 @@ export default function SettingsPage() {
 
                   <div className="space-y-1.5">
                     <Label className="font-bold text-xs text-slate-700 flex items-center justify-between">
-                      <span>পাসওয়ার্ড নিশ্চিত করুন</span>
+                      <span>{t('settings.confirmPasswordLabel')}</span>
                       <span className="text-[10px] text-slate-400 font-normal">English (EN)</span>
                     </Label>
                     <Input
                       type={showProfilePassword ? "text" : "password"}
                       value={profileConfirmPassword}
                       onChange={(e) => setProfileConfirmPassword(e.target.value)}
-                      placeholder="পাসওয়ার্ড পুনরায় লিখুন..."
+                      placeholder={t('settings.confirmPasswordPlaceholder')}
                       data-no-bangla="true"
                       name="password"
                       autoComplete="new-password"
@@ -871,7 +877,7 @@ export default function SettingsPage() {
                   className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-7 h-10 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{isUpdatingProfile ? 'সংরক্ষণ হচ্ছে...' : 'প্রোফাইল আপডেট করুন'}</span>
+                  <span>{isUpdatingProfile ? t('settings.savingText') : t('settings.updateProfileBtn')}</span>
                 </Button>
               </div>
 
@@ -888,9 +894,9 @@ export default function SettingsPage() {
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-black text-slate-800">দোকান / প্রতিষ্ঠানের তথ্য</CardTitle>
+                  <CardTitle className="text-base font-black text-slate-800">{t('settings.shopInfoTitle')}</CardTitle>
                   <CardDescription className="text-xs text-slate-600 font-medium">
-                    এখান থেকে দোকানের নাম পরিবর্তন করলে পুরো সফটওয়্যার (সাইডবার, লগইন, ইনভয়েস, মেমো ও রিপোর্ট)-এ স্বয়ংক্রিয়ভাবে পরিবর্তন হবে।
+                    {t('settings.shopCardDesc')}
                   </CardDescription>
                 </div>
               </div>
@@ -899,26 +905,26 @@ export default function SettingsPage() {
               <form onSubmit={handleSaveShopSettings} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-700">দোকানের / প্রতিষ্ঠানের নাম <span className="text-rose-500">*</span></Label>
+                    <Label className="font-bold text-xs text-slate-700">{t('settings.shopNameLabel')} <span className="text-rose-500">*</span></Label>
                     <Input
                       value={shopBusinessName}
                       onChange={(e) => setShopDraft(prev => ({ ...prev, business_name: e.target.value }))}
-                      placeholder="যেমন: HTS GHOR"
+                      placeholder={t('settings.shopNamePlaceholder')}
                       required
                       className="font-bold rounded-xl bg-slate-50/60"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-700">মোবাইল / ফোন নম্বর</Label>
+                    <Label className="font-bold text-xs text-slate-700">{t('settings.shopPhoneLabel')}</Label>
                     <Input
                       value={shopPhone}
                       onChange={(e) => setShopDraft(prev => ({ ...prev, phone: e.target.value }))}
-                      placeholder="০১৭০০-০০০০০০"
+                      placeholder={formatDigits('01700-000000')}
                       className="font-bold rounded-xl bg-slate-50/60"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-700">ইমেইল</Label>
+                    <Label className="font-bold text-xs text-slate-700">{t('settings.shopEmailLabel')}</Label>
                     <Input
                       type="email"
                       value={shopEmail}
@@ -929,21 +935,21 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-700">ঠিকানা</Label>
+                    <Label className="font-bold text-xs text-slate-700">{t('settings.shopAddressLabel')}</Label>
                     <Input
                       value={shopAddress}
                       onChange={(e) => setShopDraft(prev => ({ ...prev, address: e.target.value }))}
-                      placeholder="দোকানের ঠিকানা লিখুন..."
+                      placeholder={t('settings.shopAddressPlaceholder')}
                       className="font-medium rounded-xl bg-slate-50/60"
                     />
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="font-bold text-xs text-slate-700">রসিদ / মেমোর ফুটার বার্তা</Label>
+                  <Label className="font-bold text-xs text-slate-700">{t('settings.receiptFooterLabel')}</Label>
                   <Input
                     value={shopReceiptFooter}
                     onChange={(e) => setShopDraft(prev => ({ ...prev, receipt_footer: e.target.value }))}
-                    placeholder="ধন্যবাদ, আবার আসবেন!"
+                    placeholder={t('settings.receiptFooterPlaceholder')}
                     className="font-medium rounded-xl bg-slate-50/60"
                   />
                 </div>
@@ -954,7 +960,7 @@ export default function SettingsPage() {
                     className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-7 h-10 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{isSavingShop ? 'সংরক্ষণ হচ্ছে...' : 'দোকানের তথ্য সেভ করুন'}</span>
+                    <span>{isSavingShop ? t('settings.savingText') : t('settings.saveShopBtn')}</span>
                   </Button>
                 </div>
               </form>
@@ -969,7 +975,7 @@ export default function SettingsPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <CardTitle className="flex items-center gap-2 text-base font-black text-slate-900">
                   <Calculator className="w-5 h-5 text-indigo-600" />
-                  ওয়েটেড এভারেজ কস্ট (গড় ক্রয়মূল্য) সিস্টেম
+                  {t('settings.wacCardTitle')}
                 </CardTitle>
                 <button
                   type="button"
@@ -983,16 +989,14 @@ export default function SettingsPage() {
                   )}
                 >
                   {isSavingWac
-                    ? 'আপডেট হচ্ছে...'
+                    ? t('settings.updatingText')
                     : wacEnabled
-                      ? '✓ অটো গড় ক্রয়মূল্য চালু আছে (ON)'
-                      : 'ম্যানুয়াল ক্রয়মূল্য মোড (OFF)'}
+                      ? t('settings.wacOnBadge')
+                      : t('settings.wacOffBadge')}
                 </button>
               </div>
               <CardDescription className="text-xs text-slate-600 font-semibold mt-1">
-                {wacEnabled
-                  ? 'চালু আছে: প্রতি ক্রয় চালানে (এবং এডিট/ডিলিটে) আগের স্টকের সাথে সমন্বয় করে পণ্যের গড় ক্রয়মূল্য স্বয়ংক্রিয়ভাবে হিসাব হবে।'
-                  : 'বন্ধ আছে: ক্রয় চালান কাটলে, এডিট বা ডিলিট করলে পণ্যের ক্রয়মূল্য স্বয়ংক্রিয়ভাবে বদলাবে না — ইনভেন্টরি থেকে ম্যানুয়ালি ক্রয়মূল্য সেট/এডিট করতে পারবেন (স্টক আগের মতোই অটো আপডেট হবে)।'}
+                {wacEnabled ? t('settings.wacOnDesc') : t('settings.wacOffDesc')}
               </CardDescription>
             </CardHeader>
           </Card>
@@ -1005,7 +1009,7 @@ export default function SettingsPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-2 text-base font-black text-slate-900">
                   <MessageSquare className="w-5 h-5 text-sky-600" />
-                  অটো কাস্টমার SMS সেটিংস (ইনভয়েস হলেই মেসেজ)
+                  {t('settings.smsCardTitle')}
                 </CardTitle>
                 <button
                   type="button"
@@ -1017,18 +1021,18 @@ export default function SettingsPage() {
                       : "bg-slate-100 text-slate-600 border-slate-300"
                   )}
                 >
-                  {smsEnabled ? '✓ অটো SMS চালু আছে' : 'অটো SMS বন্ধ'}
+                  {smsEnabled ? t('settings.smsOnBadge') : t('settings.smsOffBadge')}
                 </button>
               </div>
               <CardDescription className="text-xs text-slate-500 font-semibold mt-0.5">
-                নতুন বিক্রয় ইনভয়েস বা পেমেন্ট গ্রহণ (বাকি আদায়) হলেই কাস্টমারের সেভ করা মোবাইল নম্বরে অটোমেটিক SMS চলে যাবে।
+                {t('settings.smsCardDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-6">
               <form onSubmit={handleSaveSmsSettings} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-700">SMS গেটওয়ে প্রোভাইডার</Label>
+                    <Label className="font-bold text-xs text-slate-700">{t('settings.smsProviderLabel')}</Label>
                     <select
                       value={smsProvider}
                       onChange={(e) => setSmsDraft(prev => ({ ...prev, sms_provider: e.target.value }))}
@@ -1042,21 +1046,21 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-700">API Key / Token</Label>
+                    <Label className="font-bold text-xs text-slate-700">{t('settings.smsApiKeyLabel')}</Label>
                     <Input
                       value={smsApiKey}
                       onChange={(e) => setSmsDraft(prev => ({ ...prev, sms_api_key: e.target.value }))}
-                      placeholder="আপনার SMS API Key লিখুন..."
+                      placeholder={t('settings.smsApiKeyPlaceholder')}
                       className="font-mono text-xs rounded-xl bg-slate-50/60"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="font-bold text-xs text-slate-700">Sender ID (ঐচ্ছিক)</Label>
+                    <Label className="font-bold text-xs text-slate-700">{t('settings.smsSenderIdLabel')}</Label>
                     <Input
                       value={smsSenderId}
                       onChange={(e) => setSmsDraft(prev => ({ ...prev, sms_sender_id: e.target.value }))}
-                      placeholder="যেমন: 8809617613541 বা HTS GHOR"
+                      placeholder={t('settings.smsSenderIdPlaceholder')}
                       className="font-mono text-xs rounded-xl bg-slate-50/60"
                     />
                   </div>
@@ -1065,7 +1069,7 @@ export default function SettingsPage() {
                 {smsProvider === 'custom_webhook' && (
                   <div className="space-y-1.5">
                     <Label className="font-bold text-xs text-slate-700">
-                      Custom Webhook URL (প্লেসহোল্ডার: {'{phone}'}, {'{message}'}, {'{api_key}'}, {'{sender_id}'})
+                      {t('settings.smsWebhookLabel')}
                     </Label>
                     <Input
                       value={smsCustomUrl}
@@ -1078,7 +1082,7 @@ export default function SettingsPage() {
 
                 <div className="space-y-1.5">
                   <Label className="font-bold text-xs text-slate-700">
-                    ইনভয়েস মেসেজ টেমপ্লেট (প্লেসহোল্ডার: {'{customer_name}'}, {'{shop_name}'}, {'{invoice_no}'}, {'{items}'}, {'{total}'}, {'{paid}'}, {'{due}'}, {'{total_due}'})
+                    {t('settings.smsTemplateLabel')}
                   </Label>
                   <textarea
                     rows={3}
@@ -1093,7 +1097,7 @@ export default function SettingsPage() {
                     <Input
                       value={testSmsPhone}
                       onChange={(e) => setTestSmsPhone(e.target.value)}
-                      placeholder="টেস্ট নম্বর (যেমন: 017XXXXXXXX)"
+                      placeholder={t('settings.testPhonePlaceholder')}
                       className="font-mono text-xs rounded-xl bg-slate-50/60 h-9"
                     />
                     <Button
@@ -1103,7 +1107,7 @@ export default function SettingsPage() {
                       onClick={handleSendTestSms}
                       className="h-9 px-3 rounded-xl text-xs font-bold border-sky-300 text-sky-800 hover:bg-sky-50 shrink-0 cursor-pointer"
                     >
-                      {isTestingSms ? 'পাঠানো হচ্ছে...' : 'টেস্ট SMS'}
+                      {isTestingSms ? t('settings.sendingText') : t('settings.testSmsBtn')}
                     </Button>
                   </div>
 
@@ -1113,7 +1117,7 @@ export default function SettingsPage() {
                     className="bg-sky-600 hover:bg-sky-700 text-white font-bold px-6 h-10 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{isSavingSms ? 'সংরক্ষণ হচ্ছে...' : 'SMS সেটিংস সেভ করুন'}</span>
+                    <span>{isSavingSms ? t('settings.savingText') : t('settings.saveSmsBtn')}</span>
                   </Button>
                 </div>
               </form>
@@ -1128,33 +1132,33 @@ export default function SettingsPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                 <CardTitle className="flex items-center gap-2 text-base font-black text-slate-900">
                   <Users className="w-5 h-5 text-emerald-600" />
-                  পার্টনার ম্যানেজমেন্ট (মূলধন অংশীদার)
+                  {t('settings.partnersCardTitle')}
                 </CardTitle>
                 <span className="text-[10px] font-mono font-bold bg-white text-emerald-900 px-2.5 py-0.5 rounded-full border border-emerald-300 self-start sm:self-auto">
-                  মোট পার্টনার: {partners.length} জন
+                  {t('settings.totalPartnersBadge', { count: formatDigits(partners.length) })}
                 </span>
               </div>
               <CardDescription className="text-xs text-slate-500 font-semibold mt-0.5">
-                টাকা যোগ ফর্মে &quot;মালিকের মূলধন যোগ&quot; সিলেক্ট করলে এখান থেকে যোগ করা পার্টনারদের তালিকা ড্রপডাউনে দেখাবে
+                {t('settings.partnersCardDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-6 space-y-5">
               <form onSubmit={handleAddPartner} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                 <div className="md:col-span-5 space-y-1.5">
-                  <Label className="font-bold text-xs text-slate-700">পার্টনারের নাম *</Label>
+                  <Label className="font-bold text-xs text-slate-700">{t('settings.partnerNameLabel')}</Label>
                   <Input
                     value={partnerName}
                     onChange={(e) => setPartnerName(e.target.value)}
-                    placeholder="যেমন: মোঃ রহিম উদ্দিন"
+                    placeholder={t('settings.partnerNamePlaceholder')}
                     className="h-10 rounded-xl border-slate-200 font-semibold"
                   />
                 </div>
                 <div className="md:col-span-4 space-y-1.5">
-                  <Label className="font-bold text-xs text-slate-700">মোবাইল নম্বর *</Label>
+                  <Label className="font-bold text-xs text-slate-700">{t('settings.partnerPhoneLabel')}</Label>
                   <Input
                     value={partnerPhone}
                     onChange={(e) => setPartnerPhone(e.target.value)}
-                    placeholder="যেমন: 017XXXXXXXX"
+                    placeholder={t('settings.partnerPhonePlaceholder')}
                     className="h-10 rounded-xl border-slate-200 font-semibold"
                   />
                 </div>
@@ -1165,7 +1169,7 @@ export default function SettingsPage() {
                     className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl gap-1.5 cursor-pointer"
                   >
                     <UserPlus className="w-4 h-4" />
-                    <span>{isSavingPartner ? 'যোগ হচ্ছে...' : 'পার্টনার যোগ করুন'}</span>
+                    <span>{isSavingPartner ? t('settings.addingText') : t('settings.addPartnerBtn')}</span>
                   </Button>
                 </div>
               </form>
@@ -1175,28 +1179,28 @@ export default function SettingsPage() {
                   <TableHeader className="bg-slate-50">
                     <TableRow className="text-xs">
                       <TableHead className="font-black text-slate-600 w-12 text-center">#</TableHead>
-                      <TableHead className="font-black text-slate-600">পার্টনারের নাম</TableHead>
-                      <TableHead className="font-black text-slate-600">মোবাইল নম্বর</TableHead>
-                      <TableHead className="font-black text-slate-600 text-right w-24">অ্যাকশন</TableHead>
+                      <TableHead className="font-black text-slate-600">{t('settings.thPartnerName')}</TableHead>
+                      <TableHead className="font-black text-slate-600">{t('settings.thMobile')}</TableHead>
+                      <TableHead className="font-black text-slate-600 text-right w-24">{t('settings.thAction')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {partnersLoading ? (
                       <TableRow>
                         <TableCell colSpan={4} className="text-center py-6 text-xs text-slate-400 font-semibold">
-                          পার্টনার তালিকা লোড হচ্ছে...
+                          {t('settings.loadingPartners')}
                         </TableCell>
                       </TableRow>
                     ) : partners.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={4} className="text-center py-6 text-xs text-slate-400 font-semibold">
-                          এখনো কোনো পার্টনার যোগ করা হয়নি। উপর থেকে নাম ও মোবাইল নম্বর দিয়ে যোগ করুন।
+                          {t('settings.noPartners')}
                         </TableCell>
                       </TableRow>
                     ) : (
                       partners.map((p, idx) => (
                         <TableRow key={p.id || idx} className="text-xs">
-                          <TableCell className="text-center font-bold text-slate-400">{idx + 1}</TableCell>
+                          <TableCell className="text-center font-bold text-slate-400">{formatDigits(idx + 1)}</TableCell>
                           <TableCell className="font-bold text-slate-900">{p.name}</TableCell>
                           <TableCell className="font-mono font-semibold text-slate-600">{p.phone}</TableCell>
                           <TableCell className="text-right">
@@ -1206,7 +1210,7 @@ export default function SettingsPage() {
                               size="sm"
                               onClick={() => handleDeletePartner(p)}
                               className="h-8 px-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
-                              title="পার্টনার মুছুন"
+                              title={t('settings.deletePartnerTitle')}
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>
@@ -1228,20 +1232,20 @@ export default function SettingsPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                 <CardTitle className="flex items-center gap-2 text-base font-black text-slate-900">
                   <Lock className="w-5 h-5 text-amber-600" />
-                  কমিশন অনুমোদন পাসওয়ার্ড (Commission Approval Password)
+                  {t('settings.commissionPinTitle')}
                 </CardTitle>
                 <span className="text-[10px] font-mono font-bold bg-white text-amber-900 px-2.5 py-0.5 rounded-full border border-amber-300 self-start sm:self-auto">
-                  পেন্ডিং কমিশন সিকিউরিটি
+                  {t('settings.commissionPinBadge')}
                 </span>
               </div>
               <CardDescription className="text-xs text-slate-500 font-semibold mt-0.5">
-                রিপোর্ট পেজ থেকে পেন্ডিং কমিশন কনফার্ম / অ্যাপ্রুভ করার সময় এই সিকিউরিটি পিনটি আবশ্যক হবে (ডিফল্ট: 1234)
+                {t('settings.commissionPinDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-6 space-y-4">
               <div className="max-w-md space-y-2">
                 <Label className="font-bold text-xs text-slate-700 flex items-center justify-between">
-                  <span>সিকিউরিটি পাসওয়ার্ড / পিন কোড</span>
+                  <span>{t('settings.securityPinLabel')}</span>
                   <span className="text-[10px] text-slate-400 font-normal">English (EN)</span>
                 </Label>
                 <div className="relative">
@@ -1249,7 +1253,7 @@ export default function SettingsPage() {
                     type={showCommissionPin ? "text" : "password"}
                     value={commissionPin}
                     onChange={(e) => setCommissionPin(e.target.value)}
-                    placeholder="পাসওয়ার্ড লিখুন (যেমন: 1234)"
+                    placeholder={t('settings.pinPlaceholder')}
                     data-no-bangla="true"
                     name="pin"
                     autoComplete="off"
@@ -1259,13 +1263,13 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => setShowCommissionPin(!showCommissionPin)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                    title={showCommissionPin ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                    title={showCommissionPin ? t('settings.hidePasswordTitle') : t('settings.showPasswordTitle')}
                   >
                     {showCommissionPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
                 <p className="text-[11px] text-slate-500 font-medium">
-                  পাসওয়ার্ড পরিবর্তন করার পর নিচের বাটনে চাপ দিয়ে সংরক্ষণ করুন।
+                  {t('settings.pinSaveHint')}
                 </p>
               </div>
 
@@ -1276,7 +1280,7 @@ export default function SettingsPage() {
                   disabled={isSavingPin}
                   className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-6 h-10 rounded-xl shadow-xs cursor-pointer"
                 >
-                  {isSavingPin ? 'সংরক্ষণ হচ্ছে...' : 'কমিশন পাসওয়ার্ড সেভ করুন'}
+                  {isSavingPin ? t('settings.savingText') : t('settings.saveCommissionPinBtn')}
                 </Button>
               </div>
             </CardContent>
@@ -1290,20 +1294,20 @@ export default function SettingsPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                 <CardTitle className="flex items-center gap-2 text-base font-black text-slate-900">
                   <ShieldAlert className="w-5 h-5 text-rose-600" />
-                  বাকি মওকুফ অনুমোদন পাসওয়ার্ড (Dues Waive Password)
+                  {t('settings.waivePinTitle')}
                 </CardTitle>
                 <span className="text-[10px] font-mono font-bold bg-white text-rose-900 px-2.5 py-0.5 rounded-full border border-rose-300 self-start sm:self-auto">
-                  বাকি মওকুফ সিকিউরিটি
+                  {t('settings.waivePinBadge')}
                 </span>
               </div>
               <CardDescription className="text-xs text-slate-500 font-semibold mt-0.5">
-                বাকি কাস্টমার তালিকা বা গ্রাহক প্রোফাইল থেকে বকেয়া মওকুফ / রাইট-অফ করার সময় এই সিকিউরিটি পিনটি আবশ্যক হবে (ডিফল্ট: 1234)
+                {t('settings.waivePinDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-6 space-y-4">
               <div className="max-w-md space-y-2">
                 <Label className="font-bold text-xs text-slate-700 flex items-center justify-between">
-                  <span>মওকুফ সিকিউরিটি পাসওয়ার্ড / পিন কোড</span>
+                  <span>{t('settings.waivePinLabel')}</span>
                   <span className="text-[10px] text-slate-400 font-normal">English (EN)</span>
                 </Label>
                 <div className="relative">
@@ -1311,7 +1315,7 @@ export default function SettingsPage() {
                     type={showWaivePin ? "text" : "password"}
                     value={waivePin}
                     onChange={(e) => setWaivePin(e.target.value)}
-                    placeholder="পাসওয়ার্ড লিখুন (যেমন: 1234)"
+                    placeholder={t('settings.pinPlaceholder')}
                     data-no-bangla="true"
                     name="pin"
                     autoComplete="off"
@@ -1321,13 +1325,13 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => setShowWaivePin(!showWaivePin)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                    title={showWaivePin ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                    title={showWaivePin ? t('settings.hidePasswordTitle') : t('settings.showPasswordTitle')}
                   >
                     {showWaivePin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
                 <p className="text-[11px] text-slate-500 font-medium">
-                  পাসওয়ার্ড পরিবর্তন করার পর নিচের বাটনে চাপ দিয়ে সংরক্ষণ করুন।
+                  {t('settings.pinSaveHint')}
                 </p>
               </div>
 
@@ -1338,7 +1342,7 @@ export default function SettingsPage() {
                   disabled={isSavingWaivePin}
                   className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-6 h-10 rounded-xl shadow-xs cursor-pointer"
                 >
-                  {isSavingWaivePin ? 'সংরক্ষণ হচ্ছে...' : 'মওকুফ পাসওয়ার্ড সেভ করুন'}
+                  {isSavingWaivePin ? t('settings.savingText') : t('settings.saveWaivePinBtn')}
                 </Button>
               </div>
             </CardContent>
@@ -1352,10 +1356,10 @@ export default function SettingsPage() {
               <div>
                 <CardTitle className="flex items-center gap-2 text-base font-black text-slate-800">
                   <Users className="w-5 h-5 text-blue-600" />
-                  জিমেইল অ্যাক্সেস ও ব্যবহারকারী ব্যবস্থাপনা (Gmail Access & User Roles)
+                  {t('settings.gmailUsersCardTitle')}
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500 font-semibold mt-0.5">
-                  সিস্টেমে প্রবেশের জন্য কর্মীদের জিমেইল অ্যাড্রেসে অনুমতি (অ্যাক্সেস) দিন এবং কে কোন ক্ষমতায় কাজ করতে পারবে তা নির্ধারণ করুন
+                  {t('settings.gmailUsersCardDesc')}
                 </CardDescription>
               </div>
 
@@ -1364,7 +1368,7 @@ export default function SettingsPage() {
                 className="bg-blue-600 hover:bg-blue-700 text-white font-bold h-9 px-4 rounded-xl text-xs flex items-center gap-1.5 shadow-xs shrink-0 cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" />
-                <span>+ নতুন জিমেইলে অ্যাক্সেস দিন</span>
+                <span>{t('settings.addGmailAccessBtn')}</span>
               </Button>
             </CardHeader>
 
@@ -1372,11 +1376,11 @@ export default function SettingsPage() {
             <div className="md:hidden divide-y divide-slate-100">
               {usersLoading ? (
                 <div className="py-10 text-center text-slate-400 font-bold text-xs">
-                  ব্যবহারকারীদের তালিকা লোড হচ্ছে...
+                  {t('settings.loadingUsers')}
                 </div>
               ) : usersList.length === 0 ? (
                 <div className="py-10 text-center text-slate-400 font-bold text-xs">
-                  কোনো অনুমোদিত জিমেইল বা ব্যবহারকারী পাওয়া যায়নি
+                  {t('settings.noUsersFound')}
                 </div>
               ) : (
                 usersList.map((u) => {
@@ -1400,7 +1404,7 @@ export default function SettingsPage() {
                             <p className="font-black text-slate-900 text-xs flex items-center gap-1.5 flex-wrap">
                               <span className="truncate">{u.full_name || u.username}</span>
                               {currentUser?.id === u.id && (
-                                <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold">আপনি</span>
+                                <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold">{t('settings.youBadge')}</span>
                               )}
                             </p>
                             <p className="text-[11px] text-indigo-600 font-mono font-bold truncate mt-0.5">
@@ -1446,7 +1450,7 @@ export default function SettingsPage() {
                           )}
                         >
                           <span className={cn("w-1.5 h-1.5 rounded-full", isActive ? "bg-emerald-500" : "bg-rose-500")} />
-                          <span>{isActive ? 'সক্রিয়' : 'বন্ধ'}</span>
+                          <span>{isActive ? t('settings.statusActiveShort') : t('settings.statusInactiveShort')}</span>
                         </button>
                       </div>
                     </div>
@@ -1459,24 +1463,24 @@ export default function SettingsPage() {
               <Table>
                 <TableHeader className="bg-slate-50">
                   <TableRow>
-                    <TableHead className="font-bold text-slate-600 text-xs py-3 px-6">ব্যবহারকারী ও জিমেইল</TableHead>
-                    <TableHead className="font-bold text-slate-600 text-xs py-3 px-4">প্রদত্ত অ্যাক্সেস (Role)</TableHead>
-                    <TableHead className="font-bold text-slate-600 text-xs py-3 px-4 text-center">অ্যাক্সেস স্ট্যাটাস</TableHead>
-                    <TableHead className="font-bold text-slate-600 text-xs py-3 px-4">মোবাইল নম্বর</TableHead>
-                    <TableHead className="font-bold text-slate-600 text-xs py-3 px-6 text-right">অ্যাকশন</TableHead>
+                    <TableHead className="font-bold text-slate-600 text-xs py-3 px-6">{t('settings.thUserGmail')}</TableHead>
+                    <TableHead className="font-bold text-slate-600 text-xs py-3 px-4">{t('settings.thAssignedRole')}</TableHead>
+                    <TableHead className="font-bold text-slate-600 text-xs py-3 px-4 text-center">{t('settings.thAccessStatus')}</TableHead>
+                    <TableHead className="font-bold text-slate-600 text-xs py-3 px-4">{t('settings.thMobile')}</TableHead>
+                    <TableHead className="font-bold text-slate-600 text-xs py-3 px-6 text-right">{t('settings.thAction')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="divide-y divide-slate-100 text-xs font-semibold">
                   {usersLoading ? (
                     <TableRow>
                       <TableCell colSpan={5} className="py-12 text-center text-slate-400 font-bold">
-                        ব্যবহারকারীদের তালিকা লোড হচ্ছে...
+                        {t('settings.loadingUsers')}
                       </TableCell>
                     </TableRow>
                   ) : usersList.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} className="py-12 text-center text-slate-400 font-bold">
-                        কোনো অনুমোদিত জিমেইল বা ব্যবহারকারী পাওয়া যায়নি
+                        {t('settings.noUsersFound')}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -1501,7 +1505,7 @@ export default function SettingsPage() {
                                 <p className="font-black text-slate-900 text-xs flex items-center gap-1.5">
                                   <span>{u.full_name || u.username}</span>
                                   {currentUser?.id === u.id && (
-                                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold">আপনি</span>
+                                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold">{t('settings.youBadge')}</span>
                                   )}
                                 </p>
                                 {u.email ? (
@@ -1525,7 +1529,7 @@ export default function SettingsPage() {
                               type="button"
                               onClick={() => handleToggleUserActive(u)}
                               disabled={currentUser?.id === u.id}
-                              title={currentUser?.id === u.id ? 'নিজের অ্যাকাউন্ট বন্ধ করা যাবে না' : (isActive ? 'ক্লিক করে অ্যাক্সেস বন্ধ করুন' : 'ক্লিক করে অ্যাক্সেস চালু করুন')}
+                              title={currentUser?.id === u.id ? t('settings.cannotDisableSelfTitle') : (isActive ? t('settings.clickToDisableTitle') : t('settings.clickToEnableTitle'))}
                               className={cn(
                                 "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer select-none",
                                 isActive
@@ -1534,7 +1538,7 @@ export default function SettingsPage() {
                               )}
                             >
                               <span className={cn("w-1.5 h-1.5 rounded-full", isActive ? "bg-emerald-500" : "bg-rose-500")}></span>
-                              <span>{isActive ? 'সক্রিয় (Active)' : 'বন্ধ (Inactive)'}</span>
+                              <span>{isActive ? t('settings.statusActiveLabel') : t('settings.statusInactiveLabel')}</span>
                             </button>
                           </TableCell>
 
@@ -1549,7 +1553,7 @@ export default function SettingsPage() {
                                 variant="ghost"
                                 onClick={() => handleOpenEditUser(u)}
                                 className="h-8 w-8 p-0 rounded-lg hover:bg-blue-50 text-slate-600 hover:text-blue-600 cursor-pointer"
-                                title="তথ্য সম্পাদনা করুন"
+                                title={t('settings.editInfoTitle')}
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
                               </Button>
@@ -1561,7 +1565,7 @@ export default function SettingsPage() {
                                   onClick={() => handleDeleteUser(u.id, u.full_name || u.username)}
                                   disabled={deletingUserId === u.id}
                                   className="h-8 w-8 p-0 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
-                                  title="ব্যবহারকারী মুছে ফেলুন"
+                                  title={t('settings.deleteUserTitle')}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </Button>
@@ -1581,11 +1585,11 @@ export default function SettingsPage() {
 
       {/* USER ADD / EDIT MODAL */}
       <Dialog open={isUserModalOpen} onOpenChange={setIsUserModalOpen}>
-        <DialogContent className="max-w-md rounded-2xl p-6 bg-white font-bengali" data-no-bangla="true">
+        <DialogContent className={cn("max-w-md rounded-2xl p-6 bg-white", fontClass)} data-no-bangla="true">
           <DialogHeader>
             <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
               {editingUser ? <Edit2 className="w-5 h-5 text-blue-600" /> : <UserPlus className="w-5 h-5 text-blue-600" />}
-              <span>{editingUser ? 'জিমেইল অ্যাক্সেস ও তথ্য আপডেট করুন' : 'নতুন জিমেইলে সিস্টেম অ্যাক্সেস দিন'}</span>
+              <span>{editingUser ? t('settings.editUserModalTitle') : t('settings.addUserModalTitle')}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -1602,7 +1606,7 @@ export default function SettingsPage() {
                 )}
               </div>
               <div className="space-y-1 flex-1">
-                <span className="text-xs font-bold text-slate-700 block">প্রোফাইল ছবি (ঐচ্ছিক)</span>
+                <span className="text-xs font-bold text-slate-700 block">{t('settings.optionalPhotoLabel')}</span>
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
@@ -1612,7 +1616,7 @@ export default function SettingsPage() {
                     className="h-7 text-[11px] font-bold rounded-lg border-slate-200"
                   >
                     <Upload className="w-3 h-3 mr-1" />
-                    ছবি দিন
+                    {t('settings.selectPhotoBtn')}
                   </Button>
                   {formData.avatar && (
                     <Button
@@ -1622,7 +1626,7 @@ export default function SettingsPage() {
                       onClick={() => setFormData(prev => ({ ...prev, avatar: '' }))}
                       className="h-7 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
                     >
-                      মুছুন
+                      {t('settings.removeShortBtn')}
                     </Button>
                   )}
                 </div>
@@ -1638,7 +1642,7 @@ export default function SettingsPage() {
 
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                <span>অনুমোদিত জিমেইল ঠিকানা (Gmail Address) *</span>
+                <span>{t('settings.authorizedGmailLabel')}</span>
                 <span className="text-[10px] text-slate-400 font-normal">English (EN)</span>
               </Label>
               <Input
@@ -1654,36 +1658,36 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">কর্মীর পূর্ণ নাম (Full Name)</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('settings.staffFullNameLabel')}</Label>
               <Input
                 value={formData.full_name}
                 onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                placeholder="মোঃ আব্দুর রহিম / Rahim"
+                placeholder={t('settings.staffFullNamePlaceholder')}
                 data-no-bangla="true"
                 className="font-bold text-xs rounded-xl no-bangla"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">প্রদত্ত অ্যাক্সেস ক্ষমতা / ভূমিকা (Role) *</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('settings.assignedRoleLabel')}</Label>
               <Select
                 value={formData.role}
-                onValueChange={(val: any) => setFormData({ ...formData, role: val })}
+                onValueChange={(val: string | null) => { if (val === 'admin' || val === 'manager' || val === 'staff') setFormData({ ...formData, role: val }); }}
               >
                 <SelectTrigger className="font-bold text-xs rounded-xl h-10">
-                  <SelectValue placeholder="ভূমিকা নির্বাচন করুন" />
+                  <SelectValue placeholder={t('settings.selectRolePlaceholder')} />
                 </SelectTrigger>
-                <SelectContent className="font-bengali text-xs font-bold">
-                  <SelectItem value="admin">👑 অ্যাডমিন (Admin - পূর্ণ নিয়ন্ত্রণ ও সেটিংস)</SelectItem>
-                  <SelectItem value="manager">💼 ম্যানেজার (Manager - বিক্রয়, ক্রয় ও লেনদেন এন্ট্রি)</SelectItem>
-                  <SelectItem value="staff">👔 স্টাফ (Staff - শুধুমাত্র দেখার অনুমতি / View Only)</SelectItem>
+                <SelectContent className={cn(fontClass, "text-xs font-bold")}>
+                  <SelectItem value="admin">{t('settings.roleOptionAdmin')}</SelectItem>
+                  <SelectItem value="manager">{t('settings.roleOptionManager')}</SelectItem>
+                  <SelectItem value="staff">{t('settings.roleOptionStaff')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                <span>{editingUser ? 'নতুন পাসওয়ার্ড (পরিবর্তন না করতে চাইলে খালি রাখুন)' : 'পাসওয়ার্ড (Password) *'}</span>
+                <span>{editingUser ? t('settings.modalEditPasswordLabel') : t('settings.modalNewPasswordLabel')}</span>
                 <span className="text-[10px] text-slate-400 font-normal">English (EN)</span>
               </Label>
               <div className="relative">
@@ -1691,7 +1695,7 @@ export default function SettingsPage() {
                   type={showModalPassword ? "text" : "password"}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  placeholder={editingUser ? 'নতুন পাসওয়ার্ড দিন (ঐচ্ছিক)' : 'লগইন পাসওয়ার্ড দিন'}
+                  placeholder={editingUser ? t('settings.modalEditPasswordPlaceholder') : t('settings.modalNewPasswordPlaceholder')}
                   required={!editingUser}
                   data-no-bangla="true"
                   name="password"
@@ -1702,7 +1706,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={() => setShowModalPassword(!showModalPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  title={showModalPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                  title={showModalPassword ? t('settings.hidePasswordTitle') : t('settings.showPasswordTitle')}
                 >
                   {showModalPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -1711,7 +1715,7 @@ export default function SettingsPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">মোবাইল নম্বর (ঐচ্ছিক)</Label>
+                <Label className="text-xs font-bold text-slate-700">{t('settings.optionalMobileLabel')}</Label>
                 <Input
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -1723,13 +1727,13 @@ export default function SettingsPage() {
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                  <span>ইউজারনেম (Username)</span>
+                  <span>{t('settings.usernameLabel')}</span>
                   <span className="text-[10px] text-slate-400 font-normal">English (EN)</span>
                 </Label>
                 <Input
                   value={formData.username}
                   onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                  placeholder="স্বয়ংক্রিয় তৈরি হবে অথবা username"
+                  placeholder={t('settings.usernamePlaceholder')}
                   data-no-bangla="true"
                   name="username"
                   autoComplete="username"
@@ -1748,8 +1752,8 @@ export default function SettingsPage() {
                   className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
                 />
                 <div>
-                  <span className="font-bold text-xs text-slate-900 block">সিস্টেমে প্রবেশের অনুমতি চালু রাখুন (Active)</span>
-                  <span className="text-[11px] text-slate-500 font-medium">টিক চিহ্ন না দিলে এই জিমেইল দিয়ে সিস্টেমে লগইন করা যাবে না</span>
+                  <span className="font-bold text-xs text-slate-900 block">{t('settings.keepActiveTitle')}</span>
+                  <span className="text-[11px] text-slate-500 font-medium">{t('settings.keepActiveDesc')}</span>
                 </div>
               </label>
             </div>
@@ -1761,14 +1765,14 @@ export default function SettingsPage() {
                 onClick={() => setIsUserModalOpen(false)}
                 className="rounded-xl font-bold text-xs cursor-pointer"
               >
-                বাতিল
+                {t('settings.cancelBtn')}
               </Button>
               <Button
                 type="submit"
                 disabled={isSubmittingUser}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl cursor-pointer"
               >
-                {isSubmittingUser ? 'সংরক্ষণ হচ্ছে...' : editingUser ? 'আপডেট করুন' : 'অ্যাক্সেস প্রদান করুন'}
+                {isSubmittingUser ? t('settings.savingText') : editingUser ? t('settings.updateBtn') : t('settings.grantAccessBtn')}
               </Button>
             </DialogFooter>
           </form>

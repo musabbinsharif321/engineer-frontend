@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, X, ChevronDown, Check, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { toBengaliDigits, formatProductName } from '@/lib/bengaliUtils';
+import { formatDigits, formatProductName } from '@/lib/bengaliUtils';
+import { useTranslation } from '@/lib/languageContext';
 
 export interface ProductOption {
   id: string;
@@ -32,11 +33,13 @@ export function ProductSearchSelect({
   products,
   selectedProduct,
   onSelectProduct,
-  placeholder = 'পণ্যের নাম, ব্র্যান্ড বা কোড দিয়ে খুঁজুন...',
+  placeholder,
   className,
   disabled = false,
   onlyInStock = false,
 }: ProductSearchSelectProps) {
+  const { t, td, lang, isEn } = useTranslation();
+  const resolvedPlaceholder = placeholder || t('searchSelect.productPlaceholder');
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState<number>(0);
@@ -155,7 +158,7 @@ export function ProductSearchSelect({
   const isClient = typeof document !== 'undefined';
 
   return (
-    <div ref={containerRef} className={cn('relative w-full font-bengali', className)}>
+    <div ref={containerRef} className={cn('relative w-full', isEn ? 'font-sans' : 'font-bengali', className)}>
       {/* Search Input Box */}
       <div
         className={cn(
@@ -175,22 +178,22 @@ export function ProductSearchSelect({
                 <span className="text-slate-500 font-semibold">({selectedProduct.brand})</span>
               )}
               <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-1.5 py-0.5 rounded">
-                স্টক: {toBengaliDigits(selectedProduct.stock || 0)} {selectedProduct.unit || 'পিস'}
+                {t('searchSelect.stockLabel')} {formatDigits(selectedProduct.stock || 0, lang)} {td(selectedProduct.unit || 'পিস')}
               </span>
               {selectedProduct.buyPrice !== undefined && selectedProduct.buyPrice > 0 && (
                 <span className="bg-amber-100 text-amber-900 text-[10px] font-black px-1.5 py-0.5 rounded border border-amber-300">
-                  ক্রয়: ৳{toBengaliDigits(selectedProduct.buyPrice)}
+                  {t('searchSelect.buyLabel')} ৳{formatDigits(selectedProduct.buyPrice, lang)}
                 </span>
               )}
               <span className="text-orange-600 font-black">
-                বিক্রয়: ৳{toBengaliDigits(selectedProduct.sellPrice || 0)}
+                {t('searchSelect.sellLabel')} ৳{formatDigits(selectedProduct.sellPrice || 0, lang)}
               </span>
             </div>
             <button
               type="button"
               onClick={handleClear}
               className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors ml-2 shrink-0 cursor-pointer"
-              title="পণ্য পরিবর্তন করুন"
+              title={t('searchSelect.changeProduct')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -212,8 +215,8 @@ export function ProductSearchSelect({
             onFocus={openDropdown}
             placeholder={
               selectedProduct
-                ? `${selectedProduct.name} (দর: ৳${toBengaliDigits(selectedProduct.sellPrice || 0)})`
-                : placeholder
+                ? `${selectedProduct.name} (${t('searchSelect.rateLabel')} ৳${formatDigits(selectedProduct.sellPrice || 0, lang)})`
+                : resolvedPlaceholder
             }
             className="w-full py-2.5 pl-2.5 pr-8 bg-transparent text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none"
             disabled={disabled}
@@ -259,7 +262,7 @@ export function ProductSearchSelect({
               width: `${coords.width}px`,
               zIndex: 99999,
             }}
-            className="bg-white border border-slate-200/90 rounded-2xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-100 font-bengali animate-in fade-in-50 zoom-in-95 duration-100"
+            className={cn('bg-white border border-slate-200/90 rounded-2xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-100 animate-in fade-in-50 zoom-in-95 duration-100', isEn ? 'font-sans' : 'font-bengali')}
           >
             {filteredProducts.length > 0 ? (
               <div className="py-1">
@@ -288,7 +291,7 @@ export function ProductSearchSelect({
                           )}
                           {prod.category && (
                             <span className="text-[10px] px-1.5 py-0.2 bg-slate-100 text-slate-600 rounded">
-                              {prod.category}
+                              {td(prod.category)}
                             </span>
                           )}
                           {prod.code && (
@@ -298,20 +301,20 @@ export function ProductSearchSelect({
                         <div className="flex items-center gap-2 text-[11px] text-slate-500">
                           {prod.buyPrice !== undefined && prod.buyPrice > 0 && (
                             <span className="font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 text-[10px]">
-                              ক্রয়: ৳{toBengaliDigits(prod.buyPrice)}
+                              {t('searchSelect.buyLabel')} ৳{formatDigits(prod.buyPrice, lang)}
                             </span>
                           )}
                           <span className="text-slate-700 font-bold">
-                            বিক্রয়: ৳{toBengaliDigits(prod.sellPrice || 0)}/{prod.unit || 'পিস'}
+                            {t('searchSelect.sellLabel')} ৳{formatDigits(prod.sellPrice || 0, lang)}/{td(prod.unit || 'পিস')}
                           </span>
                           <span>•</span>
                           {(prod.stock || 0) > 0 ? (
                             <span className="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 text-[10px]">
-                              মজুদ: {toBengaliDigits(prod.stock || 0)} {prod.unit || 'পিস'}
+                              {t('searchSelect.inStockLabel')} {formatDigits(prod.stock || 0, lang)} {td(prod.unit || 'পিস')}
                             </span>
                           ) : (
                             <span className="font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 text-[10px]">
-                              স্টক শেষ (০ {prod.unit || 'পিস'})
+                              {t('searchSelect.outOfStockLabel')} ({formatDigits(0, lang)} {td(prod.unit || 'পিস')})
                             </span>
                           )}
                         </div>
@@ -326,9 +329,9 @@ export function ProductSearchSelect({
               </div>
             ) : (
               <div className="p-4 text-center space-y-1">
-                <p className="text-xs text-slate-400 font-bold">কোনো পণ্য পাওয়া যায়নি</p>
+                <p className="text-xs text-slate-400 font-bold">{t('searchSelect.noProductFound')}</p>
                 <p className="text-[10px] text-slate-400">
-                  ইনভেন্টরি পেজ থেকে পণ্য যোগ করুন অথবা অন্য নামে সার্চ করুন
+                  {t('searchSelect.noProductHint')}
                 </p>
               </div>
             )}

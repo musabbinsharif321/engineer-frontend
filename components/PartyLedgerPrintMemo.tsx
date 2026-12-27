@@ -1,13 +1,15 @@
 'use client';
 
 import React from 'react';
-import { toBnDigits, PartyProfile } from '@/components/PartyProfilePage';
-import { numberToBengaliWords, cleanLegacyBengaliText } from '@/lib/bengaliUtils';
+import { PartyProfile } from '@/components/PartyProfilePage';
+import { formatDigits, numberToWords, cleanLegacyBengaliText } from '@/lib/bengaliUtils';
 import { DEVELOPER_LOGO_BASE64 } from '@/lib/developerLogo';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { computeSiteAdvanceAdjustments } from '@/lib/ledgerUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useLanguage } from '@/lib/languageContext';
+import { translate, type AppLanguage, type TranslationKey, type TranslationParams } from '@/lib/i18n';
 
 export interface PrintLedgerRow {
   date: string;
@@ -20,7 +22,11 @@ export interface PrintLedgerRow {
   rawAmount: number;
 }
 
-export const formatLedgerNum = (val: number | string | undefined | null, emptyValue: string = '-'): string => {
+export const formatLedgerNum = (
+  val: number | string | undefined | null,
+  emptyValue: string = '-',
+  lang: AppLanguage = 'bn'
+): string => {
   if (val === undefined || val === null || val === '') return emptyValue;
   const num = Number(val);
   if (isNaN(num) || num === 0) return emptyValue;
@@ -29,16 +35,16 @@ export const formatLedgerNum = (val: number | string | undefined | null, emptyVa
   const parts = absNum.toFixed(1).split('.');
   const intPart = Number(parts[0]).toLocaleString('en-IN');
   const decPart = parts[1];
-  return `${isNegative ? '-' : ''}${toBnDigits(`${intPart}.${decPart}`)}`;
+  return `${isNegative ? '-' : ''}${formatDigits(`${intPart}.${decPart}`, lang)}`;
 };
 
-export const formatLedgerDate = (dateVal: any): string => {
+export const formatLedgerDate = (dateVal: any, lang: AppLanguage = 'bn'): string => {
   if (!dateVal) return '—';
   try {
     const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal;
     if (isNaN(d.getTime())) return String(dateVal);
-    const raw = format(d, 'dd-MM-yyyy', { locale: bn });
-    return toBnDigits(raw);
+    const raw = format(d, 'dd-MM-yyyy', { locale: lang === 'bn' ? bn : enUS });
+    return formatDigits(raw, lang);
   } catch {
     return '—';
   }
@@ -75,8 +81,15 @@ export function buildLedgerPrintRows(
   isSupplier: boolean = false,
   selectedSite?: string,
   categoryFilter: 'all' | 'rod' | 'cement' = 'all',
-  txnTypeFilter: string = 'all'
+  txnTypeFilter: string = 'all',
+  lang: AppLanguage = 'bn'
 ): { rows: PrintLedgerRow[]; totalAmount: number; totalDeposit: number; netBalance: number } {
+  const lt = (key: TranslationKey, params?: TranslationParams) => translate(lang, key, params);
+  const fNum = (val: number | string | undefined | null, emptyVal: string = '-') => formatLedgerNum(val, emptyVal, lang);
+  const fDate = (d: any) => formatLedgerDate(d, lang);
+  const fDig = (v: string | number) => formatDigits(v, lang);
+  const onePointZero = fDig('1.0');
+
   const rows: PrintLedgerRow[] = [];
   let totalAmount = 0;
   let totalDeposit = 0;
@@ -92,7 +105,7 @@ export function buildLedgerPrintRows(
 
   // Automatic Advance Deductions for customer sites
   const siteAdjustments = (isCustomer && isSiteFiltered && selectedSite !== '__no_site__')
-    ? computeSiteAdvanceAdjustments(party, transactions).filter(adj => adj.siteName.toLowerCase() === selectedSite!.trim().toLowerCase())
+    ? computeSiteAdvanceAdjustments(party, transactions, lang).filter(adj => adj.siteName.toLowerCase() === selectedSite!.trim().toLowerCase())
     : [];
 
   const adjustmentTxList = siteAdjustments.map(adj => ({
@@ -186,18 +199,18 @@ export function buildLedgerPrintRows(
   // 1. Opening row if priorBalance is non-zero
   if (priorBalance !== 0) {
     const opDateStr = startDate 
-      ? formatLedgerDate(startDate) 
-      : formatLedgerDate(party?.joinedDate || party?.createdAt || new Date());
+      ? fDate(startDate) 
+      : fDate(party?.joinedDate || party?.createdAt || new Date());
 
     if (priorBalance > 0) {
       totalAmount += priorBalance;
       rows.push({
         date: opDateStr,
-        description: isEngineer ? 'পূর্বের কমিশন পাওনা' : 'পূর্বের প্রারম্ভিক বকেয়া',
+        description: isEngineer ? lt('printMemos.ledgerPrevCommissionDue') : lt('printMemos.ledgerPrevOpeningDue'),
         quantity: '-',
         rate: '-',
         deposit: '-',
-        amount: formatLedgerNum(priorBalance),
+        amount: fNum(priorBalance),
         rawDeposit: 0,
         rawAmount: priorBalance,
       });
@@ -206,10 +219,10 @@ export function buildLedgerPrintRows(
       totalDeposit += absBal;
       rows.push({
         date: opDateStr,
-        description: isEngineer ? 'পূর্বের অগ্রিম কমিশন' : 'পূর্বের প্রারম্ভিক জমা',
+        description: isEngineer ? lt('printMemos.ledgerPrevAdvanceComm') : lt('printMemos.ledgerPrevOpeningDeposit'),
         quantity: '-',
         rate: '-',
-        deposit: formatLedgerNum(absBal),
+        deposit: fNum(absBal),
         amount: '-',
         rawDeposit: absBal,
         rawAmount: 0,
@@ -219,7 +232,7 @@ export function buildLedgerPrintRows(
 
   // 2. Iterate in-scope transactions
   inScopeTransactions.forEach(tx => {
-    const txDateStr = formatLedgerDate(tx.createdAt);
+    const txDateStr = fDate(tx.createdAt);
     const txType = tx.transactionType;
 
     let meta: any = {};
@@ -244,11 +257,11 @@ export function buildLedgerPrintRows(
         }
         rows.push({
           date: txDateStr,
-          description: `লোন গ্রহণ / ঋণ (ভাউচার: #${loanNo})${cleanNote ? ` - ${cleanNote}` : ''}`,
+          description: `${lt('printMemos.ledgerLoanDesc', { loanNo })}${cleanNote ? ` - ${cleanNote}` : ''}`,
           quantity: '-',
           rate: '-',
           deposit: '-',
-          amount: formatLedgerNum(loanAmt),
+          amount: fNum(loanAmt),
           rawDeposit: 0,
           rawAmount: loanAmt,
         });
@@ -258,11 +271,11 @@ export function buildLedgerPrintRows(
       const paid = Number(tx.paidAmount || tx.totalAmount || 0);
       if (paid > 0) {
         totalDeposit += paid;
-        let payDesc = isEngineer ? 'কমিশন পরিশোধ' : 'জমা';
-        if (tx.paymentMethod === 'অগ্রিম সমন্বয়' || (tx.description && tx.description.includes('অগ্রিম'))) {
+        let payDesc = isEngineer ? lt('printMemos.ledgerCommPaid') : lt('printMemos.ledgerDeposit');
+        if (tx.paymentMethod === 'অগ্রিম সমন্বয়' || (tx.description && (tx.description.includes('অগ্রিম') || tx.description.toLowerCase().includes('advance')))) {
           payDesc = tx.description;
         } else if (tx.notes && typeof tx.notes === 'string' && !tx.notes.trim().startsWith('{') && tx.notes.trim() !== '') {
-          payDesc = `জমা (${tx.notes.trim()})`;
+          payDesc = lt('printMemos.ledgerDepositWithNote', { note: tx.notes.trim() });
         }
 
         rows.push({
@@ -270,7 +283,7 @@ export function buildLedgerPrintRows(
           description: payDesc,
           quantity: '-',
           rate: '-',
-          deposit: formatLedgerNum(paid),
+          deposit: fNum(paid),
           amount: '-',
           rawDeposit: paid,
           rawAmount: 0,
@@ -282,10 +295,10 @@ export function buildLedgerPrintRows(
         totalDeposit += payDiscount;
         rows.push({
           date: txDateStr,
-          description: 'ছাড় / বাট্টা',
+          description: lt('printMemos.ledgerDiscountWaive'),
           quantity: '-',
           rate: '-',
-          deposit: formatLedgerNum(payDiscount),
+          deposit: fNum(payDiscount),
           amount: '-',
           rawDeposit: payDiscount,
           rawAmount: 0,
@@ -307,7 +320,7 @@ export function buildLedgerPrintRows(
 
       if (relevantRetItems.length > 0) {
         relevantRetItems.forEach((it: any) => {
-          let name = cleanLegacyBengaliText(it.product_name || it.name || 'পণ্য ফেরত');
+          const name = cleanLegacyBengaliText(it.product_name || it.name || lt('printMemos.ledgerReturnGeneric'));
           const qty = Number(it.quantity || 1);
           const price = Number(it.price || 0);
           const itemTotal = Number(it.total) || (qty * price);
@@ -315,10 +328,10 @@ export function buildLedgerPrintRows(
           totalDeposit += itemTotal;
           rows.push({
             date: txDateStr,
-            description: `পণ্য ফেরত: ${name}`,
-            quantity: formatLedgerNum(qty),
-            rate: formatLedgerNum(price),
-            deposit: formatLedgerNum(itemTotal),
+            description: lt('printMemos.ledgerReturnItem', { name }),
+            quantity: fNum(qty),
+            rate: fNum(price),
+            deposit: fNum(itemTotal),
             amount: '-',
             rawDeposit: itemTotal,
             rawAmount: 0,
@@ -328,10 +341,10 @@ export function buildLedgerPrintRows(
         totalDeposit += retAmt;
         rows.push({
           date: txDateStr,
-          description: tx.note ? `পণ্য ফেরত (${tx.note})` : 'পণ্য ফেরত',
+          description: tx.note ? lt('printMemos.ledgerReturnWithNote', { note: tx.note }) : lt('printMemos.ledgerReturnGeneric'),
           quantity: '-',
           rate: '-',
-          deposit: formatLedgerNum(retAmt),
+          deposit: fNum(retAmt),
           amount: '-',
           rawDeposit: retAmt,
           rawAmount: 0,
@@ -341,11 +354,11 @@ export function buildLedgerPrintRows(
         totalAmount += refundPaid;
         rows.push({
           date: txDateStr,
-          description: isCustomer ? 'নগদ ক্যাশ ফেরত প্রদান' : 'ফেরত প্রাপ্তি ক্যাশ গ্রহণ',
+          description: isCustomer ? lt('printMemos.ledgerCashRefundGiven') : lt('printMemos.ledgerCashRefundReceived'),
           quantity: '-',
           rate: '-',
           deposit: '-',
-          amount: formatLedgerNum(refundPaid),
+          amount: fNum(refundPaid),
           rawDeposit: 0,
           rawAmount: refundPaid,
         });
@@ -362,11 +375,11 @@ export function buildLedgerPrintRows(
         if (effectiveComm > 0) {
           totalAmount += effectiveComm;
           const invNo = tx.invoiceNo || tx.orderId || `INV-${String(tx.id || '').slice(0, 5).toUpperCase()}`;
-          const custName = tx.customerName || (tx.party_name ? tx.party_name : 'খুচরা গ্রাহক');
-          let desc = `বিক্রয় চালান কমিশন (চালান: #${invNo}`;
-          if (custName) desc += ` | খরিদ্দার: ${custName}`;
-          if (rodKg > 0) desc += ` | রড: ${toBnDigits(rodKg)} কেজি @ ৳${toBnDigits(rodRate)}`;
-          if (cemBags > 0) desc += ` | সিমেন্ট: ${toBnDigits(cemBags)} বস্তা @ ৳${toBnDigits(cemRate)}`;
+          const custName = tx.customerName || (tx.party_name ? tx.party_name : lt('printMemos.ledgerRetailCustomer'));
+          let desc = lt('printMemos.ledgerSaleCommPrefix', { invNo });
+          if (custName) desc += lt('printMemos.ledgerBuyerPart', { name: custName });
+          if (rodKg > 0) desc += lt('printMemos.ledgerRodPart', { qty: fDig(rodKg), rate: fDig(rodRate) });
+          if (cemBags > 0) desc += lt('printMemos.ledgerCementPart', { qty: fDig(cemBags), rate: fDig(cemRate) });
           desc += `)`;
 
           rows.push({
@@ -375,7 +388,7 @@ export function buildLedgerPrintRows(
             quantity: '-',
             rate: '-',
             deposit: '-',
-            amount: formatLedgerNum(effectiveComm),
+            amount: fNum(effectiveComm),
             rawDeposit: 0,
             rawAmount: effectiveComm,
           });
@@ -428,7 +441,7 @@ export function buildLedgerPrintRows(
         }
 
         relevantItems.forEach((it: any) => {
-          let name = cleanLegacyBengaliText(it.product_name || it.name || 'পণ্য');
+          const name = cleanLegacyBengaliText(it.product_name || it.name || lt('printMemos.ledgerProductFallback'));
           const qty = Number(it.quantity || 1);
           const price = Number(it.price || 0);
           const itemTotal = Number(it.total) || (qty * price);
@@ -437,10 +450,10 @@ export function buildLedgerPrintRows(
           rows.push({
             date: txDateStr,
             description: name,
-            quantity: formatLedgerNum(qty),
-            rate: formatLedgerNum(price),
+            quantity: fNum(qty),
+            rate: fNum(price),
             deposit: '-',
-            amount: formatLedgerNum(itemTotal),
+            amount: fNum(itemTotal),
             rawDeposit: 0,
             rawAmount: itemTotal,
           });
@@ -453,11 +466,11 @@ export function buildLedgerPrintRows(
             totalAmount += rodLab;
             rows.push({
               date: txDateStr,
-              description: 'লেবার খরচ (রড লোডিং)',
-              quantity: '১.০',
-              rate: formatLedgerNum(rodLab),
+              description: lt('printMemos.ledgerRodLoading'),
+              quantity: onePointZero,
+              rate: fNum(rodLab),
               deposit: '-',
-              amount: formatLedgerNum(rodLab),
+              amount: fNum(rodLab),
               rawDeposit: 0,
               rawAmount: rodLab,
             });
@@ -468,11 +481,11 @@ export function buildLedgerPrintRows(
             totalAmount += rodUnload;
             rows.push({
               date: txDateStr,
-              description: 'রড আনলোডিং লেবার',
-              quantity: '১.০',
-              rate: formatLedgerNum(rodUnload),
+              description: lt('printMemos.ledgerRodUnloading'),
+              quantity: onePointZero,
+              rate: fNum(rodUnload),
               deposit: '-',
-              amount: formatLedgerNum(rodUnload),
+              amount: fNum(rodUnload),
               rawDeposit: 0,
               rawAmount: rodUnload,
             });
@@ -483,11 +496,11 @@ export function buildLedgerPrintRows(
             totalAmount += rodShip;
             rows.push({
               date: txDateStr,
-              description: 'গাড়ি ভাড়া (রড)',
-              quantity: '১.০',
-              rate: formatLedgerNum(rodShip),
+              description: lt('printMemos.ledgerRodShipping'),
+              quantity: onePointZero,
+              rate: fNum(rodShip),
               deposit: '-',
-              amount: formatLedgerNum(rodShip),
+              amount: fNum(rodShip),
               rawDeposit: 0,
               rawAmount: rodShip,
             });
@@ -499,11 +512,11 @@ export function buildLedgerPrintRows(
             totalAmount += cemLoad;
             rows.push({
               date: txDateStr,
-              description: 'সিমেন্ট লোডিং লেবার',
-              quantity: '১.০',
-              rate: formatLedgerNum(cemLoad),
+              description: lt('printMemos.ledgerCementLoading'),
+              quantity: onePointZero,
+              rate: fNum(cemLoad),
               deposit: '-',
-              amount: formatLedgerNum(cemLoad),
+              amount: fNum(cemLoad),
               rawDeposit: 0,
               rawAmount: cemLoad,
             });
@@ -514,11 +527,11 @@ export function buildLedgerPrintRows(
             totalAmount += cemUnload;
             rows.push({
               date: txDateStr,
-              description: 'সিমেন্ট আনলোডিং লেবার',
-              quantity: '১.০',
-              rate: formatLedgerNum(cemUnload),
+              description: lt('printMemos.ledgerCementUnloading'),
+              quantity: onePointZero,
+              rate: fNum(cemUnload),
               deposit: '-',
-              amount: formatLedgerNum(cemUnload),
+              amount: fNum(cemUnload),
               rawDeposit: 0,
               rawAmount: cemUnload,
             });
@@ -529,11 +542,11 @@ export function buildLedgerPrintRows(
             totalAmount += cemShip;
             rows.push({
               date: txDateStr,
-              description: 'গাড়ি ভাড়া (সিমেন্ট)',
-              quantity: '১.০',
-              rate: formatLedgerNum(cemShip),
+              description: lt('printMemos.ledgerCementShipping'),
+              quantity: onePointZero,
+              rate: fNum(cemShip),
               deposit: '-',
-              amount: formatLedgerNum(cemShip),
+              amount: fNum(cemShip),
               rawDeposit: 0,
               rawAmount: cemShip,
             });
@@ -555,11 +568,11 @@ export function buildLedgerPrintRows(
         totalAmount += bill;
         rows.push({
           date: txDateStr,
-          description: isCustomer ? 'পণ্য বিক্রয়' : 'পণ্য ক্রয়',
-          quantity: '১.০',
-          rate: formatLedgerNum(bill),
+          description: isCustomer ? lt('printMemos.ledgerProductSale') : lt('printMemos.ledgerProductPurchase'),
+          quantity: onePointZero,
+          rate: fNum(bill),
           deposit: '-',
-          amount: formatLedgerNum(bill),
+          amount: fNum(bill),
           rawDeposit: 0,
           rawAmount: bill,
         });
@@ -576,11 +589,11 @@ export function buildLedgerPrintRows(
           totalAmount += labCost;
           rows.push({
             date: txDateStr,
-            description: isSupplierTx ? 'আনলোডিং / লেবার খরচ (সাপ্লায়ার বহন করবে)' : 'লেবারি',
-            quantity: '১.০',
-            rate: formatLedgerNum(labCost),
+            description: isSupplierTx ? lt('printMemos.ledgerLaborSupplierPays') : lt('printMemos.ledgerLaborShort'),
+            quantity: onePointZero,
+            rate: fNum(labCost),
             deposit: '-',
-            amount: formatLedgerNum(labCost),
+            amount: fNum(labCost),
             rawDeposit: 0,
             rawAmount: labCost,
           });
@@ -592,11 +605,11 @@ export function buildLedgerPrintRows(
           totalAmount += shipCost;
           rows.push({
             date: txDateStr,
-            description: isSupplierTx ? 'গাড়ি ভাড়া / পরিবহন (সাপ্লায়ার বহন করবে)' : 'ভাড়া',
-            quantity: '১.০',
-            rate: formatLedgerNum(shipCost),
+            description: isSupplierTx ? lt('printMemos.ledgerShippingSupplierPays') : lt('printMemos.ledgerShippingShort'),
+            quantity: onePointZero,
+            rate: fNum(shipCost),
             deposit: '-',
-            amount: formatLedgerNum(shipCost),
+            amount: fNum(shipCost),
             rawDeposit: 0,
             rawAmount: shipCost,
           });
@@ -606,11 +619,11 @@ export function buildLedgerPrintRows(
           totalAmount -= invDiscount;
           rows.push({
             date: txDateStr,
-            description: isSupplier ? 'বিশেষ ছাড় / কমিশন' : 'বিশেষ ছাড় (ডিসকাউন্ট)',
+            description: isSupplier ? lt('printMemos.ledgerSupplierDiscount') : lt('printMemos.specialDiscount'),
             quantity: '-',
             rate: '-',
             deposit: '-',
-            amount: `-${formatLedgerNum(invDiscount)}`,
+            amount: `-${fNum(invDiscount)}`,
             rawDeposit: 0,
             rawAmount: -invDiscount,
           });
@@ -623,10 +636,10 @@ export function buildLedgerPrintRows(
         totalDeposit += initPaid;
         rows.push({
           date: txDateStr,
-          description: 'জমা',
+          description: lt('printMemos.ledgerDeposit'),
           quantity: '-',
           rate: '-',
-          deposit: formatLedgerNum(initPaid),
+          deposit: fNum(initPaid),
           amount: '-',
           rawDeposit: initPaid,
           rawAmount: 0,
@@ -665,6 +678,12 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
   txnTypeFilter = 'all'
 }) => {
   const { shopName, settings } = useShopSettings();
+  const { effectivePrintLang } = useLanguage();
+  const pLang = effectivePrintLang;
+  const pt = (key: TranslationKey, params?: TranslationParams) => translate(pLang, key, params);
+  const pDig = (val: string | number) => formatDigits(val, pLang);
+  const zeroPointZero = pDig('0.0');
+
   const [promo] = React.useState(() => {
     const defaults = {
       softwareCompany: 'Hasanah Tech Solution',
@@ -690,10 +709,25 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
     isSupplier,
     selectedSite,
     categoryFilter,
-    txnTypeFilter
+    txnTypeFilter,
+    pLang
   );
 
   const hasSelectedSite = Boolean(selectedSite && selectedSite !== 'all');
+  const catSuffix = categoryFilter === 'rod'
+    ? pt('printMemos.ledgerOnlyRod')
+    : categoryFilter === 'cement'
+      ? pt('printMemos.ledgerOnlyCement')
+      : '';
+
+  const headerTitle = hasSelectedSite
+    ? (selectedSite === '__no_site__'
+      ? `${pt('printMemos.ledgerHeaderBase')} (${pt('printMemos.ledgerGeneralAccountNoSite')}${catSuffix ? ` - ${catSuffix}` : ''})`
+      : `${pt('printMemos.ledgerHeaderBase')} (${pt('printMemos.ledgerSitePrefix', { site: selectedSite || '' })}${catSuffix ? ` - ${catSuffix}` : ''})`)
+    : `${pt('printMemos.ledgerHeaderBase')}${catSuffix ? ` (${catSuffix})` : ''}`;
+
+  const proprietorName = (settings as any)?.proprietor;
+  const managerName = (settings as any)?.manager;
 
   return (
     <div className="w-full overflow-x-auto print:overflow-visible">
@@ -701,7 +735,7 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
       id="printable-memo-wrapper" 
       className="printable-memo font-bengali text-black bg-white w-full min-w-[680px] max-w-[850px] mx-auto p-4 leading-tight print:min-w-0 print:p-0 print:m-0 print:w-full print:max-w-none flex flex-col justify-between min-h-[275mm]"
     >
-      {/* 1. TOP COLORFUL SHOP BANNER (MATCHES USER'S UPLOADED FILE EXACTLY) */}
+      {/* 1. TOP COLORFUL SHOP BANNER */}
       <div className="relative overflow-hidden border border-slate-300 rounded-sm mb-1.5 p-2.5 text-center bg-gradient-to-r from-blue-50/50 via-white to-sky-50/50">
         
         {/* Left Geometric Angular Accents */}
@@ -726,25 +760,29 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
         <div className="relative z-10 space-y-0.5">
           {settings.phone && (
             <p className="text-[11px] font-bold text-slate-800 tracking-wider">
-              মোবাইলঃ {settings.phone}
+              {pt('printMemos.ledgerMobilePrefix')} {pDig(settings.phone)}
             </p>
           )}
           <h1 className="text-2xl sm:text-3xl font-black text-[#154284] tracking-tight leading-tight">
             {shopName}
           </h1>
-          <p className="text-xs font-bold text-[#9e1c1c]">
-            প্রোঃ- মোঃ মিকাঈল শেখ
-          </p>
-          <div className="pt-0.5">
-            <span className="inline-block bg-[#325288] text-white px-4 py-0.5 rounded-full text-[10px] font-bold tracking-wide">
-              পরিচালনায়ঃ মোঃ সায়মন শেখ
-            </span>
-          </div>
+          {proprietorName && (
+            <p className="text-xs font-bold text-[#9e1c1c]">
+              {pt('printMemos.ledgerProprietorPrefix')} {proprietorName}
+            </p>
+          )}
+          {managerName && (
+            <div className="pt-0.5">
+              <span className="inline-block bg-[#325288] text-white px-4 py-0.5 rounded-full text-[10px] font-bold tracking-wide">
+                {pt('printMemos.ledgerManagedByPrefix')} {managerName}
+              </span>
+            </div>
+          )}
           <p className="text-[11px] font-bold text-[#c52222]">
-            পাইকারী ও খুচরা বিক্রয় কেন্দ্র
+            {pt('printMemos.wholesaleRetailCenter')}
           </p>
           <p className="text-[11px] font-bold text-[#1a56b0]">
-            সততা ও সেবাই আমাদের মূল লক্ষ্য
+            {pt('printMemos.ledgerMotto')}
           </p>
           {settings.address && (
             <div className="pt-0.5">
@@ -760,27 +798,25 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
       <div className="border border-black mb-1 bg-white">
         <div className="relative border-b border-black py-0.5 px-3 text-center">
           <span className="font-black text-xs tracking-widest uppercase">
-            {hasSelectedSite 
-              ? (selectedSite === '__no_site__' ? `খতিয়ান / চালান (সাধারণ খাতা - সাইট ছাড়া${categoryFilter === 'rod' ? ' - শুধু রড' : categoryFilter === 'cement' ? ' - শুধু সিমেন্ট' : ''})` : `খতিয়ান / চালান (সাইট: ${selectedSite}${categoryFilter === 'rod' ? ' - শুধু রড' : categoryFilter === 'cement' ? ' - শুধু সিমেন্ট' : ''})`) 
-              : `খতিয়ান / চালান${categoryFilter === 'rod' ? ' (শুধু রড)' : categoryFilter === 'cement' ? ' (শুধু সিমেন্ট)' : ''}`}
+            {headerTitle}
           </span>
-          <span className="absolute right-3 top-0.5 font-bold text-xs">০১</span>
+          <span className="absolute right-3 top-0.5 font-bold text-xs">{pDig('01')}</span>
         </div>
         <div className={`grid ${hasSelectedSite ? 'grid-cols-3' : 'grid-cols-2'} text-xs`}>
           <div className="border-r border-black py-1 px-3 flex items-center gap-2">
             <span className="font-black whitespace-nowrap">
-              {isCustomer ? 'ক্রেতা ঃ' : isSupplier ? 'সরবরাহকারী ঃ' : 'পার্টি ঃ'}
+              {isCustomer ? pt('printMemos.ledgerBuyerLabel') : isSupplier ? pt('printMemos.ledgerSupplierLabel') : pt('printMemos.ledgerPartyLabel')}
             </span>
             <span className="font-bold text-black">{party?.name || ''}</span>
           </div>
           {hasSelectedSite && (
             <div className="border-r border-black py-1 px-3 flex items-center gap-2 bg-slate-50">
-              <span className="font-black whitespace-nowrap text-blue-950">সাইট ঃ</span>
-              <span className="font-black text-blue-900">{selectedSite === '__no_site__' ? 'সাধারণ খাতা (সাইট ছাড়া)' : selectedSite}</span>
+              <span className="font-black whitespace-nowrap text-blue-950">{pt('printMemos.ledgerSiteLabel')}</span>
+              <span className="font-black text-blue-900">{selectedSite === '__no_site__' ? pt('printMemos.ledgerNoSiteValue') : selectedSite}</span>
             </div>
           )}
           <div className="py-1 px-3 flex items-center gap-2">
-            <span className="font-black whitespace-nowrap">ঠিকানা ঃ</span>
+            <span className="font-black whitespace-nowrap">{pt('printMemos.ledgerAddressLabel')}</span>
             <span className="font-normal text-black">{party?.address || party?.businessName || '—'}</span>
           </div>
         </div>
@@ -790,19 +826,19 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
       <table className="w-full border-collapse border border-black text-xs">
         <thead>
           <tr className="border-b border-black bg-white font-black text-black">
-            <th className="border border-black py-1 px-2 text-center w-[95px] font-bold">তারিখ</th>
-            <th className="border border-black py-1 px-2 text-center font-bold">বিবরণ</th>
-            <th className="border border-black py-1 px-2 text-center w-[85px] font-bold">পরিমাণ</th>
-            <th className="border border-black py-1 px-2 text-center w-[75px] font-bold">দর</th>
-            <th className="border border-black py-1 px-2 text-center w-[100px] font-bold">জমা</th>
-            <th className="border border-black py-1 px-2 text-center w-[115px] font-bold">টাকা</th>
+            <th className="border border-black py-1 px-2 text-center w-[95px] font-bold">{pt('printMemos.ledgerColDate')}</th>
+            <th className="border border-black py-1 px-2 text-center font-bold">{pt('printMemos.ledgerColDesc')}</th>
+            <th className="border border-black py-1 px-2 text-center w-[85px] font-bold">{pt('printMemos.ledgerColQty')}</th>
+            <th className="border border-black py-1 px-2 text-center w-[75px] font-bold">{pt('printMemos.ledgerColRate')}</th>
+            <th className="border border-black py-1 px-2 text-center w-[100px] font-bold">{pt('printMemos.ledgerColDeposit')}</th>
+            <th className="border border-black py-1 px-2 text-center w-[115px] font-bold">{pt('printMemos.ledgerColAmount')}</th>
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 ? (
             <tr className="border-b border-black text-black">
               <td colSpan={6} className="border border-black py-6 text-center font-bold text-slate-500">
-                কোনো লেনদেনের তথ্য পাওয়া যায়নি
+                {pt('printMemos.ledgerNoTxns')}
               </td>
             </tr>
           ) : (
@@ -822,25 +858,27 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
           <tr className="border-t-2 border-black font-bold break-inside-avoid">
             <td colSpan={4} rowSpan={3} className="border border-black p-2.5 align-middle text-left bg-white">
               <div className="flex items-start gap-2">
-                <span className="font-black whitespace-nowrap">কথায় ঃ</span>
-                <span className="font-bold text-black">{numberToBengaliWords(netBalance).replace(' টাকা মাত্র', '')} টাকা মাত্র।</span>
+                <span className="font-black whitespace-nowrap">{pt('printMemos.ledgerInWordsLabel')}</span>
+                <span className="font-bold text-black">{numberToWords(netBalance, pLang)}{pLang === 'bn' ? '।' : '.'}</span>
               </div>
               {hasSelectedSite && selectedSite !== '__no_site__' && Number((party as any)?.advance_balance || (party as any)?.advanceBalance || 0) > 0 && (
                 <div className="text-[11px] font-bold text-slate-800 mt-1.5 border-t border-dashed border-slate-300 pt-1">
-                  * বিঃ দ্রঃ— সম্মানিত গ্রাহকের মূল একাউন্টে এখনো ৳{toBnDigits(Number((party as any)?.advance_balance || (party as any)?.advanceBalance || 0).toLocaleString('en-IN'))} অগ্রিম জমা বিদ্যমান রয়েছে।
+                  {pt('printMemos.ledgerAdvanceRemainingNote', {
+                    amount: pDig(Number((party as any)?.advance_balance || (party as any)?.advanceBalance || 0).toLocaleString('en-IN')),
+                  })}
                 </div>
               )}
             </td>
-            <td className="border border-black py-1 px-2 text-center font-black">মোট</td>
-            <td className="border border-black py-1 px-2 text-right font-black">{formatLedgerNum(totalAmount, toBnDigits('০.০'))}</td>
+            <td className="border border-black py-1 px-2 text-center font-black">{pt('printMemos.ledgerSummaryTotal')}</td>
+            <td className="border border-black py-1 px-2 text-right font-black">{formatLedgerNum(totalAmount, zeroPointZero, pLang)}</td>
           </tr>
           <tr className="border-t border-black font-bold break-inside-avoid">
-            <td className="border border-black py-1 px-2 text-center font-black">জমা</td>
-            <td className="border border-black py-1 px-2 text-right font-black">{formatLedgerNum(totalDeposit, toBnDigits('০.০'))}</td>
+            <td className="border border-black py-1 px-2 text-center font-black">{pt('printMemos.ledgerSummaryDeposit')}</td>
+            <td className="border border-black py-1 px-2 text-right font-black">{formatLedgerNum(totalDeposit, zeroPointZero, pLang)}</td>
           </tr>
           <tr className="border-t border-black font-bold break-inside-avoid">
-            <td className="border border-black py-1 px-2 text-center font-black">বাকী</td>
-            <td className="border border-black py-1 px-2 text-right font-black">{formatLedgerNum(netBalance, toBnDigits('০.০'))}</td>
+            <td className="border border-black py-1 px-2 text-center font-black">{pt('printMemos.ledgerSummaryDue')}</td>
+            <td className="border border-black py-1 px-2 text-right font-black">{formatLedgerNum(netBalance, zeroPointZero, pLang)}</td>
           </tr>
         </tbody>
       </table>
@@ -849,22 +887,22 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
       <div className="grid grid-cols-4 gap-2 text-center text-xs font-bold pt-8 pb-2 text-black break-inside-avoid">
         <div>
           <div className="w-28 mx-auto border-t border-dashed border-black pt-1 font-bold">
-            প্রস্তুতকারী
+            {pt('printMemos.ledgerSigPrepared')}
           </div>
         </div>
         <div>
           <div className="w-28 mx-auto border-t border-dashed border-black pt-1 font-bold">
-            হিসাব রক্ষক
+            {pt('printMemos.ledgerSigAccountant')}
           </div>
         </div>
         <div>
           <div className="w-28 mx-auto border-t border-dashed border-black pt-1 font-bold">
-            ব্যবস্থাপক
+            {pt('printMemos.ledgerSigManager')}
           </div>
         </div>
         <div>
           <div className="w-28 mx-auto border-t border-dashed border-black pt-1 font-bold">
-            গ্রহীতা / খরিদ্দার
+            {pt('printMemos.ledgerSigReceiver')}
           </div>
         </div>
       </div>
@@ -881,7 +919,7 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
             SYS
           </span>
           <span className="text-slate-500 font-normal">
-            সফটওয়্যার পরিচালনায়: <strong className="font-semibold text-slate-600">{promo.softwareCompany || 'Hasanah Tech Solution'}</strong>
+            {pt('printMemos.poweredBy')} <strong className="font-semibold text-slate-600">{promo.softwareCompany || 'Hasanah Tech Solution'}</strong>
           </span>
         </div>
 
@@ -893,7 +931,7 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
             </>
           )}
           <span className="text-slate-500 font-normal">
-            হটলাইন: <strong className="font-semibold text-slate-600">{toBnDigits(promo.softwarePhone || '01349345353')}</strong>
+            {pt('printMemos.hotline')} <strong className="font-semibold text-slate-600">{pDig(promo.softwarePhone || '01349345353')}</strong>
           </span>
         </div>
       </div>

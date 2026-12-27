@@ -1,11 +1,8 @@
-const BN_TO_EN_MAP: Record<string, string> = {
-  '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
-  '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
-};
+import { translate, translateDomainValue, getStoredLanguage, type AppLanguage } from './i18n';
 
 export function normalizeBdPhoneForWa(rawPhone?: string | null): string {
   if (!rawPhone) return '';
-  const en = String(rawPhone).replace(/[০-৯]/g, (d) => BN_TO_EN_MAP[d] || d);
+  const en = String(rawPhone).replace(/[\u09E6-\u09EF]/g, (d) => String(d.charCodeAt(0) - 0x09E6));
   const digits = en.replace(/\D/g, '');
   if (!digits) return '';
   if (digits.startsWith('880') && digits.length >= 13) return digits;
@@ -34,27 +31,30 @@ export function buildInvoiceWhatsAppMessage(params: {
   total: number;
   paid: number;
   due: number;
+  lang?: AppLanguage;
 }) {
-  const customer = params.customerName || 'সম্মানিত গ্রাহক';
+  const lang: AppLanguage = params.lang || getStoredLanguage();
+  const t = (key: Parameters<typeof translate>[1], p?: Parameters<typeof translate>[2]) => translate(lang, key, p);
+  const customer = params.customerName || t('whatsapp.valuedCustomer');
   const shop = params.shopName || 'HTS GHOR';
   const inv = params.invoiceNo || '';
   const itemsList = (params.items || [])
     .map((it) => {
-      const name = it.name || it.product_name || 'পণ্য';
+      const name = it.name || it.product_name || t('whatsapp.productFallback');
       const qty = it.qty ?? it.quantity ?? 0;
-      const unit = it.unit ? ` ${it.unit}` : '';
+      const unit = it.unit ? ` ${translateDomainValue(it.unit, lang)}` : '';
       return `${name} (${qty}${unit})`;
     })
     .filter(Boolean)
     .join(', ');
 
   return (
-    `প্রিয় ${customer}, ${shop}-এ আপনার ইনভয়েস #${inv} তৈরি হয়েছে।\n` +
-    (itemsList ? `পণ্য: ${itemsList}\n` : '') +
-    `মোট বিল: ${Number(params.total || 0).toLocaleString('en-IN')} টাকা\n` +
-    `জমা: ${Number(params.paid || 0).toLocaleString('en-IN')} টাকা\n` +
-    `বাকি: ${Number(params.due || 0).toLocaleString('en-IN')} টাকা\n` +
-    `ধন্যবাদ!`
+    `${t('whatsapp.invoiceIntro', { customer, shop, inv })}\n` +
+    (itemsList ? `${t('whatsapp.itemsLine', { items: itemsList })}\n` : '') +
+    `${t('whatsapp.totalBillLine', { amount: Number(params.total || 0).toLocaleString('en-IN') })}\n` +
+    `${t('whatsapp.paidLine', { amount: Number(params.paid || 0).toLocaleString('en-IN') })}\n` +
+    `${t('whatsapp.dueLine', { amount: Number(params.due || 0).toLocaleString('en-IN') })}\n` +
+    t('whatsapp.thankYou')
   );
 }
 
@@ -64,19 +64,22 @@ export function buildPaymentWhatsAppMessage(params: {
   receiptNo?: string;
   paid: number;
   totalDue?: number;
+  lang?: AppLanguage;
 }) {
-  const customer = params.customerName || 'সম্মানিত গ্রাহক';
+  const lang: AppLanguage = params.lang || getStoredLanguage();
+  const t = (key: Parameters<typeof translate>[1], p?: Parameters<typeof translate>[2]) => translate(lang, key, p);
+  const customer = params.customerName || t('whatsapp.valuedCustomer');
   const shop = params.shopName || 'HTS GHOR';
   const rec = params.receiptNo || '';
+  const receipt = rec ? t('whatsapp.receiptPart', { rec }) : '';
   const dueLine =
     params.totalDue !== undefined
-      ? `\nবর্তমান মোট বাকি: ${Math.max(0, Number(params.totalDue || 0)).toLocaleString('en-IN')} টাকা`
+      ? `\n${t('whatsapp.currentTotalDueLine', { amount: Math.max(0, Number(params.totalDue || 0)).toLocaleString('en-IN') })}`
       : '';
 
   return (
-    `প্রিয় ${customer}, ${shop}-এ আপনার ${Number(params.paid || 0).toLocaleString('en-IN')} টাকা পেমেন্ট গ্রহণ করা হয়েছে` +
-    (rec ? ` (রসিদ #${rec})` : '') +
-    `।${dueLine}\nধন্যবাদ!`
+    `${t('whatsapp.paymentReceived', { customer, shop, amount: Number(params.paid || 0).toLocaleString('en-IN'), receipt })}${dueLine}\n` +
+    t('whatsapp.thankYou')
   );
 }
 
@@ -96,45 +99,49 @@ export function buildLedgerWhatsAppMessage(params: {
     credit: number;
     runningBalance: number;
   }>;
+  lang?: AppLanguage;
 }) {
-  const customer = params.partyName || 'সম্মানিত গ্রাহক';
+  const lang: AppLanguage = params.lang || getStoredLanguage();
+  const t = (key: Parameters<typeof translate>[1], p?: Parameters<typeof translate>[2]) => translate(lang, key, p);
+  const customer = params.partyName || t('whatsapp.valuedCustomer');
   const shop = params.shopName || 'HTS GHOR';
   const recent = params.entries.slice(-10);
 
   const lines: string[] = [
-    `*${shop} — লেজার / খতিয়ান হিসাব*`,
-    `নাম: ${customer}`,
+    t('whatsapp.ledgerHeader', { shop }),
+    t('whatsapp.nameLine', { name: customer }),
   ];
 
   if (params.siteLabel) {
-    lines.push(`সাইট: ${params.siteLabel}`);
+    lines.push(t('whatsapp.siteLine', { site: params.siteLabel }));
   }
 
   lines.push('');
   if (params.openingBalance && Math.abs(params.openingBalance) >= 0.5) {
-    lines.push(`পূর্বের জের: ${Math.round(params.openingBalance).toLocaleString('en-IN')} টাকা`);
+    lines.push(t('whatsapp.openingBalanceLine', { amount: Math.round(params.openingBalance).toLocaleString('en-IN') }));
   }
-  lines.push(`মোট বিল: ${Math.round(params.totalBill || 0).toLocaleString('en-IN')} টাকা`);
-  lines.push(`মোট জমা: ${Math.round(params.totalPaid || 0).toLocaleString('en-IN')} টাকা`);
+  lines.push(t('whatsapp.ledgerTotalBillLine', { amount: Math.round(params.totalBill || 0).toLocaleString('en-IN') }));
+  lines.push(t('whatsapp.ledgerTotalPaidLine', { amount: Math.round(params.totalPaid || 0).toLocaleString('en-IN') }));
   if (params.advanceBalance && params.advanceBalance > 0) {
-    lines.push(`অগ্রিম জমা: ${Math.round(params.advanceBalance).toLocaleString('en-IN')} টাকা`);
+    lines.push(t('whatsapp.advanceDepositLine', { amount: Math.round(params.advanceBalance).toLocaleString('en-IN') }));
   } else {
-    lines.push(`*বর্তমান মোট বাকি: ${Math.max(0, Math.round(params.totalDue || 0)).toLocaleString('en-IN')} টাকা*`);
+    lines.push(t('whatsapp.currentTotalDueBold', { amount: Math.max(0, Math.round(params.totalDue || 0)).toLocaleString('en-IN') }));
   }
 
   if (recent.length > 0) {
     lines.push('');
-    lines.push(`*সর্বশেষ ${recent.length}টি লেনদেন:*`);
+    lines.push(t('whatsapp.recentTransactionsHeader', { count: recent.length }));
     recent.forEach((e, idx) => {
       const amtPart =
         e.debit > 0
-          ? `বিল ${Math.round(e.debit).toLocaleString('en-IN')}৳`
-          : `জমা ${Math.round(e.credit).toLocaleString('en-IN')}৳`;
-      lines.push(`${idx + 1}. ${e.dateStr} | ${e.description} | ${amtPart} (জের: ${Math.round(e.runningBalance).toLocaleString('en-IN')}৳)`);
+          ? t('whatsapp.billAmt', { amount: Math.round(e.debit).toLocaleString('en-IN') })
+          : t('whatsapp.paidAmt', { amount: Math.round(e.credit).toLocaleString('en-IN') });
+      const balPart = t('whatsapp.balanceShort', { amount: Math.round(e.runningBalance).toLocaleString('en-IN') });
+      lines.push(`${idx + 1}. ${e.dateStr} | ${e.description} | ${amtPart} (${balPart})`);
     });
   }
 
   lines.push('');
-  lines.push('ধন্যবাদ!');
+  lines.push(t('whatsapp.thankYou'));
   return lines.join('\n');
 }

@@ -13,14 +13,16 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter 
 } from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
-import { cn, formatDualStock, toBnNum, formatBnCurrency } from '@/lib/utils';
-import { toBengaliDigits, formatProductName } from '@/lib/bengaliUtils';
+import { cn, formatDualStock } from '@/lib/utils';
+import { formatDigits as formatLocaleDigits, formatProductName } from '@/lib/bengaliUtils';
 import { printElement } from '@/lib/printUtils';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/authContext';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useLanguage } from '@/lib/languageContext';
+import { translate, translateDomainValue, type AppLanguage, type TranslationKey } from '@/lib/i18n';
 
 interface Product {
   id: string;
@@ -35,7 +37,7 @@ interface Product {
   needsPriceReview?: boolean;
 }
 
-export const STANDARD_UNITS = [
+const STANDARD_UNITS = [
   'পিস',
   'কেজি',
   'গ্রাম',
@@ -51,7 +53,7 @@ export const STANDARD_UNITS = [
   'গজ',
 ];
 
-export const getCustomProductSortRank = (p: Product) => {
+const getCustomProductSortRank = (p: Product) => {
   const cat = (p.category || '').trim();
   const name = (p.name || '').trim().toLowerCase();
   const brand = (p.brand || '').trim().toLowerCase();
@@ -154,7 +156,7 @@ export const getCustomProductSortRank = (p: Product) => {
   return { catRank, subRank, sizeNum, name };
 };
 
-export const sortProductsCustom = (list: Product[]): Product[] => {
+const sortProductsCustom = (list: Product[]): Product[] => {
   return [...list].sort((a, b) => {
     const rankA = getCustomProductSortRank(a);
     const rankB = getCustomProductSortRank(b);
@@ -168,73 +170,83 @@ export const sortProductsCustom = (list: Product[]): Product[] => {
   });
 };
 
-const formatBnDate = (dateVal: Date | string | undefined | null, pattern: string = 'dd MMMM - yyyy') => {
+const formatMoney = (amount: number | string, lang: AppLanguage): string => {
+  const num = Number(amount) || 0;
+  const locale = lang === 'bn' ? 'bn-BD' : 'en-IN';
+  const formatted = Math.abs(num).toLocaleString(locale);
+  return num < 0 ? `-৳ ${formatted}` : `৳ ${formatted}`;
+};
+
+const formatLocalizedDate = (dateVal: Date | string | undefined | null, lang: AppLanguage, pattern: string = 'dd MMMM - yyyy') => {
   if (!dateVal) return '—';
   try {
     const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal;
     if (isNaN(d.getTime())) return String(dateVal);
-    const raw = format(d, pattern, { locale: bn });
-    return toBengaliDigits(raw);
+    const raw = format(d, pattern, { locale: lang === 'bn' ? bn : enUS });
+    return formatLocaleDigits(raw, lang);
   } catch {
     return '—';
   }
 };
 
-const formatSheetQty = (stock: number, category: string): string => {
-  if (stock === 0) return '০';
+const formatSheetQty = (stock: number, category: string, lang: AppLanguage): string => {
+  if (stock === 0) return formatLocaleDigits('0', lang);
   const isDecimal = !Number.isInteger(stock) || category === 'রড';
   const val = isDecimal ? stock.toFixed(1) : String(Math.round(stock));
   const parts = val.split('.');
   const intPart = Number(parts[0]).toLocaleString('en-IN');
-  const bnInt = toBengaliDigits(intPart);
+  const localizedInt = formatLocaleDigits(intPart, lang);
   if (parts.length > 1 && isDecimal) {
-    return `${bnInt}.${toBengaliDigits(parts[1])}`;
+    return `${localizedInt}.${formatLocaleDigits(parts[1], lang)}`;
   }
-  return bnInt;
+  return localizedInt;
 };
 
-const formatSheetRate = (rate: number, category: string): string => {
+const formatSheetRate = (rate: number, category: string, lang: AppLanguage): string => {
   if (!rate || rate === 0) return '';
   const isDecimal = !Number.isInteger(rate) || (category === 'রড' && rate % 1 !== 0);
   const val = isDecimal ? rate.toFixed(1) : String(Math.round(rate));
   const parts = val.split('.');
   const intPart = Number(parts[0]).toLocaleString('en-IN');
-  const bnInt = toBengaliDigits(intPart);
+  const localizedInt = formatLocaleDigits(intPart, lang);
   if (parts.length > 1 && isDecimal) {
-    return `${bnInt}.${toBengaliDigits(parts[1])}`;
+    return `${localizedInt}.${formatLocaleDigits(parts[1], lang)}`;
   }
-  return bnInt;
+  return localizedInt;
 };
 
-const formatSheetValue = (value: number, category: string): string => {
+const formatSheetValue = (value: number, category: string, lang: AppLanguage): string => {
   if (!value || value === 0) return '-';
   const isDecimal = !Number.isInteger(value) || (category === 'রড' && value % 1 !== 0);
   const val = isDecimal ? value.toFixed(1) : String(Math.round(value));
   const parts = val.split('.');
   const intPart = Number(parts[0]).toLocaleString('en-IN');
-  const bnInt = toBengaliDigits(intPart);
+  const localizedInt = formatLocaleDigits(intPart, lang);
   if (parts.length > 1 && isDecimal) {
-    return `${bnInt}.${toBengaliDigits(parts[1])}`;
+    return `${localizedInt}.${formatLocaleDigits(parts[1], lang)}`;
   }
-  return bnInt;
+  return localizedInt;
 };
 
-const formatGrandTotal = (value: number): string => {
-  if (!value || value === 0) return '০.০০';
+const formatGrandTotal = (value: number, lang: AppLanguage): string => {
+  if (!value || value === 0) return formatLocaleDigits('0.00', lang);
   const val = value.toFixed(2);
   const parts = val.split('.');
   const intPart = Number(parts[0]).toLocaleString('en-IN');
-  return `${toBengaliDigits(intPart)}.${toBengaliDigits(parts[1])}`;
+  return `${formatLocaleDigits(intPart, lang)}.${formatLocaleDigits(parts[1], lang)}`;
 };
 
 export default function InventoryPage() {
+  const { lang, effectivePrintLang, t, td, formatDigits } = useLanguage();
+  const pt = (key: TranslationKey, params?: Record<string, string | number>) => translate(effectivePrintLang, key, params);
+  const ptd = (val: string | null | undefined) => translateDomainValue(val, effectivePrintLang);
   const { shopName, settings: shopSettings } = useShopSettings();
   const isWacEnabled = shopSettings?.weighted_average_cost_enabled !== false;
   const { canModifyData } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filterCat, setFilterCat] = useState('সব');
+  const [filterCat, setFilterCat] = useState('all');
   const [categoriesList, setCategoriesList] = useState<string[]>([]);
   const [viewingProduct, setViewingProduct] = useState<Product | null>(null);
 
@@ -321,7 +333,7 @@ export default function InventoryPage() {
 
   const handleCreateProduct = async () => {
     if (!newProduct.name.trim()) {
-      toast.error('পণ্যের নাম প্রদান করা আবশ্যক');
+      toast.error(t('inventory.toastNameRequired'));
       return;
     }
     const finalCategory = newProduct.category === '__new__' 
@@ -345,7 +357,7 @@ export default function InventoryPage() {
         min_stock: Number(newProduct.alertThreshold) || 5,
       });
 
-      toast.success('নতুন পণ্য সফলভাবে তৈরি হয়েছে');
+      toast.success(t('inventory.toastCreated'));
       setIsAddModalOpen(false);
       setNewProduct({
         name: '',
@@ -362,7 +374,7 @@ export default function InventoryPage() {
       await fetchProducts();
     } catch (err: any) {
       console.error('Error creating product:', err);
-      toast.error('পণ্য তৈরি করা সম্ভব হয়নি');
+      toast.error(t('inventory.toastCreateError'));
     } finally {
       setIsSavingNewProduct(false);
     }
@@ -387,7 +399,7 @@ export default function InventoryPage() {
   const handleUpdateProduct = async () => {
     if (!editingProduct) return;
     if (!editProductForm.name.trim()) {
-      toast.error('পণ্যের নাম প্রদান করা আবশ্যক');
+      toast.error(t('inventory.toastNameRequired'));
       return;
     }
     const finalCategory = editProductForm.category === '__new__' 
@@ -409,12 +421,12 @@ export default function InventoryPage() {
         min_stock: Number(editProductForm.alertThreshold) || 5,
       });
 
-      toast.success('পণ্য সফলভাবে আপডেট করা হয়েছে');
+      toast.success(t('inventory.toastUpdated'));
       setEditingProduct(null);
       await fetchProducts();
     } catch (err: any) {
       console.error('Error updating product:', err);
-      toast.error('পণ্য আপডেট করা সম্ভব হয়নি');
+      toast.error(t('inventory.toastUpdateError'));
     } finally {
       setIsSavingEdit(false);
     }
@@ -447,7 +459,7 @@ export default function InventoryPage() {
       });
       const savedBuy = updated?.purchase_price !== undefined ? Number(updated.purchase_price) : newBuy;
       const savedSell = updated?.sell_price !== undefined ? Number(updated.sell_price) : newSell;
-      toast.success('মূল্য সফলভাবে আপডেট ও নিশ্চিত করা হয়েছে');
+      toast.success(t('inventory.toastPriceUpdated'));
       setProducts(prev => prev.map(p => 
         p.id === fixingPriceProduct.id ? {
           ...p,
@@ -467,7 +479,7 @@ export default function InventoryPage() {
       setFixingPriceProduct(null);
     } catch (err: any) {
       console.error('Error updating price:', err);
-      toast.error('মূল্য আপডেট করা সম্ভব হয়নি');
+      toast.error(t('inventory.toastPriceUpdateError'));
     } finally {
       setIsSavingPrice(false);
     }
@@ -480,7 +492,7 @@ export default function InventoryPage() {
       await api.inventory.update(fixingPriceProduct.id, {
         needs_price_review: false
       });
-      toast.success('ক্রয় মূল্য নিশ্চিত করা হয়েছে ও অ্যালার্ট সরানো হয়েছে');
+      toast.success(t('inventory.toastAlertDismissed'));
       setProducts(prev => prev.map(p => 
         p.id === fixingPriceProduct.id ? { ...p, needsPriceReview: false } : p
       ));
@@ -490,7 +502,7 @@ export default function InventoryPage() {
       setFixingPriceProduct(null);
     } catch (err: any) {
       console.error('Error dismissing alert:', err);
-      toast.error('অ্যালার্ট সরানো যায়নি');
+      toast.error(t('inventory.toastAlertDismissError'));
     } finally {
       setIsSavingPrice(false);
     }
@@ -501,7 +513,7 @@ export default function InventoryPage() {
     try {
       setIsDeleting(true);
       await api.inventory.delete(deletingProduct.id);
-      toast.success('পণ্যটি মুছে ফেলা হয়েছে');
+      toast.success(t('inventory.toastDeleted'));
       setProducts(prev => prev.filter(p => p.id !== deletingProduct.id));
       if (viewingProduct?.id === deletingProduct.id) {
         setViewingProduct(null);
@@ -509,7 +521,7 @@ export default function InventoryPage() {
       setDeletingProduct(null);
     } catch (err: any) {
       console.error('Error deleting product:', err);
-      toast.error('মুছে ফেলা সম্ভব হয়নি');
+      toast.error(t('inventory.toastDeleteError'));
     } finally {
       setIsDeleting(false);
     }
@@ -529,7 +541,7 @@ export default function InventoryPage() {
       setCostLogs(safeData);
     } catch (e) {
       console.error('Error fetching cost logs:', e);
-      toast.error('হিস্ট্রি লগ লোড করা সম্ভব হয়নি');
+      toast.error(t('inventory.toastLogLoadError'));
     } finally {
       setCostLogLoading(false);
     }
@@ -541,10 +553,10 @@ export default function InventoryPage() {
       const res = await api.inventory.getCostLogs();
       const safeData = Array.isArray(res) ? res : [res];
       setCostLogs(safeData);
-      toast.success('হিস্ট্রি লগ রিফ্রেশ করা হয়েছে');
+      toast.success(t('inventory.toastLogRefreshed'));
     } catch (e) {
       console.error('Error refreshing cost logs:', e);
-      toast.error('রিফ্রেশ করা সম্ভব হয়নি');
+      toast.error(t('inventory.toastLogRefreshError'));
     } finally {
       setCostLogLoading(false);
     }
@@ -556,7 +568,7 @@ export default function InventoryPage() {
   ])).filter(Boolean);
 
   const filtered = sortProductsCustom(products.filter(p => 
-    (filterCat === 'সব' || p.category === filterCat) &&
+    (filterCat === 'all' || p.category === filterCat) &&
     (p.name.toLowerCase().includes(search.toLowerCase()) || (p.brand && p.brand.toLowerCase().includes(search.toLowerCase())))
   ));
 
@@ -592,8 +604,8 @@ export default function InventoryPage() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900 font-bengali">পণ্য তালিকা ও স্টক</h2>
-            <p className="text-slate-500 font-bengali text-sm">দোকানের সকল পণ্যের বর্তমান মজুদ ও বিবরণ</p>
+            <h2 className="text-2xl font-bold text-slate-900 font-bengali">{t('inventory.pageTitle')}</h2>
+            <p className="text-slate-500 font-bengali text-sm">{t('inventory.pageSubtitle')}</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <Button
@@ -601,21 +613,21 @@ export default function InventoryPage() {
               className="bg-orange-600 hover:bg-orange-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all py-2.5 px-4"
             >
               <PlusCircle className="w-4 h-4" />
-              + নতুন পণ্য যোগ করুন
+              {t('inventory.addProductBtn')}
             </Button>
             <Button
               onClick={() => printElement('stock-sheet-printable-wrapper')}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all py-2.5 px-4"
             >
               <Printer className="w-4 h-4" />
-              স্টক শিট প্রিন্ট
+              {t('inventory.printStockSheetBtn')}
             </Button>
             <Button
               onClick={() => openCostLogModal()}
               className="bg-indigo-600 hover:bg-indigo-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all py-2.5 px-4"
             >
               <History className="w-4 h-4" />
-              {isWacEnabled ? 'ক্রয়মূল্য ও স্টক ইতিহাস লগ' : 'স্টক ইতিহাস লগ'}
+              {isWacEnabled ? t('inventory.costStockLogBtn') : t('inventory.stockLogBtn')}
             </Button>
           </div>
         </div>
@@ -623,15 +635,15 @@ export default function InventoryPage() {
         {/* Summary Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: 'মোট পণ্য', value: `${toBnNum(products.length)} ধরনের`, color: 'text-slate-800', bg: 'bg-white' },
+            { label: t('inventory.totalProductsLabel'), value: t('inventory.totalProductsValue', { count: formatDigits(products.length) }), color: 'text-slate-800', bg: 'bg-white' },
             { 
-              label: 'মূল্য রিভিউ অ্যালার্ট', 
-              value: priceReviewItems.length > 0 ? `${toBnNum(priceReviewItems.length)}টি পণ্য` : 'সব ঠিক আছে ✓', 
+              label: t('inventory.priceReviewAlertLabel'), 
+              value: priceReviewItems.length > 0 ? t('inventory.itemsCount', { count: formatDigits(priceReviewItems.length) }) : t('inventory.allGoodStatus'), 
               color: priceReviewItems.length > 0 ? 'text-amber-600' : 'text-slate-600',
               bg: priceReviewItems.length > 0 ? 'bg-amber-50/50 border-amber-200' : 'bg-white'
             },
-            { label: 'স্টক সতর্কতা', value: `${toBnNum(alertItems.length)}টি পণ্য`, color: 'text-rose-600', bg: 'bg-white' },
-            { label: 'স্টক মূল্য', value: formatBnCurrency(totalStockValue), color: 'text-orange-600', bg: 'bg-white' },
+            { label: t('inventory.stockAlertLabel'), value: t('inventory.itemsCount', { count: formatDigits(alertItems.length) }), color: 'text-rose-600', bg: 'bg-white' },
+            { label: t('inventory.stockValueLabel'), value: formatMoney(totalStockValue, lang), color: 'text-orange-600', bg: 'bg-white' },
           ].map((s, i) => (
             <Card key={i} className={cn("border-slate-200 shadow-sm rounded-lg", s.bg)}>
               <CardContent className="p-4">
@@ -648,12 +660,12 @@ export default function InventoryPage() {
             <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-center gap-3 bg-slate-50/50">
               <div className="relative flex-1 w-full">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input placeholder="পণ্য বা ব্র্যান্ড খুঁজুন..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 bg-white border-slate-200 font-bengali rounded-lg" />
+                <Input placeholder={t('inventory.searchPlaceholder')} value={search} onChange={e => setSearch(e.target.value)} className="pl-9 bg-white border-slate-200 font-bengali rounded-lg" />
               </div>
               <div className="flex gap-1 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 custom-scrollbar">
-                {['সব', ...displayCategories].map(cat => (
+                {['all', ...displayCategories].map(cat => (
                   <button key={cat} onClick={() => setFilterCat(cat)} className={cn("px-3 py-1.5 rounded-lg text-xs font-bold font-bengali transition-colors cursor-pointer whitespace-nowrap", filterCat === cat ? 'bg-orange-600 text-white' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50')}>
-                    {cat}
+                    {cat === 'all' ? t('inventory.allFilter') : td(cat)}
                   </button>
                 ))}
               </div>
@@ -662,11 +674,11 @@ export default function InventoryPage() {
               {/* Mobile App Card View */}
               <div className="md:hidden divide-y divide-slate-100 font-bengali">
                 {loading ? (
-                  <div className="py-14 text-center text-slate-400 font-bold">লোড হচ্ছে...</div>
+                  <div className="py-14 text-center text-slate-400 font-bold">{t('inventory.loading')}</div>
                 ) : filtered.length === 0 ? (
-                  <div className="py-14 text-center text-slate-400 font-bold">কোনো পণ্য পাওয়া যায়নি</div>
+                  <div className="py-14 text-center text-slate-400 font-bold">{t('inventory.noProducts')}</div>
                 ) : filtered.map((product) => {
-                  const stockInfo = formatDualStock(product.stock, product.unit, product.category);
+                  const stockInfo = formatDualStock(product.stock, product.unit, product.category, lang);
                   return (
                     <div
                       key={product.id}
@@ -686,7 +698,7 @@ export default function InventoryPage() {
                               product.category === 'সিমেন্ট' ? 'bg-amber-50 text-amber-700 border border-amber-100' :
                               'bg-slate-100 text-slate-600'
                             )}>
-                              {product.category}
+                              {td(product.category)}
                             </span>
                           </div>
                           {product.brand && <p className="text-[11px] text-slate-400 font-bold">{product.brand}</p>}
@@ -706,18 +718,18 @@ export default function InventoryPage() {
 
                       <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
                         <div className="bg-slate-50 rounded-lg px-2 py-1.5">
-                          <span className="text-slate-400 block text-[10px]">স্টক</span>
+                          <span className="text-slate-400 block text-[10px]">{t('inventory.mobileStock')}</span>
                           <span className={cn("font-black", product.stock <= product.alertThreshold ? 'text-rose-600' : 'text-slate-800')}>
                             {stockInfo.main} {product.stock <= product.alertThreshold && '⚠'}
                           </span>
                         </div>
                         <div className="bg-slate-50 rounded-lg px-2 py-1.5">
-                          <span className="text-slate-400 block text-[10px]">ক্রয় / বিক্রয়</span>
-                          <span className="font-bold text-slate-700">{formatBnCurrency(product.buyPrice)} / {formatBnCurrency(product.sellPrice)}</span>
+                          <span className="text-slate-400 block text-[10px]">{t('inventory.mobileBuySell')}</span>
+                          <span className="font-bold text-slate-700">{formatMoney(product.buyPrice, lang)} / {formatMoney(product.sellPrice, lang)}</span>
                         </div>
                         <div className="bg-slate-50 rounded-lg px-2 py-1.5 text-right">
-                          <span className="text-slate-400 block text-[10px]">মোট মূল্য</span>
-                          <span className="font-black text-slate-900">{formatBnCurrency(product.buyPrice * product.stock)}</span>
+                          <span className="text-slate-400 block text-[10px]">{t('inventory.mobileTotalValue')}</span>
+                          <span className="font-black text-slate-900">{formatMoney(product.buyPrice * product.stock, lang)}</span>
                         </div>
                       </div>
                     </div>
@@ -730,29 +742,29 @@ export default function InventoryPage() {
               <Table>
                 <TableHeader className="bg-slate-50">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold py-3">পণ্য</TableHead>
-                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold">বিভাগ</TableHead>
-                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-right">{isWacEnabled ? 'গড় ক্রয়মূল্য' : 'ক্রয়মূল্য'}</TableHead>
-                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-right">বিক্রয় মূল্য</TableHead>
-                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-center">বর্তমান স্টক</TableHead>
-                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-right">মোট মূল্য</TableHead>
-                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-center w-24">অ্যাকশন</TableHead>
+                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold py-3">{t('inventory.colProduct')}</TableHead>
+                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold">{t('inventory.colCategory')}</TableHead>
+                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-right">{isWacEnabled ? t('inventory.colAvgBuyPrice') : t('inventory.colBuyPrice')}</TableHead>
+                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-right">{t('inventory.colSellPrice')}</TableHead>
+                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-center">{t('inventory.colCurrentStock')}</TableHead>
+                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-right">{t('inventory.colTotalValue')}</TableHead>
+                    <TableHead className="font-bengali text-slate-500 text-[10px] tracking-widest font-bold text-center w-24">{t('inventory.colAction')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loading ? (
-                    <TableRow><TableCell colSpan={7} className="text-center py-16 text-slate-400 font-bengali">লোড হচ্ছে...</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={7} className="text-center py-16 text-slate-400 font-bengali">{t('inventory.loading')}</TableCell></TableRow>
                   ) : filtered.length === 0 ? (
-                    <TableRow><TableCell colSpan={7} className="text-center py-16 text-slate-400 font-bengali">কোনো পণ্য পাওয়া যায়নি</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={7} className="text-center py-16 text-slate-400 font-bengali">{t('inventory.noProducts')}</TableCell></TableRow>
                   ) : filtered.map((product) => (
                     <TableRow key={product.id} onClick={() => setViewingProduct(product)} className={cn("border-b border-slate-50 hover:bg-slate-100/80 cursor-pointer transition-colors", product.needsPriceReview && "bg-amber-50/30")}>
                       <TableCell className="p-3 font-bengali">
                         <div className="flex items-center gap-2">
                           <div className="font-bold text-slate-800 text-sm">{product.name}</div>
                           {product.needsPriceReview && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300 gap-1 animate-pulse" title="ক্রয় চালান এডিট হওয়ায় ক্রয় মূল্য পর্যালোচনা প্রয়োজন">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300 gap-1 animate-pulse" title={t('inventory.priceReviewTooltip')}>
                               <AlertTriangle className="w-3 h-3 text-amber-600" />
-                              মূল্য রিভিউ
+                              {t('inventory.priceReviewBadge')}
                             </span>
                           )}
                         </div>
@@ -765,32 +777,32 @@ export default function InventoryPage() {
                           product.category === 'সিমেন্ট' ? 'bg-amber-50 text-amber-700 border border-amber-100' : 
                           'bg-slate-100 text-slate-600'
                         )}>
-                          {product.category}
+                          {td(product.category)}
                         </span>
                       </TableCell>
                       <TableCell className="text-right font-bengali text-sm">
                         {product.needsPriceReview ? (
                           <div className="flex flex-col items-end gap-1">
-                            <span className="font-bold text-amber-700">{formatBnCurrency(product.buyPrice)}</span>
+                            <span className="font-bold text-amber-700">{formatMoney(product.buyPrice, lang)}</span>
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openPriceFixModal(product);
                               }}
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition-all active:scale-95"
-                              title="ক্রয় মূল্য ফিক্স করুন"
+                              title={t('inventory.fixPriceTooltip')}
                             >
-                              <AlertTriangle className="w-3 h-3" /> ফিক্স করুন
+                              <AlertTriangle className="w-3 h-3" /> {t('inventory.fixPriceBtn')}
                             </button>
                           </div>
                         ) : (
-                          <span className="text-slate-500">{formatBnCurrency(product.buyPrice)}</span>
+                          <span className="text-slate-500">{formatMoney(product.buyPrice, lang)}</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-right font-bengali font-bold text-slate-800 text-sm">{formatBnCurrency(product.sellPrice)}</TableCell>
+                      <TableCell className="text-right font-bengali font-bold text-slate-800 text-sm">{formatMoney(product.sellPrice, lang)}</TableCell>
                       <TableCell className="text-center font-bengali">
                         {(() => {
-                          const stockInfo = formatDualStock(product.stock, product.unit, product.category);
+                          const stockInfo = formatDualStock(product.stock, product.unit, product.category, lang);
                           return (
                             <div className="flex flex-col items-center">
                               <span className={cn("font-black text-sm", product.stock <= product.alertThreshold ? 'text-rose-600' : 'text-slate-800')}>
@@ -807,7 +819,7 @@ export default function InventoryPage() {
                         })()}
                       </TableCell>
                       <TableCell className="text-right font-bengali font-bold text-slate-900 text-sm">
-                        {formatBnCurrency(product.buyPrice * product.stock)}
+                        {formatMoney(product.buyPrice * product.stock, lang)}
                       </TableCell>
                       <TableCell className="text-center font-bengali p-2" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1">
@@ -816,7 +828,7 @@ export default function InventoryPage() {
                             size="sm"
                             onClick={() => openEditProductModal(product)}
                             className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                            title="পণ্য এডিট করুন"
+                            title={t('inventory.editProductTooltip')}
                           >
                             <Edit3 className="w-4 h-4" />
                           </Button>
@@ -825,7 +837,7 @@ export default function InventoryPage() {
                             size="sm"
                             onClick={() => setDeletingProduct(product)}
                             className="h-8 w-8 p-0 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                            title="পণ্য মুছে ফেলুন"
+                            title={t('inventory.deleteProductTooltip')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
@@ -834,7 +846,7 @@ export default function InventoryPage() {
                             size="sm"
                             onClick={() => openCostLogModal(product.id)}
                             className="h-8 w-8 p-0 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
-                            title="ক্রয়মূল্য ও স্টক পরিবর্তনের ইতিহাস দেখুন"
+                            title={t('inventory.costHistoryTooltip')}
                           >
                             <History className="w-4 h-4" />
                           </Button>
@@ -844,7 +856,7 @@ export default function InventoryPage() {
                               size="sm"
                               onClick={() => openPriceFixModal(product)}
                               className="h-8 w-8 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors"
-                              title="ক্রয় মূল্য ফিক্স করুন"
+                              title={t('inventory.fixPriceTooltip')}
                             >
                               <Edit3 className="w-4 h-4" />
                             </Button>
@@ -867,11 +879,11 @@ export default function InventoryPage() {
                 <div className="p-4 border-b border-amber-100 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-amber-600" />
-                    <h3 className="font-bold text-amber-900 text-sm">ক্রয় মূল্য রিভিউ ({toBnNum(priceReviewItems.length)})</h3>
+                    <h3 className="font-bold text-amber-900 text-sm">{t('inventory.priceReviewTitle', { count: formatDigits(priceReviewItems.length) })}</h3>
                   </div>
                 </div>
                 <CardContent className="p-3 space-y-2">
-                  <p className="text-[11px] text-amber-800 leading-snug">চালান এডিটের কারণে নিচের পণ্যের ক্রয় মূল্য পর্যালোচনার প্রয়োজন:</p>
+                  <p className="text-[11px] text-amber-800 leading-snug">{t('inventory.priceReviewDesc')}</p>
                   {priceReviewItems.map(p => (
                     <div 
                       key={p.id} 
@@ -880,10 +892,10 @@ export default function InventoryPage() {
                     >
                       <div>
                         <p className="text-xs font-bold text-slate-800">{p.name}</p>
-                        <p className="text-[10px] text-amber-700 font-bold">বর্তমান কেনা: {formatBnCurrency(p.buyPrice)}</p>
+                        <p className="text-[10px] text-amber-700 font-bold">{t('inventory.currentBuyColon', { price: formatMoney(p.buyPrice, lang) })}</p>
                       </div>
                       <span className="text-[10px] font-bold px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-md shadow-xs">
-                        ফিক্স করুন
+                        {t('inventory.fixPriceBtn')}
                       </span>
                     </div>
                   ))}
@@ -894,14 +906,14 @@ export default function InventoryPage() {
             {/* Low Stock Alert Section */}
             <Card className="border-slate-200 shadow-sm rounded-lg bg-white">
               <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-                <h3 className="font-bold text-slate-800 text-sm">স্টক সতর্কতা</h3>
+                <h3 className="font-bold text-slate-800 text-sm">{t('inventory.lowStockAlertTitle')}</h3>
                 <AlertCircle className="w-4 h-4 text-rose-500" />
               </div>
               <CardContent className="p-3 space-y-2">
                 {alertItems.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-4 text-center">সব পণ্য পর্যাপ্ত আছে ✓</p>
+                  <p className="text-xs text-slate-400 py-4 text-center">{t('inventory.allStockSufficient')}</p>
                 ) : alertItems.map(p => {
-                  const sInfo = formatDualStock(p.stock, p.unit, p.category);
+                  const sInfo = formatDualStock(p.stock, p.unit, p.category, lang);
                   return (
                     <div key={p.id} onClick={() => setViewingProduct(p)} className="p-2.5 bg-rose-50 border border-rose-100 rounded-lg flex justify-between items-center cursor-pointer hover:bg-rose-100/70 transition-colors">
                       <div>
@@ -927,7 +939,7 @@ export default function InventoryPage() {
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <Package className="w-5 h-5 text-orange-600" />
-              পণ্যের বিস্তারিত তথ্য
+              {t('inventory.viewModalTitle')}
             </DialogTitle>
           </DialogHeader>
 
@@ -937,24 +949,24 @@ export default function InventoryPage() {
               <div className="p-4 bg-orange-50 border border-orange-100 rounded-xl space-y-1">
                 <div className="flex justify-between items-center">
                   <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded text-xs font-bold uppercase">
-                    {viewingProduct.category}
+                    {td(viewingProduct.category)}
                   </span>
                   <div className="flex gap-1.5 items-center">
                     {viewingProduct.needsPriceReview && (
                       <span className="px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-200 rounded text-xs font-bold flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3 text-amber-600" /> মূল্য রিভিউ প্রয়োজন
+                        <AlertTriangle className="w-3 h-3 text-amber-600" /> {t('inventory.priceReviewNeeded')}
                       </span>
                     )}
                     {viewingProduct.stock <= viewingProduct.alertThreshold && (
                       <span className="px-2 py-0.5 bg-rose-100 text-rose-700 rounded text-xs font-bold flex items-center gap-1">
-                        <AlertCircle className="w-3 h-3" /> স্বল্প স্টক
+                        <AlertCircle className="w-3 h-3" /> {t('inventory.lowStockBadge')}
                       </span>
                     )}
                   </div>
                 </div>
                 <h3 className="text-lg font-black text-slate-800 mt-2">{viewingProduct.name}</h3>
                 {viewingProduct.brand && (
-                  <p className="text-xs text-slate-500 font-semibold">ব্র্যান্ড: {viewingProduct.brand}</p>
+                  <p className="text-xs text-slate-500 font-semibold">{t('inventory.brandColon', { brand: viewingProduct.brand })}</p>
                 )}
               </div>
 
@@ -962,8 +974,8 @@ export default function InventoryPage() {
               {viewingProduct.needsPriceReview && (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-2">
                   <div className="text-xs text-amber-800">
-                    <p className="font-bold flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> ক্রয় চালান এডিট সতর্কতা</p>
-                    <p className="text-[11px] mt-0.5 text-amber-700">চালান এডিটের কারণে এর ক্রয় মূল্য পর্যালোচনার তালিকায় আছে।</p>
+                    <p className="font-bold flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> {t('inventory.purchaseEditAlertTitle')}</p>
+                    <p className="text-[11px] mt-0.5 text-amber-700">{t('inventory.purchaseEditAlertDesc')}</p>
                   </div>
                   <Button
                     size="sm"
@@ -974,7 +986,7 @@ export default function InventoryPage() {
                     }}
                     className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shrink-0 shadow-xs"
                   >
-                    মূল্য ফিক্স করুন
+                    {t('inventory.fixPriceAction')}
                   </Button>
                 </div>
               )}
@@ -982,21 +994,21 @@ export default function InventoryPage() {
               {/* Details Grid */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 bg-slate-50 border border-slate-100 rounded-lg">
-                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">ক্রয় মূল্য</span>
-                  <span className="text-sm font-black text-slate-700">{formatBnCurrency(viewingProduct.buyPrice)}</span>
-                  <span className="text-[10px] text-slate-400 block font-semibold">প্রতি {viewingProduct.unit}</span>
+                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">{t('inventory.buyPriceLabel')}</span>
+                  <span className="text-sm font-black text-slate-700">{formatMoney(viewingProduct.buyPrice, lang)}</span>
+                  <span className="text-[10px] text-slate-400 block font-semibold">{t('inventory.perUnit', { unit: td(viewingProduct.unit) })}</span>
                 </div>
 
                 <div className="p-3 bg-slate-50 border border-slate-100 rounded-lg">
-                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">বিক্রয় মূল্য</span>
-                  <span className="text-sm font-black text-emerald-600">{formatBnCurrency(viewingProduct.sellPrice)}</span>
-                  <span className="text-[10px] text-slate-400 block font-semibold">প্রতি {viewingProduct.unit}</span>
+                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">{t('inventory.sellPriceLabel')}</span>
+                  <span className="text-sm font-black text-emerald-600">{formatMoney(viewingProduct.sellPrice, lang)}</span>
+                  <span className="text-[10px] text-slate-400 block font-semibold">{t('inventory.perUnit', { unit: td(viewingProduct.unit) })}</span>
                 </div>
 
                 <div className="p-3 bg-slate-50 border border-slate-100 rounded-lg">
-                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">বর্তমান স্টক</span>
+                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">{t('inventory.colCurrentStock')}</span>
                   {(() => {
-                    const stockInfo = formatDualStock(viewingProduct.stock, viewingProduct.unit, viewingProduct.category);
+                    const stockInfo = formatDualStock(viewingProduct.stock, viewingProduct.unit, viewingProduct.category, lang);
                     return (
                       <div>
                         <span className={cn("text-sm font-black block", viewingProduct.stock <= viewingProduct.alertThreshold ? "text-rose-600" : "text-slate-800")}>
@@ -1010,30 +1022,30 @@ export default function InventoryPage() {
                 </div>
 
                 <div className="p-3 bg-slate-50 border border-slate-100 rounded-lg">
-                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">আনুমানিক লাভ ({viewingProduct.unit})</span>
+                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">{t('inventory.estimatedProfitLabel', { unit: td(viewingProduct.unit) })}</span>
                   <span className="text-sm font-black text-orange-600">
-                    {formatBnCurrency(viewingProduct.sellPrice - viewingProduct.buyPrice)}
+                    {formatMoney(viewingProduct.sellPrice - viewingProduct.buyPrice, lang)}
                   </span>
                 </div>
 
                 <div className="p-3 bg-slate-50 border border-slate-100 rounded-lg">
-                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">মোট মজুদ মূল্য</span>
+                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">{t('inventory.totalStockValueLabel')}</span>
                   <span className="text-sm font-black text-slate-800">
-                    {formatBnCurrency(viewingProduct.buyPrice * viewingProduct.stock)}
+                    {formatMoney(viewingProduct.buyPrice * viewingProduct.stock, lang)}
                   </span>
                 </div>
 
                 <div className="p-3 bg-slate-50 border border-slate-100 rounded-lg">
-                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">সতর্কতা সীমা</span>
+                  <span className="text-[11px] text-slate-400 font-bold block mb-0.5">{t('inventory.alertThresholdLabel')}</span>
                   <span className="text-sm font-black text-slate-700">
-                    {toBnNum(viewingProduct.alertThreshold)} {viewingProduct.unit}
+                    {formatDigits(viewingProduct.alertThreshold)} {td(viewingProduct.unit)}
                   </span>
                 </div>
               </div>
 
               <DialogFooter className="flex flex-row justify-end items-center gap-2 pt-2">
                 <Button variant="default" onClick={() => setViewingProduct(null)} className="font-bengali rounded-lg text-xs">
-                  বন্ধ করুন
+                  {t('inventory.closeBtn')}
                 </Button>
               </DialogFooter>
             </div>
@@ -1047,7 +1059,7 @@ export default function InventoryPage() {
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-amber-600" />
-              ক্রয় মূল্য পর্যালোচনা ও ফিক্স
+              {t('inventory.priceFixModalTitle')}
             </DialogTitle>
           </DialogHeader>
 
@@ -1056,17 +1068,19 @@ export default function InventoryPage() {
               <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl space-y-1.5 text-xs text-amber-900">
                 <p className="font-bold flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-amber-600 inline-block"></span>
-                  ইনভয়েস এডিট সংক্রান্ত তথ্য:
+                  {t('inventory.invoiceEditInfoTitle')}
                 </p>
                 <p className="text-amber-800 leading-relaxed">
-                  ক্রয় চালান এডিট করার কারণে <strong className="font-bold">&quot;{fixingPriceProduct.name}&quot;</strong> পণ্যের স্টকে পরিবর্তন এসেছে, কিন্তু এর ক্রয় মূল্য অপরিবর্তিত রাখা হয়েছে। আপনি চাইলে নিচে ক্রয় মূল্য ফিক্স করে আপডেট করতে পারেন অথবা বর্তমান মূল্য নিশ্চিত করতে পারেন।
+                  {t('inventory.invoiceEditInfoDesc', { name: fixingPriceProduct.name })}
                 </p>
               </div>
 
               <div className="space-y-3">
                 <div>
                   <label className="text-xs font-bold text-slate-700 mb-1 block">
-                    {isWacEnabled ? 'গড় ক্রয় মূল্য' : 'ক্রয় মূল্য'} (প্রতি {fixingPriceProduct.unit}) <span className="text-rose-500">*</span>
+                    {isWacEnabled
+                      ? t('inventory.avgBuyPricePerUnit', { unit: td(fixingPriceProduct.unit) })
+                      : t('inventory.buyPricePerUnit', { unit: td(fixingPriceProduct.unit) })} <span className="text-rose-500">*</span>
                   </label>
                   <Input
                     type="number"
@@ -1074,18 +1088,18 @@ export default function InventoryPage() {
                     value={editBuyPrice}
                     onChange={(e) => setEditBuyPrice(e.target.value)}
                     className="font-bengali text-sm font-bold bg-white border-slate-300 focus:border-amber-500"
-                    placeholder="ক্রয় মূল্য দিন"
+                    placeholder={t('inventory.buyPricePlaceholder')}
                   />
                   {isWacEnabled && (
                     <span className="text-[10px] text-slate-500 font-medium block mt-1">
-                      নোট: অটো গড় ক্রয়মূল্য (WAC) চালু থাকলে ক্রয় চালানযুক্ত পণ্যের ক্ষেত্রে সিস্টেম স্বয়ংক্রিয়ভাবে হিসাবকৃত গড় ক্রয়মূল্য সংরক্ষণ করবে।
+                      {t('inventory.wacAutoNote')}
                     </span>
                   )}
                 </div>
 
                 <div>
                   <label className="text-xs font-bold text-slate-700 mb-1 block">
-                    বিক্রয় মূল্য (প্রতি {fixingPriceProduct.unit})
+                    {t('inventory.sellPricePerUnit', { unit: td(fixingPriceProduct.unit) })}
                   </label>
                   <Input
                     type="number"
@@ -1093,7 +1107,7 @@ export default function InventoryPage() {
                     value={editSellPrice}
                     onChange={(e) => setEditSellPrice(e.target.value)}
                     className="font-bengali text-sm font-bold bg-white border-slate-300 focus:border-amber-500"
-                    placeholder="বিক্রয় মূল্য দিন"
+                    placeholder={t('inventory.sellPricePlaceholder')}
                   />
                 </div>
               </div>
@@ -1107,7 +1121,7 @@ export default function InventoryPage() {
                   className="w-full sm:w-auto font-bengali text-slate-600 border-slate-200 hover:bg-slate-50 text-xs"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                  বর্তমান মূল্য ঠিক আছে
+                  {t('inventory.currentPriceOkBtn')}
                 </Button>
                 <Button
                   type="button"
@@ -1115,7 +1129,7 @@ export default function InventoryPage() {
                   disabled={isSavingPrice}
                   className="w-full sm:w-auto font-bengali bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-sm"
                 >
-                  {isSavingPrice ? 'সংরক্ষণ হচ্ছে...' : 'মূল্য ফিক্স ও আপডেট করুন'}
+                  {isSavingPrice ? t('inventory.saving') : t('inventory.fixAndUpdateBtn')}
                 </Button>
               </DialogFooter>
             </div>
@@ -1129,17 +1143,17 @@ export default function InventoryPage() {
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <PlusCircle className="w-5 h-5 text-orange-600" />
-              নতুন পণ্য যোগ করুন
+              {t('inventory.addModalTitle')}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">
-                পণ্যের নাম <span className="text-rose-500">*</span>
+                {t('inventory.productNameLabel')} <span className="text-rose-500">*</span>
               </label>
               <Input
-                placeholder="যেমন: তীর সয়াবিন তেল ১ লিটার, এসিআই লবণ..."
+                placeholder={t('inventory.productNamePlaceholder')}
                 value={newProduct.name}
                 onChange={e => setNewProduct(prev => ({ ...prev, name: e.target.value }))}
                 className="font-bengali text-sm"
@@ -1148,21 +1162,21 @@ export default function InventoryPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">ক্যাটাগরি</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.categoryLabel')}</label>
                 <select
                   value={newProduct.category}
                   onChange={e => setNewProduct(prev => ({ ...prev, category: e.target.value }))}
                   className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-orange-500"
                 >
-                  <option value="">ক্যাটাগরি নির্বাচন করুন</option>
+                  <option value="">{t('inventory.selectCategoryOption')}</option>
                   {displayCategories.map(c => (
-                    <option key={c} value={c}>{c}</option>
+                    <option key={c} value={c}>{td(c)}</option>
                   ))}
-                  <option value="__new__">+ নতুন ক্যাটাগরি তৈরি করুন</option>
+                  <option value="__new__">{t('inventory.createNewCategoryOption')}</option>
                 </select>
                 {newProduct.category === '__new__' && (
                   <Input
-                    placeholder="নতুন ক্যাটাগরির নাম লিখুন..."
+                    placeholder={t('inventory.customCategoryPlaceholder')}
                     value={newProduct.customCategory}
                     onChange={e => setNewProduct(prev => ({ ...prev, customCategory: e.target.value }))}
                     className="mt-2 font-bengali text-xs"
@@ -1171,9 +1185,9 @@ export default function InventoryPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">কোম্পানি / ব্র্যান্ড (ঐচ্ছিক)</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.brandLabel')}</label>
                 <Input
-                  placeholder="যেমন: তীর, রূপচাঁদা, স্কয়ার..."
+                  placeholder={t('inventory.brandPlaceholder')}
                   value={newProduct.brand}
                   onChange={e => setNewProduct(prev => ({ ...prev, brand: e.target.value }))}
                   className="font-bengali text-sm"
@@ -1183,20 +1197,20 @@ export default function InventoryPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">একক (Unit)</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.unitLabel')}</label>
                 <select
                   value={newProduct.unit}
                   onChange={e => setNewProduct(prev => ({ ...prev, unit: e.target.value }))}
                   className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-orange-500"
                 >
                   {STANDARD_UNITS.map(u => (
-                    <option key={u} value={u}>{u}</option>
+                    <option key={u} value={u}>{td(u)}</option>
                   ))}
-                  <option value="__custom__">অন্যান্য (নিজে লিখুন)</option>
+                  <option value="__custom__">{t('inventory.customUnitOption')}</option>
                 </select>
                 {newProduct.unit === '__custom__' && (
                   <Input
-                    placeholder="এককের নাম লিখুন..."
+                    placeholder={t('inventory.customUnitPlaceholder')}
                     value={newProduct.customUnit}
                     onChange={e => setNewProduct(prev => ({ ...prev, customUnit: e.target.value }))}
                     className="mt-2 font-bengali text-xs"
@@ -1205,10 +1219,10 @@ export default function InventoryPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">প্রারম্ভিক মজুদ (Opening Stock)</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.openingStockLabel')}</label>
                 <Input
                   type="number"
-                  placeholder="০"
+                  placeholder={formatDigits('0')}
                   value={newProduct.openingStock}
                   onChange={e => setNewProduct(prev => ({ ...prev, openingStock: e.target.value }))}
                   className="font-bengali text-sm"
@@ -1218,10 +1232,10 @@ export default function InventoryPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">{isWacEnabled ? 'প্রারম্ভিক ক্রয়মূল্য (৳)' : 'ক্রয়মূল্য (৳)'}</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{isWacEnabled ? t('inventory.openingBuyPriceLabel') : t('inventory.buyPriceCurrencyLabel')}</label>
                 <Input
                   type="number"
-                  placeholder="০.০০"
+                  placeholder={formatDigits('0.00')}
                   value={newProduct.buyPrice}
                   onChange={e => setNewProduct(prev => ({ ...prev, buyPrice: e.target.value }))}
                   className="font-bengali text-sm"
@@ -1229,10 +1243,10 @@ export default function InventoryPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">বিক্রয়মূল্য (৳)</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.sellPriceCurrencyLabel')}</label>
                 <Input
                   type="number"
-                  placeholder="০.০০"
+                  placeholder={formatDigits('0.00')}
                   value={newProduct.sellPrice}
                   onChange={e => setNewProduct(prev => ({ ...prev, sellPrice: e.target.value }))}
                   className="font-bengali text-sm"
@@ -1240,10 +1254,10 @@ export default function InventoryPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">কম স্টক সতর্কতা সীমা</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.lowStockThresholdLabel')}</label>
                 <Input
                   type="number"
-                  placeholder="৫"
+                  placeholder={formatDigits('5')}
                   value={newProduct.alertThreshold}
                   onChange={e => setNewProduct(prev => ({ ...prev, alertThreshold: e.target.value }))}
                   className="font-bengali text-sm"
@@ -1259,14 +1273,14 @@ export default function InventoryPage() {
               disabled={isSavingNewProduct}
               className="font-bengali text-xs"
             >
-              বাতিল
+              {t('inventory.cancel')}
             </Button>
             <Button
               onClick={handleCreateProduct}
               disabled={isSavingNewProduct}
               className="bg-orange-600 hover:bg-orange-700 text-white font-bold font-bengali text-xs shadow-sm"
             >
-              {isSavingNewProduct ? 'সংরক্ষণ হচ্ছে...' : 'পণ্য সংরক্ষণ করুন'}
+              {isSavingNewProduct ? t('inventory.saving') : t('inventory.saveProductBtn')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1278,7 +1292,7 @@ export default function InventoryPage() {
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <Edit3 className="w-5 h-5 text-blue-600" />
-              পণ্য তথ্য এডিট করুন
+              {t('inventory.editModalTitle')}
             </DialogTitle>
           </DialogHeader>
 
@@ -1286,7 +1300,7 @@ export default function InventoryPage() {
             <div className="space-y-4 py-2">
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  পণ্যের নাম <span className="text-rose-500">*</span>
+                  {t('inventory.productNameLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <Input
                   value={editProductForm.name}
@@ -1297,21 +1311,21 @@ export default function InventoryPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">ক্যাটাগরি</label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.categoryLabel')}</label>
                   <select
                     value={editProductForm.category}
                     onChange={e => setEditProductForm(prev => ({ ...prev, category: e.target.value }))}
                     className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="">ক্যাটাগরি নির্বাচন করুন</option>
+                    <option value="">{t('inventory.selectCategoryOption')}</option>
                     {displayCategories.map(c => (
-                      <option key={c} value={c}>{c}</option>
+                      <option key={c} value={c}>{td(c)}</option>
                     ))}
-                    <option value="__new__">+ নতুন ক্যাটাগরি তৈরি করুন</option>
+                    <option value="__new__">{t('inventory.createNewCategoryOption')}</option>
                   </select>
                   {editProductForm.category === '__new__' && (
                     <Input
-                      placeholder="নতুন ক্যাটাগরির নাম লিখুন..."
+                      placeholder={t('inventory.customCategoryPlaceholder')}
                       value={editProductForm.customCategory}
                       onChange={e => setEditProductForm(prev => ({ ...prev, customCategory: e.target.value }))}
                       className="mt-2 font-bengali text-xs"
@@ -1320,9 +1334,9 @@ export default function InventoryPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">কোম্পানি / ব্র্যান্ড (ঐচ্ছিক)</label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.brandLabel')}</label>
                   <Input
-                    placeholder="যেমন: তীর, রূপচাঁদা, স্কয়ার..."
+                    placeholder={t('inventory.brandPlaceholder')}
                     value={editProductForm.brand}
                     onChange={e => setEditProductForm(prev => ({ ...prev, brand: e.target.value }))}
                     className="font-bengali text-sm"
@@ -1332,20 +1346,20 @@ export default function InventoryPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">একক (Unit)</label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.unitLabel')}</label>
                   <select
                     value={editProductForm.unit}
                     onChange={e => setEditProductForm(prev => ({ ...prev, unit: e.target.value }))}
                     className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
                   >
                     {STANDARD_UNITS.map(u => (
-                      <option key={u} value={u}>{u}</option>
+                      <option key={u} value={u}>{td(u)}</option>
                     ))}
-                    <option value="__custom__">অন্যান্য (নিজে লিখুন)</option>
+                    <option value="__custom__">{t('inventory.customUnitOption')}</option>
                   </select>
                   {editProductForm.unit === '__custom__' && (
                     <Input
-                      placeholder="এককের নাম লিখুন..."
+                      placeholder={t('inventory.customUnitPlaceholder')}
                       value={editProductForm.customUnit}
                       onChange={e => setEditProductForm(prev => ({ ...prev, customUnit: e.target.value }))}
                       className="mt-2 font-bengali text-xs"
@@ -1354,7 +1368,7 @@ export default function InventoryPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">{isWacEnabled ? 'গড় ক্রয়মূল্য (৳)' : 'ক্রয়মূল্য (৳)'}</label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">{isWacEnabled ? t('inventory.avgBuyPriceCurrencyLabel') : t('inventory.buyPriceCurrencyLabel')}</label>
                   <Input
                     type="number"
                     value={editProductForm.buyPrice}
@@ -1369,17 +1383,17 @@ export default function InventoryPage() {
                       "font-bengali text-sm",
                       isWacEnabled && "bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed"
                     )}
-                    title={isWacEnabled ? "ক্রয়মূল্য ক্রয় ইনভয়েস থেকে স্বয়ংক্রিয়ভাবে নির্ধারিত হয়" : "ম্যানুয়াল ক্রয়মূল্য লিখুন"}
+                    title={isWacEnabled ? t('inventory.buyPriceAutoTitle') : t('inventory.buyPriceManualTitle')}
                   />
                   <span className="text-[10px] text-slate-400 font-medium block mt-1">
                     {isWacEnabled
-                      ? 'গড় ক্রয়মূল্য পরিবর্তনযোগ্য নয় (ক্রয় ইনভয়েস থেকে হিসাব হয়)'
-                      : 'ম্যানুয়াল ক্রয়মূল্য মোড চালু আছে — এখান থেকে ক্রয়মূল্য পরিবর্তন করতে পারবেন'}
+                      ? t('inventory.wacLockedNote')
+                      : t('inventory.manualCostModeNote')}
                   </span>
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">বিক্রয়মূল্য (৳)</label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.sellPriceCurrencyLabel')}</label>
                   <Input
                     type="number"
                     value={editProductForm.sellPrice}
@@ -1390,7 +1404,7 @@ export default function InventoryPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">কম স্টক সতর্কতা সীমা</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{t('inventory.lowStockThresholdLabel')}</label>
                 <Input
                   type="number"
                   value={editProductForm.alertThreshold}
@@ -1408,14 +1422,14 @@ export default function InventoryPage() {
               disabled={isSavingEdit}
               className="font-bengali text-xs"
             >
-              বাতিল
+              {t('inventory.cancel')}
             </Button>
             <Button
               onClick={handleUpdateProduct}
               disabled={isSavingEdit}
               className="bg-blue-600 hover:bg-blue-700 text-white font-bold font-bengali text-xs shadow-sm"
             >
-              {isSavingEdit ? 'সংরক্ষণ হচ্ছে...' : 'পরিবর্তন সংরক্ষণ করুন'}
+              {isSavingEdit ? t('inventory.saving') : t('inventory.saveChangesBtn')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1426,13 +1440,13 @@ export default function InventoryPage() {
         <DialogContent className="w-[95vw] max-w-sm rounded-2xl p-6 font-bengali">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900">
-              পণ্য মুছে ফেলতে চান?
+              {t('inventory.deleteModalTitle')}
             </DialogTitle>
           </DialogHeader>
 
           {deletingProduct && (
             <p className="text-sm text-slate-600 py-2">
-              আপনি কি নিশ্চিত যে <strong className="text-slate-900 font-bold">&quot;{deletingProduct.name}&quot;</strong> পণ্যটি তালিকা থেকে মুছে ফেলতে চান?
+              {t('inventory.deleteConfirmDesc', { name: deletingProduct.name })}
             </p>
           )}
 
@@ -1443,7 +1457,7 @@ export default function InventoryPage() {
               disabled={isDeleting}
               className="font-bengali rounded-lg text-xs"
             >
-              বাতিল
+              {t('inventory.cancel')}
             </Button>
             <Button
               variant="destructive"
@@ -1451,7 +1465,7 @@ export default function InventoryPage() {
               disabled={isDeleting}
               className="font-bengali rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
             >
-              {isDeleting ? 'মুছে ফেলা হচ্ছে...' : 'মুছে ফেলুন'}
+              {isDeleting ? t('inventory.deleting') : t('inventory.deleteBtn')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1468,12 +1482,12 @@ export default function InventoryPage() {
                 </div>
                 <div>
                   <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                    {isWacEnabled ? 'ক্রয়মূল্য ও স্টক ইতিহাস লগ (Audit Trail)' : 'স্টক ও লেনদেন ইতিহাস লগ (Audit Trail)'}
+                    {isWacEnabled ? t('inventory.costLogTitleWac') : t('inventory.costLogTitleManual')}
                   </DialogTitle>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {isWacEnabled
-                      ? 'প্রতিটি চালানের কারণে পণ্যের কেনা দাম ও স্টকের পরিবর্তন ও স্বয়ংক্রিয় রিক্যালকুলেশন সূত্র'
-                      : 'প্রতিটি চালানের কারণে পণ্যের স্টকের পরিবর্তন ও লেনদেনের বিস্তারিত ইতিহাস (ম্যানুয়াল ক্রয়মূল্য মোড)'}
+                      ? t('inventory.costLogSubtitleWac')
+                      : t('inventory.costLogSubtitleManual')}
                   </p>
                 </div>
               </div>
@@ -1487,7 +1501,7 @@ export default function InventoryPage() {
                   className="rounded-xl border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 gap-1.5"
                 >
                   <RefreshCw className={cn("w-3.5 h-3.5", costLogLoading && "animate-spin text-indigo-600")} />
-                  রিফ্রেশ
+                  {t('inventory.refreshBtn')}
                 </Button>
               </div>
             </div>
@@ -1496,16 +1510,21 @@ export default function InventoryPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-slate-100">
               {/* Product Selector */}
               <div className="flex items-center gap-2">
-                <label className="text-xs font-bold text-slate-600 whitespace-nowrap">পণ্য নির্বাচন:</label>
+                <label className="text-xs font-bold text-slate-600 whitespace-nowrap">{t('inventory.selectProductLabel')}</label>
                 <select
                   value={selectedLogProductId}
                   onChange={(e) => setSelectedLogProductId(e.target.value)}
                   className="text-xs font-bold font-bengali bg-slate-100 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800"
                 >
-                  <option value="all">সব পণ্য ({costLogs.length}টি)</option>
+                  <option value="all">{t('inventory.allProductsOption', { count: formatDigits(costLogs.length) })}</option>
                   {costLogs.map((p) => (
                     <option key={p.product_id} value={String(p.product_id)}>
-                      {p.product_name} (স্টক: {p.current_stock} {p.unit} | দর: ৳{p.current_purchase_price})
+                      {t('inventory.productOptionSummary', {
+                        name: p.product_name,
+                        stock: formatDigits(p.current_stock),
+                        unit: td(p.unit),
+                        price: formatDigits(p.current_purchase_price),
+                      })}
                     </option>
                   ))}
                 </select>
@@ -1514,23 +1533,23 @@ export default function InventoryPage() {
               {/* Type Filter */}
               <div className="flex items-center gap-1 overflow-x-auto">
                 {[
-                  { id: 'all', label: 'সব লেনদেন' },
-                  { id: 'purchase', label: 'ক্রয় (Purchase)' },
-                  { id: 'sale', label: 'বিক্রয় (Sale)' },
-                  { id: 'return', label: 'রিটার্ন (Returns)' },
-                  ...(isWacEnabled ? [{ id: 'recalculated', label: '🔄 এডিট ও রিক্যালকুলেটেড' }] : []),
-                ].map((t) => (
+                  { id: 'all', label: t('inventory.filterAllTx') },
+                  { id: 'purchase', label: t('inventory.filterPurchase') },
+                  { id: 'sale', label: t('inventory.filterSale') },
+                  { id: 'return', label: t('inventory.filterReturn') },
+                  ...(isWacEnabled ? [{ id: 'recalculated', label: t('inventory.filterRecalculated') }] : []),
+                ].map((tab) => (
                   <button
-                    key={t.id}
-                    onClick={() => setFilterLogType(t.id)}
+                    key={tab.id}
+                    onClick={() => setFilterLogType(tab.id)}
                     className={cn(
                       "px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-                      filterLogType === t.id
+                      filterLogType === tab.id
                         ? "bg-indigo-600 text-white shadow-xs"
                         : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
                     )}
                   >
-                    {t.label}
+                    {tab.label}
                   </button>
                 ))}
               </div>
@@ -1542,20 +1561,20 @@ export default function InventoryPage() {
             <div className="px-5 py-3 bg-indigo-50/60 border-b border-indigo-100 space-y-2 shrink-0">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="bg-white p-2.5 rounded-xl border border-indigo-100 shadow-2xs">
-                  <span className="text-[10px] text-slate-400 font-bold block">নির্বাচিত পণ্য</span>
+                  <span className="text-[10px] text-slate-400 font-bold block">{t('inventory.selectedProductLabel')}</span>
                   <span className="text-sm font-black text-slate-800 truncate block">{selectedProductInfo.product_name}</span>
                 </div>
                 <div className="bg-white p-2.5 rounded-xl border border-indigo-100 shadow-2xs">
-                  <span className="text-[10px] text-slate-400 font-bold block">বর্তমান স্টক</span>
-                  <span className="text-sm font-black text-indigo-700">{selectedProductInfo.current_stock} {selectedProductInfo.unit}</span>
+                  <span className="text-[10px] text-slate-400 font-bold block">{t('inventory.colCurrentStock')}</span>
+                  <span className="text-sm font-black text-indigo-700">{formatDigits(selectedProductInfo.current_stock)} {td(selectedProductInfo.unit)}</span>
                 </div>
                 <div className="bg-white p-2.5 rounded-xl border border-indigo-100 shadow-2xs">
-                  <span className="text-[10px] text-slate-400 font-bold block">{isWacEnabled ? 'বর্তমান গড় ক্রয়মূল্য' : 'বর্তমান ক্রয়মূল্য (ম্যানুয়াল)'}</span>
-                  <span className="text-sm font-black text-emerald-600">{formatBnCurrency(selectedProductInfo.current_purchase_price)}</span>
+                  <span className="text-[10px] text-slate-400 font-bold block">{isWacEnabled ? t('inventory.currentAvgBuyLabel') : t('inventory.currentManualBuyLabel')}</span>
+                  <span className="text-sm font-black text-emerald-600">{formatMoney(selectedProductInfo.current_purchase_price, lang)}</span>
                 </div>
                 <div className="bg-white p-2.5 rounded-xl border border-indigo-100 shadow-2xs">
-                  <span className="text-[10px] text-slate-400 font-bold block">মোট হিসাব পরিবর্তন</span>
-                  <span className="text-sm font-black text-slate-700">{toBnNum(selectedProductInfo.logs.length)} বার</span>
+                  <span className="text-[10px] text-slate-400 font-bold block">{t('inventory.totalChangesLabel')}</span>
+                  <span className="text-sm font-black text-slate-700">{t('inventory.timesCount', { count: formatDigits(selectedProductInfo.logs.length) })}</span>
                 </div>
               </div>
 
@@ -1563,11 +1582,11 @@ export default function InventoryPage() {
                 <div className="bg-amber-100/80 border border-amber-300 rounded-xl px-3 py-2 flex items-center justify-between text-xs text-amber-900 font-bold">
                   <div className="flex items-center gap-2">
                     <RefreshCw className="w-4 h-4 text-amber-700 shrink-0" />
-                    <span>এই পণ্যের অতীতে চালান এডিট হওয়ার কারণে টাইমলাইন রিক্যালকুলেট হয়েছে।</span>
+                    <span>{t('inventory.timelineRecalculatedNotice')}</span>
                   </div>
                   {selectedProductInfo.latest_recalculation_date && (
                     <span className="text-[11px] bg-white/80 px-2 py-0.5 rounded border border-amber-300">
-                      সর্বশেষ রিক্যালকুলেশন: {selectedProductInfo.latest_recalculation_date}
+                      {t('inventory.latestRecalculationColon', { date: selectedProductInfo.latest_recalculation_date })}
                     </span>
                   )}
                 </div>
@@ -1580,13 +1599,13 @@ export default function InventoryPage() {
             {costLogLoading ? (
               <div className="py-16 text-center text-slate-400">
                 <RefreshCw className="w-6 h-6 animate-spin mx-auto text-indigo-600 mb-2" />
-                ইতিহাস লগ লোড হচ্ছে...
+                {t('inventory.loadingLogs')}
               </div>
             ) : displayedCostLogs.length === 0 ? (
               <div className="py-16 text-center text-slate-400 bg-white rounded-2xl border border-dashed border-slate-200">
                 <Clock className="w-10 h-10 mx-auto text-slate-300 mb-2" />
-                <p className="font-bold text-slate-600">কোনো হিস্ট্রি লগ পাওয়া যায়নি</p>
-                <p className="text-xs text-slate-400 mt-1">ক্রয় বা বিক্রয় চালান তৈরি বা এডিট হলে এখানে স্বয়ংক্রিয়ভাবে বিস্তারিত আসবে</p>
+                <p className="font-bold text-slate-600">{t('inventory.noLogsFound')}</p>
+                <p className="text-xs text-slate-400 mt-1">{t('inventory.noLogsHint')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -1618,7 +1637,7 @@ export default function InventoryPage() {
                               isReturn && "bg-purple-50 text-purple-700 border border-purple-200"
                             )}
                           >
-                            {log.transaction_type_label || 'লেনদেন'}
+                            {log.transaction_type ? td(log.transaction_type) : (log.transaction_type_label || t('inventory.txFallback'))}
                           </span>
                           <span className="font-mono font-bold text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
                             {log.invoice_no || `TX#${log.transaction_id}`}
@@ -1635,19 +1654,19 @@ export default function InventoryPage() {
                           )}
 
                           {log.is_edited && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs" title={`এডিট হয়েছে: ${log.edited_at}`}>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs" title={t('inventory.editedAtTooltip', { date: log.edited_at || '' })}>
                               <RefreshCw className="w-3 h-3 text-amber-700" />
-                              এডিট ও রিক্যালকুলেটেড
+                              {t('inventory.editedRecalculatedBadge')}
                             </span>
                           )}
                         </div>
 
                         <div className="flex items-center gap-2 text-xs text-slate-400">
                           <Clock className="w-3.5 h-3.5" />
-                          <span>চালানের তারিখ: {log.date}</span>
+                          <span>{t('inventory.invoiceDateColon', { date: log.date })}</span>
                           {log.is_edited && log.edited_at && (
                             <span className="text-amber-700 font-bold bg-amber-100/70 px-1.5 py-0.2 rounded">
-                              এডিট: {log.edited_at}
+                              {t('inventory.editedColon', { date: log.edited_at })}
                             </span>
                           )}
                         </div>
@@ -1655,47 +1674,47 @@ export default function InventoryPage() {
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 text-xs">
                         <div>
-                          <span className="text-slate-400 font-medium block">পরিমাণ (In/Out)</span>
+                          <span className="text-slate-400 font-medium block">{t('inventory.qtyInOutLabel')}</span>
                           <span
                             className={cn(
                               "font-black text-sm",
                               isStockIn ? "text-emerald-600" : "text-rose-600"
                             )}
                           >
-                            {isStockIn ? '+' : '-'}{log.quantity} {log.unit}
+                            {isStockIn ? '+' : '-'}{formatDigits(log.quantity)} {td(log.unit)}
                           </span>
                         </div>
 
                         <div>
-                          <span className="text-slate-400 font-medium block">{isWacEnabled ? 'চালান দর (ভাড়াসহ)' : 'চালান দর'}</span>
+                          <span className="text-slate-400 font-medium block">{isWacEnabled ? t('inventory.invoiceRateLandedLabel') : t('inventory.invoiceRateLabel')}</span>
                           <span className="font-bold text-slate-800 text-sm">
-                            {formatBnCurrency(log.landed_cost ?? log.rate ?? 0)}
+                            {formatMoney(log.landed_cost ?? log.rate ?? 0, lang)}
                             {(log.extra_per_unit > 0 || (log.discount_per_unit && log.discount_per_unit > 0)) && (
                               <span className="text-[10px] text-slate-400 font-normal ml-1">
-                                (মূল: {log.rate}
-                                {log.discount_per_unit && log.discount_per_unit > 0 ? ` - কমিশন: ${log.discount_per_unit}` : ''}
-                                {log.extra_per_unit > 0 ? ` + খরচ: ${log.extra_per_unit}` : ''})
+                                ({t('inventory.baseRateLabel', { rate: formatDigits(log.rate) })}
+                                {log.discount_per_unit && log.discount_per_unit > 0 ? t('inventory.commissionLabel', { amount: formatDigits(log.discount_per_unit) }) : ''}
+                                {log.extra_per_unit > 0 ? t('inventory.extraCostLabel', { amount: formatDigits(log.extra_per_unit) }) : ''})
                               </span>
                             )}
                           </span>
                         </div>
 
                         <div>
-                          <span className="text-slate-400 font-medium block">স্টক পরিবর্তন</span>
+                          <span className="text-slate-400 font-medium block">{t('inventory.stockChangeLabel')}</span>
                           <div className="flex items-center gap-1 font-bold text-slate-700 text-xs">
-                            <span>{log.stock_before}</span>
+                            <span>{formatDigits(log.stock_before)}</span>
                             <span className="text-slate-400">➔</span>
-                            <span className="font-black text-slate-900">{log.stock_after} {log.unit}</span>
+                            <span className="font-black text-slate-900">{formatDigits(log.stock_after)} {td(log.unit)}</span>
                           </div>
                         </div>
 
                         <div>
                           <span className="text-slate-400 font-medium block">
-                            {isWacEnabled ? 'গড় ক্রয়মূল্য সমন্বয়' : 'ক্রয়মূল্য (ম্যানুয়াল)'}
+                            {isWacEnabled ? t('inventory.avgCostAdjustLabel') : t('inventory.manualBuyCostLabel')}
                           </span>
                           {isWacEnabled ? (
                             <div className="flex items-center gap-1.5">
-                              <span className="font-medium text-slate-500">৳{log.cost_before}</span>
+                              <span className="font-medium text-slate-500">৳{formatDigits(log.cost_before)}</span>
                               <span className="text-slate-400">➔</span>
                               <span
                                 className={cn(
@@ -1705,21 +1724,21 @@ export default function InventoryPage() {
                                   !costIncreased && !costDecreased && "text-slate-800"
                                 )}
                               >
-                                ৳{log.cost_after}
+                                ৳{formatDigits(log.cost_after)}
                               </span>
                               {costIncreased && (
                                 <span className="inline-flex items-center text-[10px] font-black text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
-                                  <ArrowUpRight className="w-3 h-3" /> +৳{Math.abs(log.cost_change)}
+                                  <ArrowUpRight className="w-3 h-3" /> +৳{formatDigits(Math.abs(log.cost_change))}
                                 </span>
                               )}
                               {costDecreased && (
                                 <span className="inline-flex items-center text-[10px] font-black text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                  <ArrowDownRight className="w-3 h-3" /> -৳{Math.abs(log.cost_change)}
+                                  <ArrowDownRight className="w-3 h-3" /> -৳{formatDigits(Math.abs(log.cost_change))}
                                 </span>
                               )}
                             </div>
                           ) : (
-                            <span className="font-black text-sm text-slate-800">৳{log.cost_after}</span>
+                            <span className="font-black text-sm text-slate-800">৳{formatDigits(log.cost_after)}</span>
                           )}
                         </div>
                       </div>
@@ -1729,17 +1748,20 @@ export default function InventoryPage() {
                         <div className="mt-3 text-xs text-amber-950 bg-amber-100/90 border border-amber-300 rounded-xl p-3 space-y-1.5 font-bengali">
                           <div className="flex items-center gap-2 font-black text-amber-900">
                             <RefreshCw className="w-4 h-4 text-amber-700 shrink-0" />
-                            <span>চালান এডিট ও রিক্যালকুলেশন বিবরণ ({log.edited_at}):</span>
+                            <span>{t('inventory.editRecalcDetailTitle', { date: log.edited_at || '' })}</span>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] pt-1">
                             <div className="bg-white/80 p-2 rounded-lg border border-amber-200">
-                              <span className="text-slate-500 font-bold block">কেন রিক্যালকুলেট হলো?</span>
-                              <span className="font-bold text-slate-800">{log.recalculation_reason || 'চালানের পণ্য বা পরিমাণ পরিবর্তনের কারণে'}</span>
+                              <span className="text-slate-500 font-bold block">{t('inventory.whyRecalculatedLabel')}</span>
+                              <span className="font-bold text-slate-800">{log.recalculation_reason || t('inventory.recalcReasonFallback')}</span>
                             </div>
                             <div className="bg-white/80 p-2 rounded-lg border border-amber-200">
-                              <span className="text-slate-500 font-bold block">পরবর্তী কয়টি ক্রয়মূল্য রিক্যালকুলেট হয়েছে?</span>
+                              <span className="text-slate-500 font-bold block">{t('inventory.subsequentRecalcLabel')}</span>
                               <span className="font-black text-indigo-700">
-                                পরবর্তী {toBnNum(log.subsequent_purchases_recalculated || 0)}টি ক্রয় চালান (মোট {toBnNum(log.subsequent_transactions_recalculated || 0)}টি লেনদেন)
+                                {t('inventory.subsequentRecalcValue', {
+                                  purchases: formatDigits(log.subsequent_purchases_recalculated || 0),
+                                  txs: formatDigits(log.subsequent_transactions_recalculated || 0),
+                                })}
                               </span>
                             </div>
                           </div>
@@ -1750,7 +1772,7 @@ export default function InventoryPage() {
                       {isWacEnabled && log.was_recomputed_due_to_prior_edit && (
                         <div className="mt-2 text-[11px] text-indigo-800 bg-indigo-50/80 border border-indigo-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 font-bold font-bengali">
                           <RefreshCw className="w-3 h-3 text-indigo-600 shrink-0" />
-                          <span>পূর্ববর্তী চালান এডিটের প্রভাবে এই চালানের গড় ক্রয়মূল্য স্বয়ংক্রিয়ভাবে নতুন করে রিক্যালকুলেট হয়েছে।</span>
+                          <span>{t('inventory.priorEditRecomputedNote')}</span>
                         </div>
                       )}
 
@@ -1758,7 +1780,7 @@ export default function InventoryPage() {
                       {log.formula && (
                         <div className="mt-3 pt-2 border-t border-slate-50 flex items-center gap-2 bg-slate-50/80 p-2.5 rounded-lg text-xs font-mono text-slate-700">
                           <Calculator className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                          <span className="text-[11px] font-bold text-slate-500">হিসাব সূত্র:</span>
+                          <span className="text-[11px] font-bold text-slate-500">{t('inventory.formulaLabel')}</span>
                           <span className="text-[11px] font-bold text-indigo-900 select-all">{log.formula}</span>
                         </div>
                       )}
@@ -1775,7 +1797,7 @@ export default function InventoryPage() {
               onClick={() => setIsCostLogOpen(false)}
               className="rounded-xl border-slate-200 text-xs font-bold text-slate-700"
             >
-              বন্ধ করুন
+              {t('inventory.closeBtn')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1798,7 +1820,7 @@ export default function InventoryPage() {
           }}
         >
           <thead>
-            {/* Header Row 1: দোকানের নাম */}
+            {/* Header Row 1: Shop Name */}
             <tr>
               <th 
                 colSpan={4} 
@@ -1814,7 +1836,7 @@ export default function InventoryPage() {
                 {shopName}
               </th>
             </tr>
-            {/* Header Row 2: স্টক */}
+            {/* Header Row 2: Stock Title */}
             <tr>
               <th 
                 colSpan={4} 
@@ -1827,10 +1849,10 @@ export default function InventoryPage() {
                   color: '#000000'
                 }}
               >
-                স্টক
+                {pt('inventory.sheetTitle')}
               </th>
             </tr>
-            {/* Header Row 3: তারিখ */}
+            {/* Header Row 3: Date */}
             <tr>
               <th 
                 colSpan={4} 
@@ -1843,7 +1865,7 @@ export default function InventoryPage() {
                   color: '#000000'
                 }}
               >
-                {formatBnDate(new Date(), 'dd MMMM - yyyy')}
+                {formatLocalizedDate(new Date(), effectivePrintLang, 'dd MMMM - yyyy')}
               </th>
             </tr>
           </thead>
@@ -1865,7 +1887,7 @@ export default function InventoryPage() {
 
                 const catTotalQty = catProducts.reduce((sum, p) => sum + Number(p.stock || 0), 0);
                 const catTotalVal = catProducts.reduce((sum, p) => sum + (Number(p.buyPrice || 0) * Number(p.stock || 0)), 0);
-                const categoryTitle = catName === 'রড' ? 'রড স্টক' : catName === 'সিমেন্ট' ? 'সিমেন্ট স্টক' : catName === 'রিং' ? 'রিং স্টক' : `${catName} স্টক`;
+                const categoryTitle = pt('inventory.sheetCategoryStock', { category: ptd(catName) });
 
                 return (
                   <React.Fragment key={catName}>
@@ -1913,7 +1935,7 @@ export default function InventoryPage() {
                               width: '22%'
                             }}
                           >
-                            {formatSheetQty(prod.stock, catName)}
+                            {formatSheetQty(prod.stock, catName, effectivePrintLang)}
                           </td>
                           <td 
                             style={{ 
@@ -1925,7 +1947,7 @@ export default function InventoryPage() {
                               width: '18%'
                             }}
                           >
-                            {formatSheetRate(prod.buyPrice, catName)}
+                            {formatSheetRate(prod.buyPrice, catName, effectivePrintLang)}
                           </td>
                           <td 
                             style={{ 
@@ -1937,7 +1959,7 @@ export default function InventoryPage() {
                               width: '25%'
                             }}
                           >
-                            {formatSheetValue(rowVal, catName)}
+                            {formatSheetValue(rowVal, catName, effectivePrintLang)}
                           </td>
                         </tr>
                       );
@@ -1954,7 +1976,7 @@ export default function InventoryPage() {
                           fontSize: '14px'
                         }}
                       >
-                        মোট
+                        {pt('inventory.sheetSubtotal')}
                       </td>
                       <td 
                         style={{ 
@@ -1965,7 +1987,7 @@ export default function InventoryPage() {
                           fontSize: '14px'
                         }}
                       >
-                        {formatSheetQty(catTotalQty, catName)}
+                        {formatSheetQty(catTotalQty, catName, effectivePrintLang)}
                       </td>
                       <td 
                         style={{ 
@@ -1982,7 +2004,7 @@ export default function InventoryPage() {
                           fontSize: '14px'
                         }}
                       >
-                        {formatSheetValue(catTotalVal, catName)}
+                        {formatSheetValue(catTotalVal, catName, effectivePrintLang)}
                       </td>
                     </tr>
 
@@ -2000,7 +2022,7 @@ export default function InventoryPage() {
               });
             })()}
 
-            {/* Bottom Grand Total Row: সর্বমোট স্টক */}
+            {/* Bottom Grand Total Row */}
             <tr style={{ pageBreakInside: 'avoid', fontWeight: 900 }}>
               <td 
                 colSpan={3} 
@@ -2012,7 +2034,7 @@ export default function InventoryPage() {
                   fontWeight: 900 
                 }}
               >
-                সর্বমোট স্টক
+                {pt('inventory.sheetGrandTotal')}
               </td>
               <td 
                 style={{ 
@@ -2023,7 +2045,7 @@ export default function InventoryPage() {
                   fontWeight: 900 
                 }}
               >
-                {formatGrandTotal(totalStockValue)}
+                {formatGrandTotal(totalStockValue, effectivePrintLang)}
               </td>
             </tr>
           </tbody>

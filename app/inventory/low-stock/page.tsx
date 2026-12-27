@@ -5,12 +5,14 @@ import { AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, ProductData } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
-import { cn, toBnNum } from '@/lib/utils';
-import Link from 'next/link';
+import { cn } from '@/lib/utils';
+import { useLanguage } from '@/lib/languageContext';
 
 interface Product { id: string; name: string; category: string; stock: number; unit: string; alertThreshold: number; sellPrice: number; }
 
 export default function LowStockPage() {
+  const { t, td, lang, formatDigits } = useLanguage();
+  const fontClass = lang === 'en' ? 'font-sans' : 'font-bengali';
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -34,21 +36,21 @@ export default function LowStockPage() {
 
   return (
     <Shell>
-      <div className="space-y-6">
+      <div className={cn("space-y-6", fontClass)}>
         <div>
-          <h2 className="text-2xl font-bold text-slate-900 font-bengali flex items-center gap-2">
-            <AlertTriangle className="w-6 h-6 text-rose-500" />কম স্টক সতর্কতা
+          <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <AlertTriangle className="w-6 h-6 text-rose-500" />{t('lowStock.title')}
           </h2>
-          <p className="text-slate-500 font-bengali mt-1">যে পণ্যগুলো শেষ হয়ে যাচ্ছে</p>
+          <p className="text-slate-500 mt-1">{t('lowStock.subtitle')}</p>
         </div>
 
         {loading ? (
-          <div className="text-center py-16 text-slate-400 font-bengali text-lg">লোড হচ্ছে...</div>
+          <div className="text-center py-16 text-slate-400 text-lg">{t('lowStock.loading')}</div>
         ) : products.length === 0 ? (
           <div className="text-center py-20 bg-white border border-slate-200 rounded-2xl">
             <div className="text-6xl mb-4">✅</div>
-            <p className="text-slate-700 font-bengali text-xl font-bold">সব পণ্যের স্টক ঠিক আছে!</p>
-            <p className="text-slate-400 font-bengali mt-2">কোনো সতর্কতা নেই</p>
+            <p className="text-slate-700 text-xl font-bold">{t('lowStock.allStockOk')}</p>
+            <p className="text-slate-400 mt-2">{t('lowStock.noAlerts')}</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -58,14 +60,14 @@ export default function LowStockPage() {
                   <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6 text-rose-600" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-base sm:text-xl font-black text-slate-900 font-bengali truncate">{p.name}</p>
-                  <span className={cn("inline-block mt-0.5 text-[11px] sm:text-xs font-bold uppercase px-2 py-0.5 rounded font-bengali", p.category === 'রড' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700')}>
-                    {p.category}
+                  <p className="text-base sm:text-xl font-black text-slate-900 truncate">{p.name}</p>
+                  <span className={cn("inline-block mt-0.5 text-[11px] sm:text-xs font-bold uppercase px-2 py-0.5 rounded", p.category === 'রড' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700')}>
+                    {td(p.category)}
                   </span>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-2xl sm:text-3xl font-black text-rose-600 font-bengali">{toBnNum(p.stock)}</p>
-                  <p className="text-[11px] sm:text-xs text-slate-500 font-bengali">একক: {p.unit}</p>
+                  <p className="text-2xl sm:text-3xl font-black text-rose-600">{formatDigits(p.stock)}</p>
+                  <p className="text-[11px] sm:text-xs text-slate-500">{t('lowStock.unitPrefix')} {td(p.unit)}</p>
                 </div>
               </div>
             ))}

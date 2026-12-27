@@ -13,6 +13,8 @@ const DEFAULT_SETTINGS: ShopSettingsData = {
   phone: '০১৭১২-০১৪২২৫',
   currency: '৳',
   weighted_average_cost_enabled: true,
+  default_language: 'bn',
+  print_language: 'follow_ui',
 };
 
 interface ShopSettingsContextType {
@@ -58,7 +60,11 @@ export function ShopSettingsProvider({ children }: { children: React.ReactNode }
         // Ignore storage quota errors
       }
       const name = merged.business_name?.trim() || DEFAULT_SHOP_NAME;
-      document.title = `${name} - স্মার্ট বিজনেস ইআরপি`;
+      let isEn = false;
+      try {
+        isEn = localStorage.getItem('hts_ghor_lang') === 'en';
+      } catch {}
+      document.title = `${name} - ${isEn ? 'Smart Business ERP' : 'স্মার্ট বিজনেস ইআরপি'}`;
     }
     return merged;
   }, []);

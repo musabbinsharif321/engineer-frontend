@@ -23,9 +23,8 @@ import { CustomerSearchSelect } from '@/components/CustomerSearchSelect';
 import { SupplierSearchSelect } from '@/components/SupplierSearchSelect';
 import { toast } from 'sonner';
 import { format, isToday, isSameMonth } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import { toBengaliDigits } from '@/lib/bengaliUtils';
 import { PaymentVoucherDetailsView } from '@/components/PaymentVoucherDetailsView';
 import { PaymentVoucherMemo } from '@/components/PaymentVoucherMemo';
 import { BengaliDateRangePicker } from '@/components/ui/BengaliDateRangePicker';
@@ -33,6 +32,7 @@ import { BengaliDatePicker } from '@/components/ui/BengaliDatePicker';
 import { printElement } from '@/lib/printUtils';
 import { useAuth } from '@/lib/authContext';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useLanguage } from '@/lib/languageContext';
 
 interface Transaction {
   id: string;
@@ -120,6 +120,7 @@ interface OrderInvoice {
 }
 
 function TransactionsContent() {
+  const { t, td, isBn, formatDigits } = useLanguage();
   const { shopName, settings } = useShopSettings();
   const { canEditInvoice, canDeleteInvoice, canCreateInvoice } = useAuth();
   const searchParams = useSearchParams();
@@ -279,14 +280,34 @@ function TransactionsContent() {
   const [newBank, setNewBank] = useState({ name: '', accNo: '', initialBalance: 0 });
 
   const availableBankOptions = banks.map(b => {
-    const name = b.name || 'ব্যাংক অ্যাকাউন্ট';
+    const name = b.name || t('transactions.bankAccountFallback');
     const acc = b.accNo || '';
     const val = acc ? `${name} - ${acc}` : name;
     return {
       value: val,
-      label: acc ? `🏦 ${name} - A/C: ${toBengaliDigits(acc)} (ব্যালেন্স: ৳ ${Number(b.balance || 0).toLocaleString('bn-BD')})` : `🏦 ${name}`
+      label: acc
+        ? t('transactions.bankOptionWithAcc', { name, acc: formatDigits(acc), balance: formatDigits(Number(b.balance || 0).toLocaleString('en-IN')) })
+        : `🏦 ${name}`
     };
   });
+
+  const getTxnTypeLabel = (category: string | undefined, isTransfer: boolean, isAddMoney: boolean, isLoanIn: boolean, isIncome: boolean) => {
+    if (isTransfer) return t('transactions.typeTransfer');
+    if (isAddMoney) return t('transactions.typeAddMoney');
+    if (isLoanIn) return t('transactions.typeLoanIn');
+    if (category === 'হাওলাত প্রদান') return t('transactions.typeHawlatGiven');
+    if (category === 'হাওলাত আদায়') return t('transactions.typeHawlatSettled');
+    if (category === 'পেমেন্ট গ্রহণ') return t('transactions.typePaymentIn');
+    if (category === 'পেমেন্ট প্রদান') return t('transactions.typePaymentOut');
+    return category ? td(category) : (isIncome ? t('transactions.typePaymentIn') : t('transactions.typePaymentOut'));
+  };
+
+  const getMethodPlainLabel = (method: string) => {
+    if (method === 'Cash') return t('transactions.methodCashPlain');
+    if (method === 'Bank') return t('transactions.methodBankPlain');
+    if (method === 'Cheque' || method === 'Check') return t('transactions.methodChequePlain');
+    return td(method);
+  };
 
   const loadAllTransactionsData = useCallback(async () => {
     try {
@@ -734,14 +755,14 @@ function TransactionsContent() {
 
   const handleCreateAddMoneySubmit = async () => {
     if (addMoneyAmount <= 0) {
-      toast.error('টাকার পরিমাণ প্রদান করুন');
+      toast.error(t('transactions.toastEnterAmount'));
       return;
     }
 
     const isCapitalCategory = addMoneyCategory.includes('মূলধন');
     const trimmedOwner = isCapitalCategory ? addMoneyOwnerName.trim() : '';
     if (isCapitalCategory && !trimmedOwner) {
-      toast.error('অনুগ্রহ করে পার্টনার নির্বাচন করুন');
+      toast.error(t('transactions.toastSelectPartner'));
       return;
     }
     const matchedPartner = isCapitalCategory
@@ -771,34 +792,34 @@ function TransactionsContent() {
         notes: metaJson + '\n' + `[টাকা যোগ - ${trimmedOwner ? `${trimmedOwner} (${addMoneyCategory})` : addMoneyCategory}] ${addMoneyNote}`
       });
 
-      toast.success('টাকা সফলভাবে যোগ করা হয়েছে!');
+      toast.success(t('transactions.toastAddMoneySuccess'));
       setIsAddMoneyOpen(false);
       setAddMoneyAmount(0);
       setAddMoneyOwnerName('');
       setAddMoneyNote('');
       loadAllTransactionsData();
     } catch (err: any) {
-      toast.error('টাকা যোগ করতে সমস্যা হয়েছে');
+      toast.error(t('transactions.toastAddMoneyFailed'));
     }
   };
 
   const handleCreateLoanSubmit = async () => {
     if (!loanSupplierId) {
-      toast.error('অনুগ্রহ করে সরবরাহকারী নির্বাচন করুন');
+      toast.error(t('transactions.toastSelectSupplier'));
       return;
     }
     if (loanAmount <= 0) {
-      toast.error('সঠিক লোনের পরিমাণ প্রদান করুন');
+      toast.error(t('transactions.toastEnterValidLoanAmount'));
       return;
     }
     const supplierObj = suppliers.find(s => String(s.id) === String(loanSupplierId));
     if (!supplierObj) {
-      toast.error('নির্বাচিত সরবরাহকারী খুঁজে পাওয়া যায়নি');
+      toast.error(t('transactions.toastSupplierNotFound'));
       return;
     }
 
     if (loanMethod === 'Bank' && !loanBankId) {
-      toast.error('অনুগ্রহ করে ব্যাংক অ্যাকাউন্ট নির্বাচন করুন');
+      toast.error(t('transactions.toastSelectBank'));
       return;
     }
 
@@ -844,7 +865,7 @@ function TransactionsContent() {
 
       await api.transactions.create(payload);
 
-      toast.success(`সরবরাহকারী ${supplierObj.name} থেকে ৳ ${toBengaliDigits(loanAmount.toLocaleString('bn-BD'))} লোন সফলভাবে গ্রহণ ও লেজারে যুক্ত করা হয়েছে!`);
+      toast.success(t('transactions.toastLoanSuccess', { name: supplierObj.name, amount: formatDigits(loanAmount.toLocaleString('en-IN')) }));
       setIsLoanModalOpen(false);
       setLoanAmount(0);
       setLoanRefNo('');
@@ -852,7 +873,7 @@ function TransactionsContent() {
       loadAllTransactionsData();
     } catch (err: any) {
       console.error(err);
-      toast.error('লোন গ্রহণ সংরক্ষণ করতে সমস্যা হয়েছে: ' + (err.message || err));
+      toast.error(t('transactions.toastLoanFailed', { error: String(err.message || err) }));
     } finally {
       setIsLoanSubmitting(false);
     }
@@ -860,7 +881,7 @@ function TransactionsContent() {
 
   const handleExecuteTransfer = async () => {
     if (transferAmount <= 0) {
-      toast.error('সঠিক টাকার পরিমাণ প্রদান করুন');
+      toast.error(t('transactions.toastEnterValidAmount'));
       return;
     }
 
@@ -869,33 +890,33 @@ function TransactionsContent() {
 
     if (transferMode === 'bank_to_cash') {
       if (!sourceBank) {
-        toast.error('উৎস ব্যাংক নির্বাচন করুন');
+        toast.error(t('transactions.toastSelectSourceBank'));
         return;
       }
       if (Number(sourceBank.balance || 0) < transferAmount) {
-        toast.error(`উৎস ব্যাংকে পর্যাপ্ত ব্যালেন্স নেই! বর্তমান ব্যালেন্স: ৳ ${toBengaliDigits(Number(sourceBank.balance || 0).toLocaleString('bn-BD'))}`);
+        toast.error(t('transactions.toastInsufficientSourceBank', { balance: formatDigits(Number(sourceBank.balance || 0).toLocaleString('en-IN')) }));
         return;
       }
     } else if (transferMode === 'bank_to_bank') {
       if (!sourceBank) {
-        toast.error('উৎস ব্যাংক নির্বাচন করুন');
+        toast.error(t('transactions.toastSelectSourceBank'));
         return;
       }
       if (!targetBank) {
-        toast.error('গন্তব্য ব্যাংক নির্বাচন করুন');
+        toast.error(t('transactions.toastSelectTargetBank'));
         return;
       }
       if (sourceBank.id === targetBank.id) {
-        toast.error('উৎস ও গন্তব্য ব্যাংক একই হতে পারবে না');
+        toast.error(t('transactions.toastSameBankError'));
         return;
       }
       if (Number(sourceBank.balance || 0) < transferAmount) {
-        toast.error(`উৎস ব্যাংকে পর্যাপ্ত ব্যালেন্স নেই! বর্তমান ব্যালেন্স: ৳ ${toBengaliDigits(Number(sourceBank.balance || 0).toLocaleString('bn-BD'))}`);
+        toast.error(t('transactions.toastInsufficientSourceBank', { balance: formatDigits(Number(sourceBank.balance || 0).toLocaleString('en-IN')) }));
         return;
       }
     } else if (transferMode === 'cash_to_bank') {
       if (!targetBank) {
-        toast.error('গন্তব্য ব্যাংক নির্বাচন করুন');
+        toast.error(t('transactions.toastSelectTargetBank'));
         return;
       }
     }
@@ -995,7 +1016,7 @@ function TransactionsContent() {
         });
       }
 
-      toast.success('ব্যালেন্স ট্রান্সফার সফলভাবে সম্পন্ন হয়েছে!');
+      toast.success(t('transactions.toastTransferSuccess'));
       setIsTransferOpen(false);
       setTransferAmount(0);
       setTransferRefNo('');
@@ -1003,7 +1024,7 @@ function TransactionsContent() {
       loadAllTransactionsData();
     } catch (err) {
       console.error(err);
-      toast.error('ব্যালেন্স ট্রান্সফার করতে সমস্যা হয়েছে');
+      toast.error(t('transactions.toastTransferFailed'));
     } finally {
       setIsTransferSubmitting(false);
     }
@@ -1044,7 +1065,7 @@ function TransactionsContent() {
     setFilterStatus('all');
     setMinAmount('');
     setMaxAmount('');
-    toast.info('ফিল্টার রিসেট করা হয়েছে');
+    toast.info(t('transactions.toastFilterReset'));
   };
 
   // Update Party Selection
@@ -1088,11 +1109,11 @@ function TransactionsContent() {
   const handleSubmitPaymentForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedParty) {
-      toast.error(paymentType === 'income' ? 'কাস্টমার নির্বাচন করুন' : (expensePartyType === 'engineer' ? 'ইঞ্জিনিয়ার নির্বাচন করুন' : 'সাপ্লায়ার নির্বাচন করুন'));
+      toast.error(paymentType === 'income' ? t('transactions.toastSelectCustomer') : (expensePartyType === 'engineer' ? t('transactions.toastSelectEngineer') : t('transactions.toastSelectSupplierShort')));
       return;
     }
     if (paidAmount <= 0 && (!discountAmount || discountAmount <= 0)) {
-      toast.error('পরিশোধিত পরিমাণ অথবা ছাড়/মওকুফ সঠিকভাবে ইনপুট দিন');
+      toast.error(t('transactions.toastEnterPaidOrDiscount'));
       return;
     }
 
@@ -1142,16 +1163,23 @@ function TransactionsContent() {
             b.id === targetAccName
           );
           const availBank = selectedBankObj ? selectedBankObj.balance : (stats.totalBank || 0);
-          const bankTitle = selectedBankObj ? `'${selectedBankObj.name}'` : 'ব্যাংক';
+          const bankTitle = selectedBankObj ? `'${selectedBankObj.name}'` : t('transactions.bankFallback');
           if (Number(paidAmount) > availBank) {
-            toast.error(`পর্যাপ্ত ব্যাংক ব্যালেন্স নেই! (নির্বাচিত ${bankTitle} একাউন্ট ব্যালেন্স: ৳ ${availBank.toLocaleString('bn-BD')}, প্রদান করতে চাচ্ছেন: ৳ ${Number(paidAmount).toLocaleString('bn-BD')})। অনুগ্রহ করে আগে এই ব্যাংক একাউন্টে ব্যালেন্স জমা করুন।`);
+            toast.error(t('transactions.toastInsufficientBank', {
+              bank: bankTitle,
+              avail: formatDigits(availBank.toLocaleString('en-IN')),
+              paid: formatDigits(Number(paidAmount).toLocaleString('en-IN')),
+            }));
             return;
           }
         } else {
           // Cash & Bank Transfer: check Cash balance
           const availCash = stats.totalCash || 0;
           if (Number(paidAmount) > availCash) {
-            toast.error(`পর্যাপ্ত নগদ ক্যাশ ব্যালেন্স নেই! (বর্তমান ক্যাশ ব্যালেন্স: ৳ ${availCash.toLocaleString('bn-BD')}, প্রদান করতে চাচ্ছেন: ৳ ${Number(paidAmount).toLocaleString('bn-BD')})। অনুগ্রহ করে আগে ক্যাশে ব্যালেন্স জমা করুন।`);
+            toast.error(t('transactions.toastInsufficientCash', {
+              avail: formatDigits(availCash.toLocaleString('en-IN')),
+              paid: formatDigits(Number(paidAmount).toLocaleString('en-IN')),
+            }));
             return;
           }
         }
@@ -1192,10 +1220,10 @@ function TransactionsContent() {
 
       if (editingTransactionId) {
         await api.transactions.update(editingTransactionId, payload);
-        toast.success('পেমেন্ট সফলভাবে আপডেট করা হয়েছে');
+        toast.success(t('transactions.toastPaymentUpdated'));
       } else {
         await api.transactions.create(payload);
-        toast.success('পেমেন্ট সফলভাবে সংরক্ষণ করা হয়েছে');
+        toast.success(t('transactions.toastPaymentSaved'));
       }
 
       setEditingTransactionId(null);
@@ -1204,14 +1232,14 @@ function TransactionsContent() {
       loadAllTransactionsData();
     } catch (err: any) {
       console.error(err);
-      toast.error('পেমেন্ট সংরক্ষণ করতে সমস্যা হয়েছে: ' + (err.message || err));
+      toast.error(t('transactions.toastPaymentSaveFailed', { error: String(err.message || err) }));
     }
   };
 
   const handleAddBank = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBank.name || !newBank.accNo) {
-      toast.error('অনুগ্রহ করে সব তথ্য দিন');
+      toast.error(t('transactions.toastFillAllInfo'));
       return;
     }
     try {
@@ -1220,24 +1248,24 @@ function TransactionsContent() {
         account_number: newBank.accNo,
         balance: newBank.initialBalance
       });
-      toast.success('ব্যাংক অ্যাকাউন্ট যোগ করা হয়েছে');
+      toast.success(t('transactions.toastBankAdded'));
       setNewBank({ name: '', accNo: '', initialBalance: 0 });
       setIsAddBankOpen(false);
       loadAllTransactionsData();
     } catch {
-      toast.error('ব্যাংক যোগ করা সম্ভব হয়নি');
+      toast.error(t('transactions.toastBankAddFailed'));
     }
   };
 
-  const handleDelete = async (t: Transaction) => {
-    if (!confirm('আপনি কি নিশ্চিত যে এই লেনদেনটি মুছে ফেলতে চান?')) return;
+  const handleDelete = async (txn: Transaction) => {
+    if (!confirm(t('transactions.confirmDeleteTxn'))) return;
     try {
-      await api.transactions.delete(t.id);
-      toast.success('লেনদেন মুছে ফেলা হয়েছে');
+      await api.transactions.delete(txn.id);
+      toast.success(t('transactions.toastTxnDeleted'));
       loadAllTransactionsData();
     } catch (err) {
       console.error(err);
-      toast.error('মুছে ফেলা সম্ভব হয়নি');
+      toast.error(t('transactions.toastTxnDeleteFailed'));
     }
   };
 
@@ -1245,8 +1273,8 @@ function TransactionsContent() {
     if (!at) return '—';
     try {
       const date = new Date(at);
-      const formatted = format(date, 'dd MMMM yyyy, hh:mm a', { locale: bn });
-      return toBengaliDigits(formatted);
+      const formatted = format(date, 'dd MMMM yyyy, hh:mm a', { locale: isBn ? bn : enUS });
+      return formatDigits(formatted);
     } catch {
       return '—';
     }
@@ -1438,10 +1466,19 @@ function TransactionsContent() {
                   else totalContraPrint += amt;
                 });
 
-                const tabLabel = activeTab === 'all' ? 'সকল লেনদেন' : activeTab === 'income' ? 'পেমেন্ট গ্রহণ (আদায়)' : activeTab === 'expense' ? 'পেমেন্ট প্রদান (খরচ)' : 'কন্ট্রা / মূলধন / ট্রান্সফার';
+                const tabLabel = activeTab === 'all'
+                  ? t('transactions.printTabAll')
+                  : activeTab === 'income'
+                  ? t('transactions.printTabIncome')
+                  : activeTab === 'expense'
+                  ? t('transactions.printTabExpense')
+                  : t('transactions.printTabContra');
                 const dateRangeLabel = (startDate || endDate)
-                  ? `${startDate ? toBengaliDigits(startDate) : 'শুরু'} থেকে ${endDate ? toBengaliDigits(endDate) : 'আজ'}`
-                  : 'সকল তারিখ';
+                  ? t('transactions.printDateRange', {
+                      start: startDate ? formatDigits(startDate) : t('transactions.printDateStart'),
+                      end: endDate ? formatDigits(endDate) : t('transactions.printDateToday'),
+                    })
+                  : t('transactions.printAllDates');
 
                 return (
                   <div>
@@ -1450,32 +1487,32 @@ function TransactionsContent() {
                       <div>
                         <h1 style={{ fontSize: '20px', fontWeight: 900, margin: 0, color: '#0f172a' }}>{shopName}</h1>
                         {settings?.address && <p style={{ fontSize: '11px', color: '#475569', margin: '2px 0 0 0' }}>{settings.address}</p>}
-                        {settings?.phone && <p style={{ fontSize: '11px', color: '#475569', margin: '1px 0 0 0' }}>মোবাইল: {toBengaliDigits(settings.phone)}</p>}
+                        {settings?.phone && <p style={{ fontSize: '11px', color: '#475569', margin: '1px 0 0 0' }}>{t('transactions.printMobilePrefix', { phone: formatDigits(settings.phone) })}</p>}
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>লেনদেন বিবরণী (Transaction Statement)</div>
-                        <div style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}>ধরন: <strong>{tabLabel}</strong> | সময়কাল: <strong>{dateRangeLabel}</strong></div>
-                        <div style={{ fontSize: '10px', color: '#64748b', marginTop: '1px' }}>প্রিন্ট তারিখ: {new Date().toLocaleDateString('bn-BD')}</div>
+                        <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>{t('transactions.printTitle')}</div>
+                        <div style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}>{t('transactions.printMetaType')} <strong>{tabLabel}</strong> | {t('transactions.printMetaPeriod')} <strong>{dateRangeLabel}</strong></div>
+                        <div style={{ fontSize: '10px', color: '#64748b', marginTop: '1px' }}>{t('transactions.printDateLabel', { date: formatDigits(new Date().toLocaleDateString(isBn ? 'bn-BD' : 'en-GB')) })}</div>
                       </div>
                     </div>
 
                     {/* Compact Summary Strip */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '12px' }}>
                       <div style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '6px 10px', backgroundColor: '#f8fafc' }}>
-                        <div style={{ fontSize: '10px', color: '#475569', fontWeight: 700 }}>মোট আদায় (+)</div>
-                        <div style={{ fontSize: '14px', fontWeight: 900, color: '#047857' }}>৳ {toBengaliDigits(totalIncomePrint.toLocaleString('bn-BD'))}</div>
+                        <div style={{ fontSize: '10px', color: '#475569', fontWeight: 700 }}>{t('transactions.printStatIncome')}</div>
+                        <div style={{ fontSize: '14px', fontWeight: 900, color: '#047857' }}>৳ {formatDigits(totalIncomePrint.toLocaleString('en-IN'))}</div>
                       </div>
                       <div style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '6px 10px', backgroundColor: '#f8fafc' }}>
-                        <div style={{ fontSize: '10px', color: '#475569', fontWeight: 700 }}>মোট প্রদান (-)</div>
-                        <div style={{ fontSize: '14px', fontWeight: 900, color: '#c2410c' }}>৳ {toBengaliDigits(totalExpensePrint.toLocaleString('bn-BD'))}</div>
+                        <div style={{ fontSize: '10px', color: '#475569', fontWeight: 700 }}>{t('transactions.printStatExpense')}</div>
+                        <div style={{ fontSize: '14px', fontWeight: 900, color: '#c2410c' }}>৳ {formatDigits(totalExpensePrint.toLocaleString('en-IN'))}</div>
                       </div>
                       <div style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '6px 10px', backgroundColor: '#f8fafc' }}>
-                        <div style={{ fontSize: '10px', color: '#475569', fontWeight: 700 }}>কন্ট্রা / মূলধন</div>
-                        <div style={{ fontSize: '14px', fontWeight: 900, color: '#1d4ed8' }}>৳ {toBengaliDigits(totalContraPrint.toLocaleString('bn-BD'))}</div>
+                        <div style={{ fontSize: '10px', color: '#475569', fontWeight: 700 }}>{t('transactions.printStatContra')}</div>
+                        <div style={{ fontSize: '14px', fontWeight: 900, color: '#1d4ed8' }}>৳ {formatDigits(totalContraPrint.toLocaleString('en-IN'))}</div>
                       </div>
                       <div style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '6px 10px', backgroundColor: '#f8fafc' }}>
-                        <div style={{ fontSize: '10px', color: '#475569', fontWeight: 700 }}>মোট লেনদেন</div>
-                        <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>{toBengaliDigits(filteredTransactions.length)} টি</div>
+                        <div style={{ fontSize: '10px', color: '#475569', fontWeight: 700 }}>{t('transactions.printStatTotalCount')}</div>
+                        <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>{t('transactions.printCountSuffix', { count: formatDigits(filteredTransactions.length) })}</div>
                       </div>
                     </div>
 
@@ -1483,43 +1520,43 @@ function TransactionsContent() {
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
                       <thead>
                         <tr style={{ backgroundColor: '#f1f5f9', borderTop: '1.5px solid #0f172a', borderBottom: '1.5px solid #0f172a' }}>
-                          <th style={{ padding: '6px 6px', textAlign: 'center', fontWeight: 800, borderRight: '1px solid #cbd5e1', width: '32px' }}>ক্রম</th>
-                          <th style={{ padding: '6px 6px', textAlign: 'left', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>আইডি</th>
-                          <th style={{ padding: '6px 6px', textAlign: 'left', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>তারিখ</th>
-                          <th style={{ padding: '6px 6px', textAlign: 'left', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>প্রকার</th>
-                          <th style={{ padding: '6px 6px', textAlign: 'left', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>পার্টি / বিবরণ</th>
-                          <th style={{ padding: '6px 6px', textAlign: 'center', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>মাধ্যম</th>
-                          <th style={{ padding: '6px 6px', textAlign: 'left', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>নোট / রেফারেন্স</th>
-                          <th style={{ padding: '6px 6px', textAlign: 'right', fontWeight: 800 }}>পরিমাণ (৳)</th>
+                          <th style={{ padding: '6px 6px', textAlign: 'center', fontWeight: 800, borderRight: '1px solid #cbd5e1', width: '32px' }}>{t('transactions.printColSl')}</th>
+                          <th style={{ padding: '6px 6px', textAlign: 'left', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>{t('transactions.printColId')}</th>
+                          <th style={{ padding: '6px 6px', textAlign: 'left', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>{t('transactions.printColDate')}</th>
+                          <th style={{ padding: '6px 6px', textAlign: 'left', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>{t('transactions.printColType')}</th>
+                          <th style={{ padding: '6px 6px', textAlign: 'left', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>{t('transactions.printColParty')}</th>
+                          <th style={{ padding: '6px 6px', textAlign: 'center', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>{t('transactions.printColMethod')}</th>
+                          <th style={{ padding: '6px 6px', textAlign: 'left', fontWeight: 800, borderRight: '1px solid #cbd5e1' }}>{t('transactions.printColNote')}</th>
+                          <th style={{ padding: '6px 6px', textAlign: 'right', fontWeight: 800 }}>{t('transactions.printColAmount')}</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredTransactions.map((t, idx) => {
-                          const method = t.paymentMethod || (t.accountType === 'bank' ? 'Bank' : 'Cash');
-                          const methodBn = method === 'Cash' ? 'নগদ' : method === 'Bank' ? 'ব্যাংক' : method === 'Check' ? 'চেক' : method;
-                          const isTransfer = t.category === 'ব্যালেন্স ট্রান্সফার' || t.partyName?.includes('➔') || String(t.notes || '').includes('[ব্যালেন্স ট্রান্সফার');
-                          const isAddMoney = !isTransfer && (t.type === 'contra' || t.category === 'টাকা যোগ');
-                          const isLoanIn = t.category === 'লোন গ্রহণ' || t.raw?.transaction_type === 'loan_in';
-                          const isContra = isTransfer || isAddMoney || t.type === 'contra';
-                          const isIncome = (t.type === 'income' || t.category === 'পেমেন্ট গ্রহণ' || isLoanIn) && !isContra;
-                          const isExpense = (t.type === 'expense' || t.category === 'পেমেন্ট প্রদান') && !isContra;
-                          const typeLabel = isTransfer ? 'ব্যালেন্স ট্রান্সফার' : isAddMoney ? 'টাকা যোগ' : isLoanIn ? 'লোন গ্রহণ' : (t.category || (isIncome ? 'পেমেন্ট গ্রহণ' : 'পেমেন্ট প্রদান'));
+                        {filteredTransactions.map((txn, idx) => {
+                          const method = txn.paymentMethod || (txn.accountType === 'bank' ? 'Bank' : 'Cash');
+                          const methodLabel = getMethodPlainLabel(method);
+                          const isTransfer = txn.category === 'ব্যালেন্স ট্রান্সফার' || txn.partyName?.includes('➔') || String(txn.notes || '').includes('[ব্যালেন্স ট্রান্সফার');
+                          const isAddMoney = !isTransfer && (txn.type === 'contra' || txn.category === 'টাকা যোগ');
+                          const isLoanIn = txn.category === 'লোন গ্রহণ' || txn.raw?.transaction_type === 'loan_in';
+                          const isContra = isTransfer || isAddMoney || txn.type === 'contra';
+                          const isIncome = (txn.type === 'income' || txn.category === 'পেমেন্ট গ্রহণ' || isLoanIn) && !isContra;
+                          const isExpense = (txn.type === 'expense' || txn.category === 'পেমেন্ট প্রদান') && !isContra;
+                          const typeLabel = getTxnTypeLabel(txn.category, isTransfer, isAddMoney, isLoanIn, isIncome);
                           const sign = isExpense ? '-' : '+';
 
                           return (
-                            <tr key={t.id} style={{ borderBottom: '1px solid #e2e8f0', breakInside: 'avoid' }}>
-                              <td style={{ padding: '5px 6px', textAlign: 'center', borderRight: '1px solid #e2e8f0' }}>{toBengaliDigits(idx + 1)}</td>
-                              <td style={{ padding: '5px 6px', fontFamily: 'monospace', fontWeight: 700, borderRight: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>{toBengaliDigits(t.paymentId || `TX-${t.id}`)}</td>
-                              <td style={{ padding: '5px 6px', borderRight: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>{formatDate(t.createdAt)}</td>
+                            <tr key={txn.id} style={{ borderBottom: '1px solid #e2e8f0', breakInside: 'avoid' }}>
+                              <td style={{ padding: '5px 6px', textAlign: 'center', borderRight: '1px solid #e2e8f0' }}>{formatDigits(idx + 1)}</td>
+                              <td style={{ padding: '5px 6px', fontFamily: 'monospace', fontWeight: 700, borderRight: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>{formatDigits(txn.paymentId || `TX-${txn.id}`)}</td>
+                              <td style={{ padding: '5px 6px', borderRight: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>{formatDate(txn.createdAt)}</td>
                               <td style={{ padding: '5px 6px', borderRight: '1px solid #e2e8f0', fontWeight: 700 }}>{typeLabel}</td>
                               <td style={{ padding: '5px 6px', borderRight: '1px solid #e2e8f0', fontWeight: 700 }}>
-                                {t.partyName || 'সাধারণ পার্টি'}
-                                {t.siteName ? ` (${t.siteName})` : ''}
+                                {txn.partyName || t('transactions.generalPartyFallback')}
+                                {txn.siteName ? ` (${txn.siteName})` : ''}
                               </td>
-                              <td style={{ padding: '5px 6px', textAlign: 'center', borderRight: '1px solid #e2e8f0' }}>{methodBn}</td>
-                              <td style={{ padding: '5px 6px', borderRight: '1px solid #e2e8f0', color: '#475569' }}>{toBengaliDigits(t.referenceNo || t.description || '—')}</td>
+                              <td style={{ padding: '5px 6px', textAlign: 'center', borderRight: '1px solid #e2e8f0' }}>{methodLabel}</td>
+                              <td style={{ padding: '5px 6px', borderRight: '1px solid #e2e8f0', color: '#475569' }}>{formatDigits(txn.referenceNo || txn.description || '—')}</td>
                               <td style={{ padding: '5px 6px', textAlign: 'right', fontWeight: 800, whiteSpace: 'nowrap', color: isExpense ? '#c2410c' : isIncome ? '#047857' : '#1d4ed8' }}>
-                                {sign} ৳ {toBengaliDigits((t.amount || 0).toLocaleString('bn-BD'))}
+                                {sign} ৳ {formatDigits((txn.amount || 0).toLocaleString('en-IN'))}
                               </td>
                             </tr>
                           );
@@ -1529,8 +1566,8 @@ function TransactionsContent() {
 
                     {/* Signature Footer */}
                     <div style={{ marginTop: '36px', display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#334155', breakInside: 'avoid' }}>
-                      <div style={{ borderTop: '1px solid #64748b', paddingTop: '4px', minWidth: '140px', textAlign: 'center' }}>প্রস্তুতকারীর স্বাক্ষর</div>
-                      <div style={{ borderTop: '1px solid #64748b', paddingTop: '4px', minWidth: '140px', textAlign: 'center' }}>অনুমোদনকারীর স্বাক্ষর</div>
+                      <div style={{ borderTop: '1px solid #64748b', paddingTop: '4px', minWidth: '140px', textAlign: 'center' }}>{t('transactions.printPreparedSign')}</div>
+                      <div style={{ borderTop: '1px solid #64748b', paddingTop: '4px', minWidth: '140px', textAlign: 'center' }}>{t('transactions.printApprovedSign')}</div>
                     </div>
                   </div>
                 );
@@ -1542,9 +1579,9 @@ function TransactionsContent() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                পেমেন্ট ইতিহাস
+                {t('transactions.pageTitle')}
               </h1>
-              <p className="text-xs text-slate-400 font-bold mt-1">হোম &gt; পেমেন্ট ইতিহাস</p>
+              <p className="text-xs text-slate-400 font-bold mt-1">{t('transactions.breadcrumb')}</p>
             </div>
 
             {/* TOP ACTION BUTTONS */}
@@ -1555,14 +1592,14 @@ function TransactionsContent() {
                     onClick={() => handleOpenAddForm('income')} 
                     className="order-1 sm:order-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-emerald-600/20 active:scale-95 transition-all text-xs cursor-pointer"
                   >
-                    <ArrowUpRight className="w-4 h-4 mr-1" /> + পেমেন্ট গ্রহণ
+                    <ArrowUpRight className="w-4 h-4 mr-1" /> {t('transactions.btnReceivePayment')}
                   </Button>
 
                   <Button 
                     onClick={() => handleOpenAddForm('expense')} 
                     className="order-2 sm:order-5 bg-[#8c6b1c] hover:bg-[#735615] text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-amber-900/20 active:scale-95 transition-all text-xs cursor-pointer"
                   >
-                    <ArrowDownRight className="w-4 h-4 mr-1" /> - পেমেন্ট প্রদান
+                    <ArrowDownRight className="w-4 h-4 mr-1" /> {t('transactions.btnMakePayment')}
                   </Button>
 
                   <Button 
@@ -1577,14 +1614,14 @@ function TransactionsContent() {
                     }} 
                     className="order-3 sm:order-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-indigo-600/20 active:scale-95 transition-all text-xs cursor-pointer"
                   >
-                    <ArrowLeftRight className="w-4 h-4 mr-1" /> ⇄ ট্রান্সফার
+                    <ArrowLeftRight className="w-4 h-4 mr-1" /> {t('transactions.btnTransfer')}
                   </Button>
 
                   <Button 
                     onClick={() => setIsAddMoneyOpen(true)} 
                     className="order-4 sm:order-2 bg-blue-600 hover:bg-blue-700 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-blue-600/20 active:scale-95 transition-all text-xs cursor-pointer"
                   >
-                    <PlusCircle className="w-4 h-4 mr-1" /> + টাকা যোগ
+                    <PlusCircle className="w-4 h-4 mr-1" /> {t('transactions.btnAddMoney')}
                   </Button>
 
                   <Button 
@@ -1596,21 +1633,21 @@ function TransactionsContent() {
                     }} 
                     className="order-5 sm:order-3 bg-purple-600 hover:bg-purple-700 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-purple-600/20 active:scale-95 transition-all text-xs cursor-pointer"
                   >
-                    <HandCoins className="w-4 h-4 mr-1" /> 🤝 লোন গ্রহণ
+                    <HandCoins className="w-4 h-4 mr-1" /> {t('transactions.btnLoanIn')}
                   </Button>
                 </>
               )}
 
               <Button variant="outline" className="order-6 h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs">
-                <FileDown className="w-4 h-4 mr-1 text-rose-500" /> পিডিএফ
+                <FileDown className="w-4 h-4 mr-1 text-rose-500" /> {t('transactions.btnPdf')}
               </Button>
 
               <Button variant="outline" className="order-7 h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs">
-                <FileSpreadsheet className="w-4 h-4 mr-1 text-emerald-600" /> এক্সেল
+                <FileSpreadsheet className="w-4 h-4 mr-1 text-emerald-600" /> {t('transactions.btnExcel')}
               </Button>
 
               <Button variant="outline" onClick={() => printElement('printable-transactions-report')} className="order-8 h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs cursor-pointer">
-                <Printer className="w-4 h-4 mr-1 text-blue-600" /> প্রিন্ট
+                <Printer className="w-4 h-4 mr-1 text-blue-600" /> {t('transactions.btnPrint')}
               </Button>
             </div>
           </div>
@@ -1618,58 +1655,58 @@ function TransactionsContent() {
           {/* TOP 4 REAL STAT CARDS ROW */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
             
-            {/* CARD 1: আজকের আদায় */}
+            {/* CARD 1: Today's Collection */}
             <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-emerald-200 transition-all">
               <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
                 <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
                   <Wallet className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">আজকের আদায়</p>
-                  <h3 className="text-base sm:text-2xl font-black text-emerald-600 mt-0.5 truncate">৳ {toBengaliDigits(todayTotalAmount.toLocaleString('bn-BD'))}</h3>
-                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(todayTotalCount)} টি পেমেন্ট</p>
+                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('transactions.statTodayIncome')}</p>
+                  <h3 className="text-base sm:text-2xl font-black text-emerald-600 mt-0.5 truncate">৳ {formatDigits(todayTotalAmount.toLocaleString('en-IN'))}</h3>
+                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">{t('transactions.statPaymentsCount', { count: formatDigits(todayTotalCount) })}</p>
                 </div>
               </div>
             </Card>
 
-            {/* CARD 2: এই মাসের আদায় */}
+            {/* CARD 2: This Month's Collection */}
             <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-blue-200 transition-all">
               <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
                 <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
                   <Calendar className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">এই মাসের আদায়</p>
-                  <h3 className="text-base sm:text-2xl font-black text-blue-600 mt-0.5 truncate">৳ {toBengaliDigits(monthTotalAmount.toLocaleString('bn-BD'))}</h3>
-                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(monthTotalCount)} টি পেমেন্ট</p>
+                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('transactions.statMonthIncome')}</p>
+                  <h3 className="text-base sm:text-2xl font-black text-blue-600 mt-0.5 truncate">৳ {formatDigits(monthTotalAmount.toLocaleString('en-IN'))}</h3>
+                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">{t('transactions.statPaymentsCount', { count: formatDigits(monthTotalCount) })}</p>
                 </div>
               </div>
             </Card>
 
-            {/* CARD 3: মোট আদায় */}
+            {/* CARD 3: Total Collection */}
             <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-purple-200 transition-all">
               <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
                 <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold flex-shrink-0">
                   <TrendingUp className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">মোট আদায়</p>
-                  <h3 className="text-base sm:text-2xl font-black text-purple-700 mt-0.5 truncate">৳ {toBengaliDigits(grandTotalIncomeAmount.toLocaleString('bn-BD'))}</h3>
-                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(grandTotalIncomeCount)} টি পেমেন্ট</p>
+                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('transactions.statTotalIncome')}</p>
+                  <h3 className="text-base sm:text-2xl font-black text-purple-700 mt-0.5 truncate">৳ {formatDigits(grandTotalIncomeAmount.toLocaleString('en-IN'))}</h3>
+                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">{t('transactions.statPaymentsCount', { count: formatDigits(grandTotalIncomeCount) })}</p>
                 </div>
               </div>
             </Card>
 
-            {/* CARD 4: বকেয়া আদায়যোগ্য */}
+            {/* CARD 4: Total Receivable */}
             <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-amber-200 transition-all">
               <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
                 <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold flex-shrink-0">
                   <Clock className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">বকেয়া পাওনা</p>
-                  <h3 className="text-base sm:text-2xl font-black text-rose-600 mt-0.5 truncate">৳ {toBengaliDigits(totalDuesReceivable.toLocaleString('bn-BD'))}</h3>
-                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">মোট {toBengaliDigits(dueCustomersCount)} জন কাস্টমার</p>
+                  <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('transactions.statTotalReceivable')}</p>
+                  <h3 className="text-base sm:text-2xl font-black text-rose-600 mt-0.5 truncate">৳ {formatDigits(totalDuesReceivable.toLocaleString('en-IN'))}</h3>
+                  <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">{t('transactions.statDueCustomersCount', { count: formatDigits(dueCustomersCount) })}</p>
                 </div>
               </div>
             </Card>
@@ -1691,7 +1728,7 @@ function TransactionsContent() {
                   <div className="relative flex-1 min-w-[240px]">
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <Input
-                      placeholder="কাস্টমার/সাপ্লায়ার, ফোন বা লেনদেন আইডি দিয়ে খুঁজুন..."
+                      placeholder={t('transactions.searchPlaceholder')}
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
                       className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
@@ -1714,7 +1751,7 @@ function TransactionsContent() {
                       setStartDate(start);
                       setEndDate(end);
                     }}
-                    placeholder="তারিখ ফিল্টার"
+                    placeholder={t('transactions.dateFilterPlaceholder')}
                     compact={false}
                   />
 
@@ -1722,13 +1759,21 @@ function TransactionsContent() {
                   <div className="w-full sm:w-44 shrink-0">
                     <Select value={activeTab} onValueChange={(val: string | null) => setActiveTab((val as any) || 'all')}>
                       <SelectTrigger className="rounded-md h-10 bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-800">
-                        <SelectValue placeholder="সব লেনদেন" />
+                        <SelectValue placeholder={t('transactions.tabAll')}>
+                          {activeTab === 'income'
+                            ? t('transactions.tabIncome')
+                            : activeTab === 'expense'
+                            ? t('transactions.tabExpense')
+                            : activeTab === 'contra'
+                            ? t('transactions.tabContra')
+                            : t('transactions.tabAll')}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent className="font-bengali">
-                        <SelectItem value="all" className="text-xs font-bold">সব লেনদেন</SelectItem>
-                        <SelectItem value="income" className="text-xs font-bold text-emerald-600">পেমেন্ট গ্রহণ (জমা)</SelectItem>
-                        <SelectItem value="expense" className="text-xs font-bold text-rose-600">পেমেন্ট প্রদান (খরচ)</SelectItem>
-                        <SelectItem value="contra" className="text-xs font-bold text-indigo-600">ট্রান্সফার ও টাকা যোগ</SelectItem>
+                        <SelectItem value="all" className="text-xs font-bold">{t('transactions.tabAll')}</SelectItem>
+                        <SelectItem value="income" className="text-xs font-bold text-emerald-600">{t('transactions.tabIncome')}</SelectItem>
+                        <SelectItem value="expense" className="text-xs font-bold text-rose-600">{t('transactions.tabExpense')}</SelectItem>
+                        <SelectItem value="contra" className="text-xs font-bold text-indigo-600">{t('transactions.tabContra')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -1742,7 +1787,7 @@ function TransactionsContent() {
                       className="h-10 px-3.5 rounded-md border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5"
                     >
                       <Filter className="w-3.5 h-3.5 text-blue-600" />
-                      <span>আরও ফিল্টার</span>
+                      <span>{t('transactions.moreFilters')}</span>
                       {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                     </Button>
 
@@ -1752,7 +1797,7 @@ function TransactionsContent() {
                         size="sm"
                         onClick={handleResetFilters}
                         className="h-10 px-2.5 rounded-md text-rose-600 hover:bg-rose-50 font-bold text-xs flex items-center gap-1"
-                        title="ফিল্টার রিসেট করুন"
+                        title={t('transactions.resetFiltersTitle')}
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </Button>
@@ -1765,13 +1810,15 @@ function TransactionsContent() {
                   <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 animate-in fade-in duration-200">
                     {/* Customer Filter */}
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-600">কাস্টমার / পার্টি</Label>
+                      <Label className="text-[11px] font-bold text-slate-600">{t('transactions.filterPartyLabel')}</Label>
                       <Select value={filterCustomer} onValueChange={(val: string | null) => setFilterCustomer(val || 'all')}>
                         <SelectTrigger className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                          <SelectValue placeholder="সব পার্টি" />
+                          <SelectValue placeholder={t('transactions.filterAllPartiesPlaceholder')}>
+                            {filterCustomer === 'all' ? t('transactions.filterAllPartiesOpt') : filterCustomer}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent className="font-bengali text-xs font-bold max-h-60 z-[99999]">
-                          <SelectItem value="all">সব কাস্টমার/পার্টি</SelectItem>
+                          <SelectItem value="all">{t('transactions.filterAllPartiesOpt')}</SelectItem>
                           {customers.map(c => (
                             <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>
                           ))}
@@ -1781,49 +1828,65 @@ function TransactionsContent() {
 
                     {/* Payment Method Filter */}
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-600">পেমেন্ট পদ্ধতি</Label>
+                      <Label className="text-[11px] font-bold text-slate-600">{t('transactions.filterMethodLabel')}</Label>
                       <Select value={filterMethod} onValueChange={(val: string | null) => setFilterMethod(val || 'all')}>
                         <SelectTrigger className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                          <SelectValue />
+                          <SelectValue>
+                            {filterMethod === 'Cash'
+                              ? t('transactions.methodCashOpt')
+                              : filterMethod === 'Bank'
+                              ? t('transactions.methodBankOpt')
+                              : filterMethod === 'Check'
+                              ? t('transactions.methodChequeOpt')
+                              : t('transactions.filterAllMethods')}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent className="font-bengali text-xs font-bold z-[99999]">
-                          <SelectItem value="all">সব মাধ্যম</SelectItem>
-                          <SelectItem value="Cash">নগদ (Cash)</SelectItem>
-                          <SelectItem value="Bank">ব্যাংক (Bank)</SelectItem>
-                          <SelectItem value="Check">চেক (Cheque)</SelectItem>
+                          <SelectItem value="all">{t('transactions.filterAllMethods')}</SelectItem>
+                          <SelectItem value="Cash">{t('transactions.methodCashOpt')}</SelectItem>
+                          <SelectItem value="Bank">{t('transactions.methodBankOpt')}</SelectItem>
+                          <SelectItem value="Check">{t('transactions.methodChequeOpt')}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
 
                     {/* Status Filter */}
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-600">স্ট্যাটাস</Label>
+                      <Label className="text-[11px] font-bold text-slate-600">{t('transactions.filterStatusLabel')}</Label>
                       <Select value={filterStatus} onValueChange={(val: string | null) => setFilterStatus(val || 'all')}>
                         <SelectTrigger className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                          <SelectValue />
+                          <SelectValue>
+                            {filterStatus === 'Completed'
+                              ? t('transactions.statusCompleted')
+                              : filterStatus === 'Pending'
+                              ? t('transactions.statusPending')
+                              : filterStatus === 'Bounced'
+                              ? t('transactions.statusBounced')
+                              : t('transactions.filterAllStatus')}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent className="font-bengali text-xs font-bold z-[99999]">
-                          <SelectItem value="all">সব স্ট্যাটাস</SelectItem>
-                          <SelectItem value="Completed">সম্পন্ন (Completed)</SelectItem>
-                          <SelectItem value="Pending">অপেক্ষমাণ (Pending)</SelectItem>
-                          <SelectItem value="Bounced">প্রত্যাখ্যাত (Bounced)</SelectItem>
+                          <SelectItem value="all">{t('transactions.filterAllStatus')}</SelectItem>
+                          <SelectItem value="Completed">{t('transactions.statusCompleted')}</SelectItem>
+                          <SelectItem value="Pending">{t('transactions.statusPending')}</SelectItem>
+                          <SelectItem value="Bounced">{t('transactions.statusBounced')}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
 
                     {/* Amount Range */}
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-600">টাকার পরিমাণ (৳)</Label>
+                      <Label className="text-[11px] font-bold text-slate-600">{t('transactions.filterAmountLabel')}</Label>
                       <div className="flex items-center gap-1.5">
                         <Input
-                          placeholder="সর্বনিম্ন (৳)"
+                          placeholder={t('transactions.minAmountPlaceholder')}
                           value={minAmount}
                           onChange={e => setMinAmount(e.target.value)}
                           className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
                         />
                         <span className="text-slate-300 text-xs">-</span>
                         <Input
-                          placeholder="সর্বোচ্চ (৳)"
+                          placeholder={t('transactions.maxAmountPlaceholder')}
                           value={maxAmount}
                           onChange={e => setMaxAmount(e.target.value)}
                           className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -1837,50 +1900,50 @@ function TransactionsContent() {
               {/* PAYMENT LIST TABLE CARD */}
               <Card className="bg-white border border-slate-200/80 rounded-md shadow-2xs overflow-hidden font-bengali">
                 <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-                  <h3 className="font-black text-slate-900 text-base">পেমেন্ট ও দেনা-পাওনা লেনদেন তালিকা</h3>
+                  <h3 className="font-black text-slate-900 text-base">{t('transactions.tableTitle')}</h3>
                   <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">
-                    মোট {toBengaliDigits(filteredTransactions.length)} টি লেনদেন
+                    {t('transactions.tableCountBadge', { count: formatDigits(filteredTransactions.length) })}
                   </span>
                 </div>
 
                 {/* Mobile Card List (md:hidden) */}
                 <div className="md:hidden divide-y divide-slate-100">
                   {loading ? (
-                    <div className="text-center py-14 text-slate-400 font-bold text-sm">লোড হচ্ছে...</div>
+                    <div className="text-center py-14 text-slate-400 font-bold text-sm">{t('transactions.loading')}</div>
                   ) : filteredTransactions.length === 0 ? (
                     <div className="text-center py-14 text-slate-400">
                       <Receipt className="w-10 h-10 mx-auto mb-2 opacity-20" />
-                      <p className="font-bold text-sm">কোনো পেমেন্ট বা লেনদেনের রেকর্ড পাওয়া যায়নি</p>
+                      <p className="font-bold text-sm">{t('transactions.emptyState')}</p>
                     </div>
                   ) : (
-                    paginatedTransactions.map((t, idx) => {
-                      const method = t.paymentMethod || (t.accountType === 'bank' ? 'Bank' : 'Cash');
-                      const isTransfer = t.category === 'ব্যালেন্স ট্রান্সফার' || t.partyName?.includes('➔') || String(t.notes || '').includes('[ব্যালেন্স ট্রান্সফার');
-                      const isAddMoney = !isTransfer && (t.type === 'contra' || t.category === 'টাকা যোগ');
-                      const isLoanIn = t.category === 'লোন গ্রহণ' || t.raw?.transaction_type === 'loan_in';
-                      const isContra = isTransfer || isAddMoney || t.type === 'contra';
-                      const isIncome = (t.type === 'income' || t.category === 'পেমেন্ট গ্রহণ' || isLoanIn) && !isContra;
-                      const isExpense = (t.type === 'expense' || t.category === 'পেমেন্ট প্রদান') && !isContra;
+                    paginatedTransactions.map((txn, idx) => {
+                      const method = txn.paymentMethod || (txn.accountType === 'bank' ? 'Bank' : 'Cash');
+                      const isTransfer = txn.category === 'ব্যালেন্স ট্রান্সফার' || txn.partyName?.includes('➔') || String(txn.notes || '').includes('[ব্যালেন্স ট্রান্সফার');
+                      const isAddMoney = !isTransfer && (txn.type === 'contra' || txn.category === 'টাকা যোগ');
+                      const isLoanIn = txn.category === 'লোন গ্রহণ' || txn.raw?.transaction_type === 'loan_in';
+                      const isContra = isTransfer || isAddMoney || txn.type === 'contra';
+                      const isIncome = (txn.type === 'income' || txn.category === 'পেমেন্ট গ্রহণ' || isLoanIn) && !isContra;
+                      const isExpense = (txn.type === 'expense' || txn.category === 'পেমেন্ট প্রদান') && !isContra;
 
                       return (
                         <div
-                          key={t.id}
-                          onClick={() => setSelectedTxnForView(t)}
+                          key={txn.id}
+                          onClick={() => setSelectedTxnForView(txn)}
                           className="p-3.5 space-y-2 active:bg-slate-50 transition-colors cursor-pointer"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="font-mono text-[10px] font-black text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
-                                  {toBengaliDigits(t.paymentId || `PAY-2026-${(100145 - idx)}`)}
+                                  {formatDigits(txn.paymentId || `PAY-2026-${(100145 - idx)}`)}
                                 </span>
-                                <span className="text-[11px] font-semibold text-slate-500">{formatDate(t.createdAt)}</span>
+                                <span className="text-[11px] font-semibold text-slate-500">{formatDate(txn.createdAt)}</span>
                               </div>
-                              <p className="font-black text-slate-900 text-sm mt-1 truncate">{t.partyName || 'সাধারণ পার্টি'}</p>
-                              {t.siteName && (
+                              <p className="font-black text-slate-900 text-sm mt-1 truncate">{txn.partyName || t('transactions.generalPartyFallback')}</p>
+                              {txn.siteName && (
                                 <p className="text-[10px] text-blue-600 font-bold flex items-center gap-1 mt-0.5">
                                   <MapPin className="w-2.5 h-2.5" />
-                                  <span className="truncate">{t.siteName}</span>
+                                  <span className="truncate">{txn.siteName}</span>
                                 </p>
                               )}
                             </div>
@@ -1890,17 +1953,17 @@ function TransactionsContent() {
                                 "font-black text-sm",
                                 isLoanIn ? "text-purple-700" : isIncome ? "text-emerald-700" : isExpense ? "text-orange-700" : "text-blue-700"
                               )}>
-                                {isLoanIn ? '+' : isIncome ? '+' : isExpense ? '-' : '+'} ৳ {toBengaliDigits((t.amount || 0).toLocaleString('bn-BD'))}
+                                {isLoanIn ? '+' : isIncome ? '+' : isExpense ? '-' : '+'} ৳ {formatDigits((txn.amount || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
                               </span>
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={(e) => handleToggleMenu(e, t.id)}
+                                onClick={(e) => handleToggleMenu(e, txn.id)}
                                 className={cn(
                                   "h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md",
-                                  openMenuId === t.id && "bg-slate-100 text-slate-900"
+                                  openMenuId === txn.id && "bg-slate-100 text-slate-900"
                                 )}
-                                title="মেনু"
+                                title={t('transactions.menuTitle')}
                               >
                                 <MoreVertical className="w-4 h-4" />
                               </Button>
@@ -1916,7 +1979,7 @@ function TransactionsContent() {
                               isTransfer && "bg-indigo-50 text-indigo-700 border-indigo-200",
                               isAddMoney && "bg-blue-50 text-blue-700 border-blue-200"
                             )}>
-                              {isTransfer ? 'ব্যালেন্স ট্রান্সফার' : isAddMoney ? 'টাকা যোগ' : isLoanIn ? 'লোন গ্রহণ' : (t.category || (isIncome ? 'পেমেন্ট গ্রহণ' : 'পেমেন্ট প্রদান'))}
+                              {getTxnTypeLabel(txn.category, isTransfer, isAddMoney, isLoanIn, isIncome)}
                             </span>
 
                             <span className={cn("inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-md border",
@@ -1924,15 +1987,15 @@ function TransactionsContent() {
                               method === 'Bank' && "bg-blue-50 text-blue-700 border-blue-200",
                               method === 'Check' && "bg-amber-50 text-amber-700 border-amber-200"
                             )}>
-                              {method === 'Cash' && '💵 নগদ'}
-                              {method === 'Bank' && '🏦 ব্যাংক'}
-                              {method === 'Check' && '📄 চেক'}
+                              {method === 'Cash' && t('transactions.methodCashBadge')}
+                              {method === 'Bank' && t('transactions.methodBankBadge')}
+                              {method === 'Check' && t('transactions.methodChequeBadge')}
                             </span>
                           </div>
 
-                          {(t.referenceNo || t.description) && (
+                          {(txn.referenceNo || txn.description) && (
                             <p className="text-[11px] font-mono text-slate-500 truncate">
-                              {toBengaliDigits(t.referenceNo || t.description || '')}
+                              {formatDigits(txn.referenceNo || txn.description || '')}
                             </p>
                           )}
                         </div>
@@ -1946,48 +2009,48 @@ function TransactionsContent() {
                   <Table>
                     <TableHeader className="bg-slate-50 border-b border-slate-200">
                       <TableRow className="hover:bg-transparent">
-                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black py-3.5 px-4 uppercase">লেনদেন আইডি</TableHead>
-                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black uppercase">তারিখ</TableHead>
-                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black uppercase">প্রকার</TableHead>
-                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black uppercase">কাস্টমার / সরবরাহকারী</TableHead>
-                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black uppercase">পেমেন্ট মাধ্যম</TableHead>
-                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black text-right uppercase">পরিমাণ (৳)</TableHead>
-                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black uppercase">নোট / রেফারেন্স</TableHead>
-                        <TableHead className="w-16 text-center font-slate-700 text-[11px] tracking-wider font-black py-3.5 px-4 uppercase">অ্যাকশন</TableHead>
+                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black py-3.5 px-4 uppercase">{t('transactions.colTxnId')}</TableHead>
+                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black uppercase">{t('transactions.colDate')}</TableHead>
+                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black uppercase">{t('transactions.colType')}</TableHead>
+                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black uppercase">{t('transactions.colParty')}</TableHead>
+                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black uppercase">{t('transactions.colMethod')}</TableHead>
+                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black text-right uppercase">{t('transactions.colAmount')}</TableHead>
+                        <TableHead className="font-slate-700 text-[11px] tracking-wider font-black uppercase">{t('transactions.colNoteRef')}</TableHead>
+                        <TableHead className="w-16 text-center font-slate-700 text-[11px] tracking-wider font-black py-3.5 px-4 uppercase">{t('transactions.colAction')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {loading ? (
-                        <TableRow><TableCell colSpan={8} className="text-center py-16 text-slate-400 font-bold text-sm">লোড হচ্ছে...</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={8} className="text-center py-16 text-slate-400 font-bold text-sm">{t('transactions.loading')}</TableCell></TableRow>
                       ) : filteredTransactions.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={8} className="text-center py-16">
                             <div className="flex flex-col items-center justify-center text-slate-400">
                               <Receipt className="w-10 h-10 mb-2 opacity-20" />
-                              <p className="font-bold text-sm">কোনো পেমেন্ট বা লেনদেনের রেকর্ড পাওয়া যায়নি</p>
+                              <p className="font-bold text-sm">{t('transactions.emptyState')}</p>
                             </div>
                           </TableCell>
                         </TableRow>
-                      ) : paginatedTransactions.map((t, idx) => {
-                        const method = t.paymentMethod || (t.accountType === 'bank' ? 'Bank' : 'Cash');
-                        const isTransfer = t.category === 'ব্যালেন্স ট্রান্সফার' || t.partyName?.includes('➔') || String(t.notes || '').includes('[ব্যালেন্স ট্রান্সফার');
-                        const isAddMoney = !isTransfer && (t.type === 'contra' || t.category === 'টাকা যোগ');
-                        const isLoanIn = t.category === 'লোন গ্রহণ' || t.raw?.transaction_type === 'loan_in';
-                        const isContra = isTransfer || isAddMoney || t.type === 'contra';
-                        const isIncome = (t.type === 'income' || t.category === 'পেমেন্ট গ্রহণ' || isLoanIn) && !isContra;
-                        const isExpense = (t.type === 'expense' || t.category === 'পেমেন্ট প্রদান') && !isContra;
+                      ) : paginatedTransactions.map((txn, idx) => {
+                        const method = txn.paymentMethod || (txn.accountType === 'bank' ? 'Bank' : 'Cash');
+                        const isTransfer = txn.category === 'ব্যালেন্স ট্রান্সফার' || txn.partyName?.includes('➔') || String(txn.notes || '').includes('[ব্যালেন্স ট্রান্সফার');
+                        const isAddMoney = !isTransfer && (txn.type === 'contra' || txn.category === 'টাকা যোগ');
+                        const isLoanIn = txn.category === 'লোন গ্রহণ' || txn.raw?.transaction_type === 'loan_in';
+                        const isContra = isTransfer || isAddMoney || txn.type === 'contra';
+                        const isIncome = (txn.type === 'income' || txn.category === 'পেমেন্ট গ্রহণ' || isLoanIn) && !isContra;
+                        const isExpense = (txn.type === 'expense' || txn.category === 'পেমেন্ট প্রদান') && !isContra;
 
                         return (
                           <TableRow 
-                            key={t.id} 
-                            onClick={() => setSelectedTxnForView(t)}
+                            key={txn.id} 
+                            onClick={() => setSelectedTxnForView(txn)}
                             className="border-b border-slate-100 hover:bg-slate-50/90 transition-colors text-xs cursor-pointer group"
                           >
                             <TableCell className="py-3.5 px-4 font-mono font-black text-slate-800">
-                              {toBengaliDigits(t.paymentId || `PAY-2026-${(100145 - idx)}`)}
+                              {formatDigits(txn.paymentId || `PAY-2026-${(100145 - idx)}`)}
                             </TableCell>
                             <TableCell className="font-semibold text-slate-600">
-                              {formatDate(t.createdAt)}
+                              {formatDate(txn.createdAt)}
                             </TableCell>
                             <TableCell>
                               <span className={cn(
@@ -2003,15 +2066,15 @@ function TransactionsContent() {
                                 {isExpense && <ArrowDownRight className="w-3 h-3 text-orange-600" />}
                                 {isTransfer && <ArrowLeftRight className="w-3 h-3 text-indigo-600" />}
                                 {isAddMoney && <PlusCircle className="w-3 h-3 text-blue-600" />}
-                                <span>{isTransfer ? 'ব্যালেন্স ট্রান্সফার' : isAddMoney ? 'টাকা যোগ' : isLoanIn ? 'লোন গ্রহণ' : (t.category || (isIncome ? 'পেমেন্ট গ্রহণ' : 'পেমেন্ট প্রদান'))}</span>
+                                <span>{getTxnTypeLabel(txn.category, isTransfer, isAddMoney, isLoanIn, isIncome)}</span>
                               </span>
                             </TableCell>
                             <TableCell className="font-black text-slate-900">
-                              <div>{t.partyName || 'সাধারণ পার্টি'}</div>
-                              {t.siteName && (
+                              <div>{txn.partyName || t('transactions.generalPartyFallback')}</div>
+                              {txn.siteName && (
                                 <div className="text-[10px] text-blue-600 font-bold flex items-center gap-1 mt-0.5">
                                   <MapPin className="w-2.5 h-2.5" />
-                                  <span>{t.siteName}</span>
+                                  <span>{txn.siteName}</span>
                                 </div>
                               )}
                             </TableCell>
@@ -2021,18 +2084,18 @@ function TransactionsContent() {
                                 method === 'Bank' && "bg-blue-50 text-blue-700 border-blue-200",
                                 method === 'Check' && "bg-amber-50 text-amber-700 border-amber-200"
                               )}>
-                                {method === 'Cash' && '💵 নগদ'}
-                                {method === 'Bank' && '🏦 ব্যাংক'}
-                                {method === 'Check' && '📄 চেক'}
+                                {method === 'Cash' && t('transactions.methodCashBadge')}
+                                {method === 'Bank' && t('transactions.methodBankBadge')}
+                                {method === 'Check' && t('transactions.methodChequeBadge')}
                               </span>
                             </TableCell>
                             <TableCell className="text-right font-black text-slate-900 text-sm">
                               <span className={isLoanIn ? "text-purple-700" : isIncome ? "text-emerald-700" : isExpense ? "text-orange-700" : "text-blue-700"}>
-                                {isLoanIn ? '+' : isIncome ? '+' : isExpense ? '-' : '+'} ৳ {toBengaliDigits((t.amount || 0).toLocaleString('bn-BD'))}
+                                {isLoanIn ? '+' : isIncome ? '+' : isExpense ? '-' : '+'} ৳ {formatDigits((txn.amount || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
                               </span>
                             </TableCell>
-                            <TableCell className="font-mono text-slate-500 max-w-[150px] truncate" title={t.referenceNo || t.description}>
-                              {toBengaliDigits(t.referenceNo || t.description || '—')}
+                            <TableCell className="font-mono text-slate-500 max-w-[150px] truncate" title={txn.referenceNo || txn.description}>
+                              {formatDigits(txn.referenceNo || txn.description || '—')}
                             </TableCell>
                             
                             {/* 3-DOT ACTION MENU BUTTON */}
@@ -2040,12 +2103,12 @@ function TransactionsContent() {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={(e) => handleToggleMenu(e, t.id)}
+                                onClick={(e) => handleToggleMenu(e, txn.id)}
                                 className={cn(
                                   "h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors",
-                                  openMenuId === t.id && "bg-slate-100 text-slate-900"
+                                  openMenuId === txn.id && "bg-slate-100 text-slate-900"
                                 )}
-                                title="মেনু"
+                                title={t('transactions.menuTitle')}
                               >
                                 <MoreVertical className="w-4 h-4" />
                               </Button>
@@ -2061,21 +2124,27 @@ function TransactionsContent() {
                 <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs bg-slate-50/40">
                   <div className="flex items-center gap-3">
                     <span className="text-slate-500 font-semibold">
-                      মোট <strong className="text-slate-800">{toBengaliDigits(totalItems)}</strong> টি রেকর্ডের মধ্যে <strong className="text-slate-800">{toBengaliDigits(totalItems > 0 ? startIndex + 1 : 0)}</strong> - <strong className="text-slate-800">{toBengaliDigits(endIndex)}</strong> দেখানো হচ্ছে (পৃষ্ঠা {toBengaliDigits(validCurrentPage)}/{toBengaliDigits(totalPages)})
+                      {t('transactions.paginationSummary', {
+                        total: formatDigits(totalItems),
+                        start: formatDigits(totalItems > 0 ? startIndex + 1 : 0),
+                        end: formatDigits(endIndex),
+                        page: formatDigits(validCurrentPage),
+                        totalPages: formatDigits(totalPages),
+                      })}
                     </span>
 
                     <div className="flex items-center gap-1.5 text-xs text-slate-500 font-bold border-l pl-3 border-slate-200">
-                      <span>প্রতি পেজে:</span>
+                      <span>{t('transactions.perPageLabel')}</span>
                       <select
                         value={pageSize}
                         onChange={(e) => setPageSize(Number(e.target.value))}
                         className="h-7 px-2 rounded-md border border-slate-200 bg-white font-bold text-slate-700 cursor-pointer text-xs"
                       >
-                        <option value={10}>১০ টি</option>
-                        <option value={15}>১৫ টি</option>
-                        <option value={25}>২৫ টি</option>
-                        <option value={50}>৫০ টি</option>
-                        <option value={100}>১০০ টি</option>
+                        <option value={10}>{t('transactions.perPageOption', { count: formatDigits(10) })}</option>
+                        <option value={15}>{t('transactions.perPageOption', { count: formatDigits(15) })}</option>
+                        <option value={25}>{t('transactions.perPageOption', { count: formatDigits(25) })}</option>
+                        <option value={50}>{t('transactions.perPageOption', { count: formatDigits(50) })}</option>
+                        <option value={100}>{t('transactions.perPageOption', { count: formatDigits(100) })}</option>
                       </select>
                     </div>
                   </div>
@@ -2088,7 +2157,7 @@ function TransactionsContent() {
                       onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                       className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                     >
-                      <ChevronLeft className="w-4 h-4 mr-0.5" /> আগের পেজ
+                      <ChevronLeft className="w-4 h-4 mr-0.5" /> {t('transactions.prevPage')}
                     </Button>
 
                     <div className="flex items-center gap-1">
@@ -2110,7 +2179,7 @@ function TransactionsContent() {
                                     : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                                 )}
                               >
-                                {toBengaliDigits(page)}
+                                {formatDigits(page)}
                               </button>
                             </div>
                           );
@@ -2124,7 +2193,7 @@ function TransactionsContent() {
                       onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                       className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                     >
-                      পরের পেজ <ChevronRight className="w-4 h-4 ml-0.5" />
+                      {t('transactions.nextPage')} <ChevronRight className="w-4 h-4 ml-0.5" />
                     </Button>
                   </div>
                 </div>
@@ -2132,7 +2201,7 @@ function TransactionsContent() {
 
               {/* FLOATING FIXED 3-DOT ACTION MENU (NEVER CLIPPED BY FRAME/CARD/OVERFLOW) */}
               {openMenuId && menuPos && (() => {
-                const activeMenuTxn = transactions.find(t => t.id === openMenuId);
+                const activeMenuTxn = transactions.find(txn => txn.id === openMenuId);
                 if (!activeMenuTxn) return null;
                 return (
                   <div 
@@ -2146,7 +2215,7 @@ function TransactionsContent() {
                     onClick={e => e.stopPropagation()}
                     className="w-44 bg-white rounded-lg shadow-2xl border border-slate-200 py-1.5 animate-in fade-in-50 zoom-in-95 duration-100 font-bengali text-xs"
                   >
-                    {/* 1. View / বিস্তারিত দেখুন */}
+                    {/* 1. View */}
                     <button
                       type="button"
                       onClick={() => {
@@ -2157,10 +2226,10 @@ function TransactionsContent() {
                       className="w-full flex items-center gap-2 px-3.5 py-2 text-slate-700 hover:bg-blue-50 hover:text-blue-700 font-bold transition-colors text-left"
                     >
                       <Eye className="w-4 h-4 text-blue-600" />
-                      <span>বিস্তারিত দেখুন</span>
+                      <span>{t('transactions.actionView')}</span>
                     </button>
 
-                    {/* 2. Edit / সম্পাদনা */}
+                    {/* 2. Edit */}
                     {canEditInvoice && (
                       <button
                         type="button"
@@ -2172,11 +2241,11 @@ function TransactionsContent() {
                         className="w-full flex items-center gap-2 px-3.5 py-2 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 font-bold transition-colors text-left"
                       >
                         <Edit2 className="w-4 h-4 text-emerald-600" />
-                        <span>সম্পাদনা করুন</span>
+                        <span>{t('transactions.actionEdit')}</span>
                       </button>
                     )}
 
-                    {/* 3. Print / প্রিন্ট */}
+                    {/* 3. Print */}
                     <button
                       type="button"
                       onClick={() => {
@@ -2190,14 +2259,14 @@ function TransactionsContent() {
                       className="w-full flex items-center gap-2 px-3.5 py-2 text-slate-700 hover:bg-purple-50 hover:text-purple-700 font-bold transition-colors text-left"
                     >
                       <Printer className="w-4 h-4 text-purple-600" />
-                      <span>প্রিন্ট ভাউচার</span>
+                      <span>{t('transactions.actionPrintVoucher')}</span>
                     </button>
 
                     {canDeleteInvoice && (
                       <>
                         <div className="my-1 border-t border-slate-100" />
 
-                        {/* 4. Delete / মুছে ফেলুন */}
+                        {/* 4. Delete */}
                         <button
                           type="button"
                           onClick={() => {
@@ -2208,7 +2277,7 @@ function TransactionsContent() {
                           className="w-full flex items-center gap-2 px-3.5 py-2 text-rose-600 hover:bg-rose-50 font-bold transition-colors text-left"
                         >
                           <Trash2 className="w-4 h-4 text-rose-600" />
-                          <span>মুছে ফেলুন</span>
+                          <span>{t('transactions.actionDelete')}</span>
                         </button>
                       </>
                     )}
@@ -2221,63 +2290,63 @@ function TransactionsContent() {
             {/* RIGHT 3 COLUMNS: TODAY'S COLLECTION BREAKDOWN & REPORT SHORTCUTS */}
             <div className="lg:col-span-3 space-y-5">
               
-              {/* CARD 1: আজকের সংগ্রহ */}
+              {/* CARD 1: Today's Collection */}
               <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs p-5 space-y-4">
                 <Label className="text-xs uppercase tracking-wider font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
                   <Wallet className="w-4 h-4 text-blue-600" />
-                  আজকের সংগ্রহ ({toBengaliDigits(format(new Date(), 'dd/MM/yyyy'))})
+                  {t('transactions.todayCollectionTitle', { date: formatDigits(format(new Date(), 'dd/MM/yyyy')) })}
                 </Label>
 
                 <div className="space-y-3 text-xs">
                   <h3 className="text-2xl font-black text-slate-900">
-                    ৳ {toBengaliDigits(todayTotalAmount.toLocaleString('bn-BD'))}
+                    ৳ {formatDigits(todayTotalAmount.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
                   </h3>
 
                   <div className="space-y-2 pt-2 border-t border-slate-100 font-semibold">
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">ক্যাশ</span>
-                      <span className="font-bold text-emerald-600">৳ {toBengaliDigits(todayCashAmount.toLocaleString('bn-BD'))}</span>
+                      <span className="text-slate-500">{t('transactions.breakdownCash')}</span>
+                      <span className="font-bold text-emerald-600">৳ {formatDigits(todayCashAmount.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</span>
                     </div>
 
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">ব্যাংক</span>
-                      <span className="font-bold text-blue-600">৳ {toBengaliDigits(todayBankAmount.toLocaleString('bn-BD'))}</span>
+                      <span className="text-slate-500">{t('transactions.breakdownBank')}</span>
+                      <span className="font-bold text-blue-600">৳ {formatDigits(todayBankAmount.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</span>
                     </div>
 
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">চেক</span>
-                      <span className="font-bold text-amber-600">৳ {toBengaliDigits(todayCheckAmount.toLocaleString('bn-BD'))}</span>
+                      <span className="text-slate-500">{t('transactions.breakdownCheque')}</span>
+                      <span className="font-bold text-amber-600">৳ {formatDigits(todayCheckAmount.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</span>
                     </div>
 
                     <div className="border-b border-dashed border-slate-200 my-1"></div>
 
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">পেন্ডিং চেক</span>
-                      <span className="font-bold text-amber-600">৳ {toBengaliDigits(pendingCheckAmount.toLocaleString('bn-BD'))}</span>
+                      <span className="text-slate-500">{t('transactions.breakdownPendingCheque')}</span>
+                      <span className="font-bold text-amber-600">৳ {formatDigits(pendingCheckAmount.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</span>
                     </div>
 
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">বাউন্স চেক</span>
-                      <span className="font-bold text-rose-600">৳ {toBengaliDigits(bouncedCheckAmount.toLocaleString('bn-BD'))}</span>
+                      <span className="text-slate-500">{t('transactions.breakdownBouncedCheque')}</span>
+                      <span className="font-bold text-rose-600">৳ {formatDigits(bouncedCheckAmount.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</span>
                     </div>
                   </div>
                 </div>
               </Card>
 
-              {/* CARD 2: রিপোর্ট শর্টকাট */}
+              {/* CARD 2: Report Shortcuts */}
               <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs p-5 space-y-3">
                 <Label className="text-xs uppercase tracking-wider font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
                   <FileText className="w-4 h-4 text-orange-600" />
-                  রিপোর্ট শর্টকাট
+                  {t('transactions.reportShortcutsTitle')}
                 </Label>
 
                 <div className="space-y-2 text-xs font-bold">
                   {[
-                    'পেমেন্ট সারাংশ রিপোর্ট',
-                    'কাস্টমার ভিত্তিক আদায় রিপোর্ট',
-                    'পেমেন্ট পদ্ধতি রিপোর্ট',
-                    'পেন্ডিং চেক রিপোর্ট',
-                    'বাউন্স চেক রিপোর্ট'
+                    t('transactions.reportPaymentSummary'),
+                    t('transactions.reportCustomerCollection'),
+                    t('transactions.reportPaymentMethod'),
+                    t('transactions.reportPendingCheque'),
+                    t('transactions.reportBouncedCheque')
                   ].map((report, idx) => (
                     <a 
                       key={idx}
@@ -2291,13 +2360,13 @@ function TransactionsContent() {
                 </div>
               </Card>
 
-              {/* CARD 3: দ্রষ্টব্য (NOTICE CARD) */}
+              {/* CARD 3: NOTICE CARD */}
               <Card className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 space-y-2 text-amber-900 text-xs">
                 <p className="font-bold flex items-center gap-1.5 text-amber-950">
-                  <Lightbulb className="w-4 h-4 text-amber-600" /> দ্রষ্টব্য
+                  <Lightbulb className="w-4 h-4 text-amber-600" /> {t('transactions.noticeTitle')}
                 </p>
                 <p className="text-[11px] font-medium text-amber-800">
-                  এখানে সর্বশেষ পেমেন্টগুলো দেখানো হচ্ছে। আরো বিস্তারিত দেখতে রিপোর্ট ব্যবহার করুন।
+                  {t('transactions.noticeText')}
                 </p>
               </Card>
 
@@ -2320,25 +2389,25 @@ function TransactionsContent() {
                   className="rounded-md h-9 px-3 border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs flex items-center gap-1.5"
                 >
                   <ArrowLeft className="w-4 h-4 text-slate-600" />
-                  <span>তালিকায় ফিরে যান</span>
+                  <span>{t('transactions.backToList')}</span>
                 </Button>
 
                 <div className="flex items-center gap-3">
                   <h1 className="text-xl font-black text-slate-900 tracking-tight">
                     {editingTransactionId
-                      ? (paymentType === 'income' ? 'পেমেন্ট গ্রহণ সম্পাদনা' : 'পেমেন্ট প্রদান সম্পাদনা')
-                      : (paymentType === 'income' ? 'নতুন পেমেন্ট গ্রহণ এন্ট্রি' : 'নতুন পেমেন্ট প্রদান এন্ট্রি')}
+                      ? (paymentType === 'income' ? t('transactions.formEditIncomeTitle') : t('transactions.formEditExpenseTitle'))
+                      : (paymentType === 'income' ? t('transactions.formNewIncomeTitle') : t('transactions.formNewExpenseTitle'))}
                   </h1>
                   
                   {/* PAYMENT ID BADGE */}
                   <span className="px-3 py-1 bg-amber-50 border border-amber-200 text-amber-800 rounded-md text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                     <FileText className="w-3.5 h-3.5 text-amber-600" />
-                    আইডি: {toBengaliDigits(autoPaymentId)}
+                    {t('transactions.formIdBadge', { id: formatDigits(autoPaymentId) })}
                   </span>
 
                   {/* STATUS BADGE */}
                   <span className="px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-md text-xs font-bold">
-                    {editingTransactionId ? 'সম্পাদনা মোড' : 'নতুন খসড়া'}
+                    {editingTransactionId ? t('transactions.modeEditBadge') : t('transactions.modeDraftBadge')}
                   </span>
                 </div>
               </div>
@@ -2351,13 +2420,13 @@ function TransactionsContent() {
                   variant="outline"
                   className="rounded-md h-9 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 font-bold text-xs"
                 >
-                  <Printer className="w-4 h-4 mr-1.5 text-blue-600" /> রসিদ প্রি-ভিউ
+                  <Printer className="w-4 h-4 mr-1.5 text-blue-600" /> {t('transactions.receiptPreviewBtn')}
                 </Button>
                 <button
                   type="button"
                   onClick={() => setIsAddOpen(false)}
                   className="text-slate-400 hover:text-slate-600 p-1.5 rounded-md hover:bg-slate-100 transition-colors ml-2"
-                  title="বন্ধ করুন"
+                  title={t('transactions.closeTitle')}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -2380,25 +2449,25 @@ function TransactionsContent() {
                             {paymentType === 'income' ? (
                               <>
                                 <User className="w-4 h-4 text-blue-600" />
-                                <span>কাস্টমার তথ্য</span>
+                                <span>{t('transactions.customerInfoTitle')}</span>
                               </>
                             ) : expensePartyType === 'engineer' ? (
                               <>
                                 <HardHat className="w-4 h-4 text-amber-600" />
-                                <span>ইঞ্জিনিয়ার তথ্য</span>
+                                <span>{t('transactions.engineerInfoTitle')}</span>
                               </>
                             ) : (
                               <>
                                 <Building2 className="w-4 h-4 text-blue-600" />
-                                <span>সাপ্লায়ার তথ্য</span>
+                                <span>{t('transactions.supplierInfoTitle')}</span>
                               </>
                             )}
                           </Label>
 
-                          {/* Party Type Toggle for Expense (পেমেন্ট প্রদান) */}
+                          {/* Party Type Toggle for Expense */}
                           {paymentType === 'expense' && (
                             <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-lg border border-slate-200/80">
-                              <span className="text-[11px] font-bold text-slate-500 px-1.5 hidden sm:inline">প্রাপক:</span>
+                              <span className="text-[11px] font-bold text-slate-500 px-1.5 hidden sm:inline">{t('transactions.recipientLabel')}</span>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2418,7 +2487,7 @@ function TransactionsContent() {
                                 )}
                               >
                                 <Building2 className="w-3.5 h-3.5" />
-                                <span>🏢 সরবরাহকারী (Supplier)</span>
+                                <span>{t('transactions.recipientSupplierBtn')}</span>
                               </button>
 
                               <button
@@ -2440,7 +2509,7 @@ function TransactionsContent() {
                                 )}
                               >
                                 <HardHat className="w-3.5 h-3.5" />
-                                <span>👷 ইঞ্জিনিয়ার (Engineer)</span>
+                                <span>{t('transactions.recipientEngineerBtn')}</span>
                               </button>
                             </div>
                           )}
@@ -2452,10 +2521,10 @@ function TransactionsContent() {
                           <div className="sm:col-span-5 space-y-1.5">
                             <Label className="text-xs font-bold text-slate-600">
                               {paymentType === 'income' 
-                                ? 'কাস্টমার নির্বাচন করুন (সার্চ করুন) *' 
+                                ? t('transactions.selectCustomerLabel') 
                                 : expensePartyType === 'engineer'
-                                  ? 'ইঞ্জিনিয়ার নির্বাচন করুন (সার্চ করুন) *'
-                                  : 'সাপ্লায়ার নির্বাচন করুন (সার্চ করুন) *'}
+                                  ? t('transactions.selectEngineerLabel')
+                                  : t('transactions.selectSupplierLabel')}
                             </Label>
                             {paymentType === 'income' ? (
                               <CustomerSearchSelect
@@ -2464,7 +2533,7 @@ function TransactionsContent() {
                                 onSelectCustomer={(cust) => {
                                   handleSelectParty(cust ? cust.id : '');
                                 }}
-                                placeholder="কাস্টমারের নাম বা ফোন নম্বর দিয়ে খুঁজুন..."
+                                placeholder={t('transactions.searchCustomerPlaceholder')}
                               />
                             ) : expensePartyType === 'engineer' ? (
                               <SupplierSearchSelect
@@ -2473,7 +2542,7 @@ function TransactionsContent() {
                                 onSelectSupplier={(eng) => {
                                   handleSelectParty(eng ? eng.id : '');
                                 }}
-                                placeholder="ইঞ্জিনিয়ারের নাম বা মোবাইল নম্বর দিয়ে খুঁজুন..."
+                                placeholder={t('transactions.searchEngineerPlaceholder')}
                               />
                             ) : (
                               <SupplierSearchSelect
@@ -2482,7 +2551,7 @@ function TransactionsContent() {
                                 onSelectSupplier={(supp) => {
                                   handleSelectParty(supp ? supp.id : '');
                                 }}
-                                placeholder="সাপ্লায়ারের নাম বা ফোন নম্বর দিয়ে খুঁজুন..."
+                                placeholder={t('transactions.searchSupplierPlaceholder')}
                               />
                             )}
                           </div>
@@ -2491,10 +2560,10 @@ function TransactionsContent() {
                           <div className="sm:col-span-3 space-y-1">
                             <Label className="text-xs font-bold text-slate-500">
                               {paymentType === 'income' 
-                                ? 'কাস্টমার নাম' 
+                                ? t('transactions.customerNameLabel') 
                                 : expensePartyType === 'engineer'
-                                  ? 'ইঞ্জিনিয়ার নাম'
-                                  : 'সাপ্লায়ার নাম'}
+                                  ? t('transactions.engineerNameLabel')
+                                  : t('transactions.supplierNameLabel')}
                             </Label>
                             <p className="text-sm font-black text-slate-900 pt-1.5">
                               {selectedParty?.name || '—'}
@@ -2503,9 +2572,9 @@ function TransactionsContent() {
 
                           {/* Mobile Number */}
                           <div className="sm:col-span-2 space-y-1">
-                            <Label className="text-xs font-bold text-slate-500">মোবাইল নম্বর</Label>
+                            <Label className="text-xs font-bold text-slate-500">{t('transactions.mobileNumberLabel')}</Label>
                             <p className="text-sm font-bold text-slate-700 font-mono pt-1.5">
-                              {toBengaliDigits(selectedParty?.phone || '—')}
+                              {formatDigits(selectedParty?.phone || '—')}
                             </p>
                           </div>
 
@@ -2513,10 +2582,10 @@ function TransactionsContent() {
                           <div className="sm:col-span-2 space-y-1 text-right">
                             <Label className="text-xs font-bold text-slate-500">
                               {expensePartyType === 'engineer' 
-                                ? 'মোট পাওনা কমিশন' 
+                                ? t('transactions.totalDueCommissionLabel') 
                                 : (selectedParty?.advanceBalance && selectedParty.advanceBalance > 0)
-                                  ? 'অগ্রিম জমা'
-                                  : 'বকেয়া পরিমাণ'}
+                                  ? t('transactions.advanceBalanceLabel')
+                                  : t('transactions.dueAmountLabel')}
                             </Label>
                             <p className={cn(
                               "text-base font-black pt-1",
@@ -2528,7 +2597,7 @@ function TransactionsContent() {
                                     ? "text-rose-600 font-black" 
                                     : "text-slate-600 font-black"
                             )}>
-                              ৳ {toBengaliDigits(((selectedParty?.advanceBalance && selectedParty.advanceBalance > 0) ? selectedParty.advanceBalance : (selectedParty?.totalDue || 0)).toLocaleString('bn-BD'))}
+                              ৳ {formatDigits(((selectedParty?.advanceBalance && selectedParty.advanceBalance > 0) ? selectedParty.advanceBalance : (selectedParty?.totalDue || 0)).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
                             </p>
                           </div>
 
@@ -2538,7 +2607,7 @@ function TransactionsContent() {
                               <Label className="text-xs font-bold text-slate-600 flex items-center justify-between">
                                 <span className="flex items-center gap-1.5">
                                   <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                                  সাইট (ঐচ্ছিক)
+                                  {t('transactions.siteOptionalLabel')}
                                 </span>
                                 {selectedSiteName && (
                                   <button
@@ -2546,7 +2615,7 @@ function TransactionsContent() {
                                     onClick={() => setSelectedSiteName('')}
                                     className="text-[10px] text-rose-500 hover:underline font-normal cursor-pointer"
                                   >
-                                    মুছুন
+                                    {t('transactions.clearBtn')}
                                   </button>
                                 )}
                               </Label>
@@ -2556,10 +2625,12 @@ function TransactionsContent() {
                                   onValueChange={(val: string | null) => setSelectedSiteName(val === 'none' ? '' : (val || ''))}
                                 >
                                   <SelectTrigger className="rounded-md h-10 bg-slate-50/50 border-slate-200 font-bold text-xs">
-                                    <SelectValue placeholder="সাইট নির্বাচন করুন..." />
+                                    <SelectValue placeholder={t('transactions.selectSitePlaceholder')}>
+                                      {selectedSiteName || t('transactions.noSpecificSiteOpt')}
+                                    </SelectValue>
                                   </SelectTrigger>
                                   <SelectContent className="font-bengali text-xs font-bold max-h-60 z-[99999]">
-                                    <SelectItem value="none">কোনো নির্দিষ্ট সাইট নয় (সাধারণ জমা)</SelectItem>
+                                    <SelectItem value="none">{t('transactions.noSpecificSiteOpt')}</SelectItem>
                                     {customerSites.map(s => (
                                       <SelectItem key={s.id || s.name} value={s.name}>
                                         📍 {s.name} {s.address ? `(${s.address})` : ''}
@@ -2571,7 +2642,7 @@ function TransactionsContent() {
                                 <Input
                                   value={selectedSiteName}
                                   onChange={e => setSelectedSiteName(e.target.value)}
-                                  placeholder="সাইটের নাম লিখুন (যদি থাকে)..."
+                                  placeholder={t('transactions.enterSitePlaceholder')}
                                   className="rounded-md h-10 bg-slate-50/50 border-slate-200 font-bold text-xs font-bengali"
                                 />
                               )}
@@ -2587,7 +2658,7 @@ function TransactionsContent() {
                       <CardContent className="p-5 space-y-4">
                         <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-2">
                           <CreditCard className="w-4 h-4 text-blue-600" />
-                          পেমেন্ট এন্ট্রি বিবরণ
+                          {t('transactions.paymentEntryDetailsTitle')}
                         </Label>
 
                         <div className="space-y-3 pt-1 font-bengali">
@@ -2595,10 +2666,10 @@ function TransactionsContent() {
                             
                             {/* Payment Date */}
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-bold text-slate-600">পেমেন্ট তারিখ *</Label>
+                              <Label className="text-[11px] font-bold text-slate-600">{t('transactions.paymentDateLabel')}</Label>
                               <Input 
                                 type="text"
-                                value={paymentDate || toBengaliDigits(format(new Date(), 'dd/MM/yyyy'))}
+                                value={paymentDate || formatDigits(format(new Date(), 'dd/MM/yyyy'))}
                                 onChange={e => setPaymentDate(e.target.value)}
                                 className="rounded-md h-10 bg-slate-50 border-slate-200 text-xs font-bold font-bengali"
                               />
@@ -2606,28 +2677,28 @@ function TransactionsContent() {
 
                             {/* Payment Method */}
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-bold text-slate-600">পেমেন্ট মাধ্যম *</Label>
+                              <Label className="text-[11px] font-bold text-slate-600">{t('transactions.paymentMethodLabel')}</Label>
                               <Select 
                                 value={paymentType === 'expense' && paymentMethod === 'Split' ? 'Cash' : paymentMethod} 
                                 onValueChange={(val: string | null) => setPaymentMethod(val || 'Cash')}
                               >
                                 <SelectTrigger className="rounded-md h-10 bg-slate-50 border-slate-200 text-xs font-bold font-bengali">
                                   <SelectValue>
-                                    {(paymentType === 'expense' && paymentMethod === 'Split' ? 'Cash' : paymentMethod) === 'Cash' ? '💵 নগদ (Cash)' :
-                                     paymentMethod === 'Split' ? '💵+📄 নগদ ও চেক (স্প্লিট পেমেন্ট)' :
-                                     paymentMethod === 'Cheque' || paymentMethod === 'Check' ? '📄 চেক (Cheque)' :
-                                     paymentMethod === 'Bank' ? '🏦 ব্যাংক ট্রান্সফার' :
-                                     paymentMethod === 'BankToBank' ? '🔄 ব্যাংক-টু-ব্যাংক' : '💵 নগদ (Cash)'}
+                                    {(paymentType === 'expense' && paymentMethod === 'Split' ? 'Cash' : paymentMethod) === 'Cash' ? t('transactions.pmCash') :
+                                     paymentMethod === 'Split' ? t('transactions.pmSplit') :
+                                     paymentMethod === 'Cheque' || paymentMethod === 'Check' ? t('transactions.pmCheque') :
+                                     paymentMethod === 'Bank' ? t('transactions.pmBank') :
+                                     paymentMethod === 'BankToBank' ? t('transactions.pmBankToBank') : t('transactions.pmCash')}
                                   </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent className="font-bengali text-xs font-bold z-[99999]">
-                                  <SelectItem value="Cash">💵 নগদ (Cash)</SelectItem>
+                                  <SelectItem value="Cash">{t('transactions.pmCash')}</SelectItem>
                                   {paymentType === 'income' && (
-                                    <SelectItem value="Split">💵+📄 নগদ ও চেক (স্প্লিট পেমেন্ট)</SelectItem>
+                                    <SelectItem value="Split">{t('transactions.pmSplit')}</SelectItem>
                                   )}
-                                  <SelectItem value="Cheque">📄 চেক (Cheque)</SelectItem>
-                                  <SelectItem value="Bank">🏦 ব্যাংক ট্রান্সফার</SelectItem>
-                                  <SelectItem value="BankToBank">🔄 ব্যাংক-টু-ব্যাংক</SelectItem>
+                                  <SelectItem value="Cheque">{t('transactions.pmCheque')}</SelectItem>
+                                  <SelectItem value="Bank">{t('transactions.pmBank')}</SelectItem>
+                                  <SelectItem value="BankToBank">{t('transactions.pmBankToBank')}</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
@@ -2635,7 +2706,7 @@ function TransactionsContent() {
                             {paymentMethod === 'Split' ? (
                               <>
                                 <div className="space-y-1">
-                                  <Label className="text-[11px] font-bold text-slate-700">নগদ জমার পরিমাণ (৳)</Label>
+                                  <Label className="text-[11px] font-bold text-slate-700">{t('transactions.cashPaidLabel')}</Label>
                                   <Input 
                                     type="number"
                                     value={cashPaidAmount || ''}
@@ -2644,12 +2715,12 @@ function TransactionsContent() {
                                       setCashPaidAmount(val);
                                       setPaidAmount(val + chequePaidAmount);
                                     }}
-                                    placeholder="০"
+                                    placeholder={t('transactions.zeroPlaceholder')}
                                     className="rounded-md h-10 bg-emerald-50/70 border-emerald-300 text-xs font-black text-emerald-700 font-bengali"
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-[11px] font-bold text-slate-700">চেক জমার পরিমাণ (৳)</Label>
+                                  <Label className="text-[11px] font-bold text-slate-700">{t('transactions.chequePaidLabel')}</Label>
                                   <Input 
                                     type="number"
                                     value={chequePaidAmount || ''}
@@ -2658,7 +2729,7 @@ function TransactionsContent() {
                                       setChequePaidAmount(val);
                                       setPaidAmount(cashPaidAmount + val);
                                     }}
-                                    placeholder="০"
+                                    placeholder={t('transactions.zeroPlaceholder')}
                                     className="rounded-md h-10 bg-purple-50/70 border-purple-300 text-xs font-black text-purple-700 font-bengali"
                                   />
                                 </div>
@@ -2666,7 +2737,7 @@ function TransactionsContent() {
                             ) : (
                               <div className="space-y-1">
                                 <Label className="text-[11px] font-bold text-slate-600">
-                                  {paymentType === 'income' ? 'পরিশোধিত জমার পরিমাণ (৳) *' : 'পরিশোধিত প্রদেয় পরিমাণ (৳) *'}
+                                  {paymentType === 'income' ? t('transactions.paidIncomeLabel') : t('transactions.paidExpenseLabel')}
                                 </Label>
                                 <Input 
                                   type="number"
@@ -2677,7 +2748,7 @@ function TransactionsContent() {
                                     if (paymentMethod === 'Cash') setCashPaidAmount(val);
                                     if (paymentMethod === 'Cheque' || paymentMethod === 'Check') setChequePaidAmount(val);
                                   }}
-                                  placeholder="০.০০"
+                                  placeholder={t('transactions.pricePlaceholder')}
                                   className="rounded-md h-10 bg-emerald-50/60 border-emerald-200 text-xs font-black text-emerald-600 font-bengali"
                                 />
                               </div>
@@ -2696,21 +2767,33 @@ function TransactionsContent() {
                               <div className="space-y-0.5">
                                 {partyExistingAdvance > 0 ? (
                                   <p>
-                                    গ্রাহকের পূর্বে <strong>৳ {toBengaliDigits(partyExistingAdvance.toLocaleString('bn-BD'))}</strong> অগ্রিম জমা ছিল। বর্তমান <strong>৳ {toBengaliDigits(paidAmount.toLocaleString('bn-BD'))}</strong> জমা হয়ে মোট অগ্রিম হবে <span className="text-emerald-700 font-black">৳ {toBengaliDigits(newCalculatedAdvance.toLocaleString('bn-BD'))}</span>।
+                                    {t('transactions.advExistingMsg', {
+                                      prevAdv: formatDigits(partyExistingAdvance.toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                      paid: formatDigits(paidAmount.toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                      newAdv: formatDigits(newCalculatedAdvance.toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                    })}
                                   </p>
                                 ) : partyDue > 0 ? (
                                   paidAmount > partyDue ? (
                                     <p>
-                                      বকেয়া <strong>৳ {toBengaliDigits(partyDue.toLocaleString('bn-BD'))}</strong> সম্পূর্ণ পরিশোধ হয়ে অতিরিক্ত <span className="text-emerald-700 font-black">৳ {toBengaliDigits(newCalculatedAdvance.toLocaleString('bn-BD'))}</span> অগ্রিম জমা (Advance) হিসেবে গণ্য হবে।
+                                      {t('transactions.advOverpayMsg', {
+                                        due: formatDigits(partyDue.toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                        newAdv: formatDigits(newCalculatedAdvance.toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                      })}
                                     </p>
                                   ) : (
                                     <p>
-                                      বকেয়া থেকে <strong>৳ {toBengaliDigits(paidAmount.toLocaleString('bn-BD'))}</strong> সমন্বয় হবে। অবশিষ্ট বকেয়া থাকবে <span className="text-rose-600 font-black">৳ {toBengaliDigits(newCalculatedDue.toLocaleString('bn-BD'))}</span>।
+                                      {t('transactions.advPartialMsg', {
+                                        paid: formatDigits(paidAmount.toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                        remDue: formatDigits(newCalculatedDue.toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                      })}
                                     </p>
                                   )
                                 ) : (
                                   <p>
-                                    গ্রাহকের কোনো বকেয়া নেই। পুরো <span className="text-emerald-700 font-black">৳ {toBengaliDigits(paidAmount.toLocaleString('bn-BD'))}</span> টাকা অগ্রিম জমা (Advance) হিসেবে গণ্য হবে।
+                                    {t('transactions.advNoDueMsg', {
+                                      paid: formatDigits(paidAmount.toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                    })}
                                   </p>
                                 )}
                               </div>
@@ -2720,18 +2803,18 @@ function TransactionsContent() {
                           {/* Extra Row: Discount, Reference, Note */}
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-bold text-slate-600">ছাড় / অ্যাডজাস্টমেন্ট (ঐচ্ছিক)</Label>
+                              <Label className="text-[11px] font-bold text-slate-600">{t('transactions.discountAdjLabel')}</Label>
                               <Input 
                                 type="number"
                                 value={discountAmount || ''}
                                 onChange={e => setDiscountAmount(parseFloat(e.target.value) || 0)}
-                                placeholder="০"
+                                placeholder={t('transactions.zeroPlaceholder')}
                                 className="rounded-md h-10 bg-slate-50 border-slate-200 text-xs font-bold font-bengali"
                               />
                             </div>
 
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-bold text-slate-600">রেফারেন্স নং (ঐচ্ছিক)</Label>
+                              <Label className="text-[11px] font-bold text-slate-600">{t('transactions.refNoOptionalLabel')}</Label>
                               <Input 
                                 value={referenceNo}
                                 onChange={e => setReferenceNo(e.target.value)}
@@ -2741,11 +2824,11 @@ function TransactionsContent() {
                             </div>
 
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-bold text-slate-600">নোট (ঐচ্ছিক)</Label>
+                              <Label className="text-[11px] font-bold text-slate-600">{t('transactions.noteOptionalLabel')}</Label>
                               <Input 
                                 value={paymentNote}
                                 onChange={e => setPaymentNote(e.target.value)}
-                                placeholder="পেমেন্টের বিস্তারিত নোট..."
+                                placeholder={t('transactions.paymentNotePlaceholder')}
                                 className="rounded-md h-10 bg-slate-50 border-slate-200 text-xs font-medium font-bengali"
                               />
                             </div>
@@ -2755,14 +2838,14 @@ function TransactionsContent() {
                           {paymentMethod === 'Bank' && (
                             <div className="p-3.5 bg-blue-50/60 border border-blue-100 rounded-md space-y-2 font-bengali text-xs animate-in fade-in-0">
                               <p className="font-bold text-blue-900 flex items-center gap-1">
-                                🏦 ব্যাংক ট্রান্সফার তথ্য
+                                {t('transactions.bankTransferInfoTitle')}
                               </p>
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div>
                                   <Label className="text-[10px] font-bold text-slate-600">
                                     {paymentType === 'income' 
-                                      ? 'দোকানের ব্যাংক অ্যাকাউন্ট নির্বাচন করুন *' 
-                                      : 'প্রাপক / সাপ্লায়ারের ব্যাংক ও অ্যাকাউন্ট নম্বর *'}
+                                      ? t('transactions.selectShopBankRequiredLabel') 
+                                      : t('transactions.recipientBankRequiredLabel')}
                                   </Label>
                                   {paymentType === 'income' ? (
                                     <Select 
@@ -2774,7 +2857,9 @@ function TransactionsContent() {
                                       }}
                                     >
                                       <SelectTrigger className="h-9 rounded-md bg-white text-xs font-bold border-blue-200">
-                                        <SelectValue placeholder="দোকানের ব্যাংক অ্যাকাউন্ট নির্বাচন করুন..." />
+                                        <SelectValue placeholder={t('transactions.selectShopBankPlaceholder')}>
+                                          {availableBankOptions.find(b => b.value === (selectedShopBank || bankName || availableBankOptions[0]?.value))?.label || (selectedShopBank || bankName || t('transactions.selectShopBankPlaceholder'))}
+                                        </SelectValue>
                                       </SelectTrigger>
                                       <SelectContent className="font-bengali text-xs font-bold z-[99999]">
                                         {availableBankOptions.map((b) => (
@@ -2786,7 +2871,7 @@ function TransactionsContent() {
                                     </Select>
                                   ) : (
                                     <Input 
-                                      placeholder="প্রাপক ব্যাংক নাম, শাখা ও অ্যাকাউন্ট নং" 
+                                      placeholder={t('transactions.recipientBankPlaceholder')} 
                                       value={bankName} 
                                       onChange={e => {
                                         setBankName(e.target.value);
@@ -2797,7 +2882,7 @@ function TransactionsContent() {
                                   )}
                                 </div>
                                 <div>
-                                  <Label className="text-[10px] font-bold text-slate-600">ট্রানজেকশন / রেফারেন্স আইডি (ঐচ্ছিক)</Label>
+                                  <Label className="text-[10px] font-bold text-slate-600">{t('transactions.txnRefOptionalLabel')}</Label>
                                   <Input 
                                     placeholder="TXN-123456" 
                                     value={transactionRef} 
@@ -2813,27 +2898,42 @@ function TransactionsContent() {
                           {paymentMethod === 'BankToBank' && (
                             <div className="p-3.5 bg-indigo-50/60 border border-indigo-100 rounded-md space-y-3 font-bengali text-xs animate-in fade-in-0">
                               <p className="font-bold text-indigo-900 flex items-center gap-1">
-                                🔄 ব্যাংক-টু-ব্যাংক ট্রান্সফার বিস্তারিত
+                                {t('transactions.b2bDetailsTitle')}
                               </p>
                               
                               <div className="space-y-1">
                                 <Label className="text-[10px] font-bold text-indigo-950 block">
-                                  ১. গ্রহীতার ব্যাংক অ্যাকাউন্ট (দোকানের সেভ করা অ্যাকাউন্ট)
+                                  {t('transactions.b2bReceiverShopBankLabel')}
                                 </Label>
                                 <Select value={selectedShopBank} onValueChange={(val: string | null) => setSelectedShopBank(val || '')}>
                                   <SelectTrigger className="h-9 rounded-md bg-white text-xs font-bold border-indigo-200">
-                                    <SelectValue />
+                                    <SelectValue placeholder={t('transactions.selectShopBankPlaceholder')}>
+                                      {(() => {
+                                        const matched = banks.find(b => `${b.name} (${b.accNo})` === selectedShopBank);
+                                        return matched
+                                          ? t('transactions.bankBalanceOption', {
+                                              name: matched.name,
+                                              accNo: formatDigits(matched.accNo || ''),
+                                              balance: formatDigits(Number(matched.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                            })
+                                          : (selectedShopBank || t('transactions.selectShopBankPlaceholder'));
+                                      })()}
+                                    </SelectValue>
                                   </SelectTrigger>
                                   <SelectContent className="font-bengali text-xs font-bold z-[99999]">
                                     {banks.length > 0 ? (
                                       banks.map(b => (
                                         <SelectItem key={b.id} value={`${b.name} (${b.accNo})`}>
-                                          {b.name} - {b.accNo} (ব্যালেন্স: ৳ {Number(b.balance || 0).toLocaleString('bn-BD')})
+                                          {t('transactions.bankBalanceOption', {
+                                            name: b.name,
+                                            accNo: formatDigits(b.accNo || ''),
+                                            balance: formatDigits(Number(b.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                          })}
                                         </SelectItem>
                                       ))
                                     ) : (
                                       <SelectItem value="none" disabled>
-                                        ⚠️ কোনো ব্যাংক যুক্ত নেই (আগে ব্যাংক যোগ করুন)
+                                        {t('transactions.noBanksAdded')}
                                       </SelectItem>
                                     )}
                                   </SelectContent>
@@ -2842,29 +2942,29 @@ function TransactionsContent() {
 
                               <div className="space-y-2 pt-2 border-t border-indigo-100">
                                 <Label className="text-[10px] font-bold text-slate-700 block">
-                                  ২. প্রেরকের ব্যাংক তথ্য
+                                  {t('transactions.b2bSenderBankHeading')}
                                 </Label>
                                 <div className="grid grid-cols-2 gap-2">
                                   <div>
-                                    <Label className="text-[10px] font-bold text-slate-600">প্রেরক ব্যাংকের নাম</Label>
+                                    <Label className="text-[10px] font-bold text-slate-600">{t('transactions.senderBankNameLabel')}</Label>
                                     <Input 
-                                      placeholder="ইবিএল / প্রাইম ব্যাংক / ব্যাংকের নাম" 
+                                      placeholder={t('transactions.senderBankNamePlaceholder')} 
                                       value={senderBankName} 
                                       onChange={e => setSenderBankName(e.target.value)}
                                       className="h-9 rounded-md bg-white text-xs font-bengali"
                                     />
                                   </div>
                                   <div>
-                                    <Label className="text-[10px] font-bold text-slate-600">প্রেরকের অ্যাকাউন্ট নং / নাম</Label>
+                                    <Label className="text-[10px] font-bold text-slate-600">{t('transactions.senderAccNoLabel')}</Label>
                                     <Input 
-                                      placeholder="A/C No or Name" 
+                                      placeholder={t('transactions.accNoPlaceholder')} 
                                       value={senderAccountNo} 
                                       onChange={e => setSenderAccountNo(e.target.value)}
                                       className="h-9 rounded-md bg-white text-xs font-mono"
                                     />
                                   </div>
                                   <div className="col-span-2">
-                                    <Label className="text-[10px] font-bold text-slate-600">ট্রানজেকশন / রেফারেন্স আইডি</Label>
+                                    <Label className="text-[10px] font-bold text-slate-600">{t('transactions.txnRefLabel')}</Label>
                                     <Input 
                                       placeholder="Txn ID / Ref No" 
                                       value={senderTxnRef} 
@@ -2881,13 +2981,13 @@ function TransactionsContent() {
                           {(paymentMethod === 'Cheque' || paymentMethod === 'Check' || paymentMethod === 'Split' || chequePaidAmount > 0) && (
                             <div className="p-3.5 bg-purple-50/80 border border-purple-200 rounded-md space-y-2.5 font-bengali text-xs animate-in fade-in-0 shadow-2xs">
                               <p className="font-bold text-purple-900 flex items-center gap-1.5">
-                                📄 চেকের বিবরণ {paymentType === 'expense' ? '(দোকানের ব্যাংক একাউন্ট নির্বাচন করুন)' : '(কাস্টমারের চেকের তথ্য)'}
+                                {paymentType === 'expense' ? t('transactions.chequeDetailsExpenseTitle') : t('transactions.chequeDetailsIncomeTitle')}
                               </p>
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                 <div>
                                   {paymentType === 'expense' ? (
                                     <>
-                                      <Label className="text-[10px] font-bold text-purple-900">দোকানের ব্যাংক অ্যাকাউন্ট</Label>
+                                      <Label className="text-[10px] font-bold text-purple-900">{t('transactions.shopBankAccountLabel')}</Label>
                                       <Select 
                                         value={bankName || selectedShopBank} 
                                         onValueChange={(val: string | null) => {
@@ -2896,18 +2996,34 @@ function TransactionsContent() {
                                         }}
                                       >
                                         <SelectTrigger className="h-9 rounded-md bg-white text-xs font-bold border-purple-200">
-                                          <SelectValue placeholder="দোকানের ব্যাংক নির্বাচন করুন" />
+                                          <SelectValue placeholder={t('transactions.selectShopBankShortPlaceholder')}>
+                                            {(() => {
+                                              const val = bankName || selectedShopBank;
+                                              const matched = banks.find(b => `${b.name} (${b.accNo})` === val);
+                                              return matched
+                                                ? t('transactions.bankBalanceOption', {
+                                                    name: matched.name,
+                                                    accNo: formatDigits(matched.accNo || ''),
+                                                    balance: formatDigits(Number(matched.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                                  })
+                                                : (val || t('transactions.selectShopBankShortPlaceholder'));
+                                            })()}
+                                          </SelectValue>
                                         </SelectTrigger>
                                         <SelectContent className="font-bengali text-xs font-bold">
                                           {banks.length > 0 ? (
                                             banks.map(b => (
                                               <SelectItem key={b.id} value={`${b.name} (${b.accNo})`}>
-                                                {b.name} - {b.accNo} (ব্যালেন্স: ৳ {Number(b.balance || 0).toLocaleString('bn-BD')})
+                                                {t('transactions.bankBalanceOption', {
+                                                  name: b.name,
+                                                  accNo: formatDigits(b.accNo || ''),
+                                                  balance: formatDigits(Number(b.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                                                })}
                                               </SelectItem>
                                             ))
                                           ) : (
                                             <SelectItem value="none" disabled>
-                                              ⚠️ কোনো ব্যাংক যুক্ত নেই (আগে ব্যাংক যোগ করুন)
+                                              {t('transactions.noBanksAdded')}
                                             </SelectItem>
                                           )}
                                         </SelectContent>
@@ -2915,9 +3031,9 @@ function TransactionsContent() {
                                     </>
                                   ) : (
                                     <>
-                                      <Label className="text-[10px] font-bold text-purple-900">কাস্টমারের ব্যাংকের নাম</Label>
+                                      <Label className="text-[10px] font-bold text-purple-900">{t('transactions.customerBankNameLabel')}</Label>
                                       <Input 
-                                        placeholder="সোনালী ব্যাংক / ডাচ-বাংলা / ব্যাংকের নাম" 
+                                        placeholder={t('transactions.customerBankPlaceholder')} 
                                         value={bankName} 
                                         onChange={e => setBankName(e.target.value)}
                                         className="h-9 rounded-md bg-white text-xs font-bengali"
@@ -2926,7 +3042,7 @@ function TransactionsContent() {
                                   )}
                                 </div>
                                 <div>
-                                  <Label className="text-[10px] font-bold text-purple-900">চেক নম্বর</Label>
+                                  <Label className="text-[10px] font-bold text-purple-900">{t('transactions.chequeNoLabel')}</Label>
                                   <Input 
                                     placeholder="CQ-10023" 
                                     value={chequeNo} 
@@ -2935,10 +3051,10 @@ function TransactionsContent() {
                                   />
                                 </div>
                                 <div>
-                                  <Label className="text-[10px] font-bold text-purple-900">চেকের তারিখ</Label>
+                                  <Label className="text-[10px] font-bold text-purple-900">{t('transactions.chequeDateLabel')}</Label>
                                   <Input 
                                     type="text" 
-                                    value={chequeDate || toBengaliDigits(format(new Date(), 'dd/MM/yyyy'))} 
+                                    value={chequeDate || formatDigits(format(new Date(), 'dd/MM/yyyy'))} 
                                     onChange={e => setChequeDate(e.target.value)}
                                     className="h-9 rounded-md bg-white text-xs font-bengali font-bold"
                                   />
@@ -2956,14 +3072,14 @@ function TransactionsContent() {
                       <CardContent className="p-5 space-y-3">
                         <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-2">
                           <UploadCloud className="w-4 h-4 text-blue-600" />
-                          সংযুক্তি (ঐচ্ছিক)
+                          {t('transactions.attachmentsTitle')}
                         </Label>
 
                         {/* File Dropzone */}
                         <div className="border-2 border-dashed border-slate-200 hover:border-blue-400 transition-colors rounded-md p-6 text-center cursor-pointer bg-slate-50/50 hover:bg-slate-50">
                           <UploadCloud className="w-8 h-8 mx-auto text-blue-500 mb-2" />
-                          <p className="text-xs font-bold text-slate-700">ফাইল ড্রাপ করুন অথবা ক্লিক করে আপলোড করুন</p>
-                          <p className="text-[10px] text-slate-400 mt-1">সাপোর্টেড ফরম্যাট: JPG, PNG, PDF (সর্বোচ্চ 5MB)</p>
+                          <p className="text-xs font-bold text-slate-700">{t('transactions.dropzoneText')}</p>
+                          <p className="text-[10px] text-slate-400 mt-1">{t('transactions.dropzoneHint')}</p>
                         </div>
                       </CardContent>
                     </Card>
@@ -2977,7 +3093,7 @@ function TransactionsContent() {
                       <CardContent className="p-5 space-y-4">
                         <Label className="text-xs uppercase tracking-wider font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
                           <Receipt className="w-4 h-4 text-orange-600" />
-                          পেমেন্ট সারসংক্ষেপ
+                          {t('transactions.summaryTitle')}
                         </Label>
 
                         {/* Financial Summary Lines */}
@@ -2985,23 +3101,23 @@ function TransactionsContent() {
                           
                           <div className="flex justify-between py-1 border-b border-slate-100">
                             <span className="text-slate-500 font-semibold">
-                              {expensePartyType === 'engineer' ? 'পূর্বের পাওনা কমিশন' : (partyExistingAdvance > 0 ? 'পূর্বের অগ্রিম জমা' : 'পূর্বের মোট বকেয়া')}
+                              {expensePartyType === 'engineer' ? t('transactions.summaryPrevCommission') : (partyExistingAdvance > 0 ? t('transactions.summaryPrevAdvance') : t('transactions.summaryPrevDue'))}
                             </span>
                             <span className={cn("font-bold", partyExistingAdvance > 0 ? "text-emerald-700" : "text-slate-800")}>
-                              ৳ {toBengaliDigits((partyExistingAdvance > 0 ? partyExistingAdvance : partyDue).toLocaleString('bn-BD'))}
+                              ৳ {formatDigits((partyExistingAdvance > 0 ? partyExistingAdvance : partyDue).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
                             </span>
                           </div>
 
                           {safeDiscount > 0 && (
                             <div className="flex justify-between py-1 border-b border-slate-100 text-rose-600">
-                              <span className="font-semibold">ছাড় / ডিসকাউন্ট</span>
-                              <span className="font-bold">৳ {toBengaliDigits(safeDiscount.toLocaleString('bn-BD'))}</span>
+                              <span className="font-semibold">{t('transactions.summaryDiscount')}</span>
+                              <span className="font-bold">৳ {formatDigits(safeDiscount.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</span>
                             </div>
                           )}
 
                           <div className="flex justify-between py-1.5 border-b border-slate-100 bg-emerald-50/50 p-2 rounded-md">
-                            <span className="font-bold text-emerald-800">বর্তমান পেমেন্ট</span>
-                            <span className="font-black text-emerald-600 text-sm">৳ {toBengaliDigits((currentPaymentAmount || 0).toLocaleString('bn-BD'))}</span>
+                            <span className="font-bold text-emerald-800">{t('transactions.summaryCurrentPayment')}</span>
+                            <span className="font-black text-emerald-600 text-sm">৳ {formatDigits((currentPaymentAmount || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</span>
                           </div>
 
                           {/* Dashed Separator */}
@@ -3009,16 +3125,16 @@ function TransactionsContent() {
 
                           {newCalculatedAdvance > 0 ? (
                             <div className="space-y-1 bg-emerald-50/70 p-2.5 rounded-lg border border-emerald-200">
-                              <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-widest block">পরবর্তী অগ্রিম জমা (Advance)</span>
+                              <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-widest block">{t('transactions.summaryNextAdvance')}</span>
                               <span className="text-2xl font-black text-emerald-600 block">
-                                ৳ {toBengaliDigits(newCalculatedAdvance.toLocaleString('bn-BD'))}
+                                ৳ {formatDigits(newCalculatedAdvance.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
                               </span>
                             </div>
                           ) : (
                             <div className="space-y-1">
-                              <span className="text-[11px] font-bold text-rose-600 uppercase tracking-widest block">অবশিষ্ট বকেয়া</span>
+                              <span className="text-[11px] font-bold text-rose-600 uppercase tracking-widest block">{t('transactions.summaryRemainingDue')}</span>
                               <span className="text-2xl font-black text-rose-600 block">
-                                ৳ {toBengaliDigits((remainingDue || 0).toLocaleString('bn-BD'))}
+                                ৳ {formatDigits((remainingDue || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
                               </span>
                             </div>
                           )}
@@ -3029,7 +3145,7 @@ function TransactionsContent() {
                           
                           {selectedSiteName && (
                             <div className="flex justify-between items-center">
-                              <span className="text-slate-500 font-medium">সাইট</span>
+                              <span className="text-slate-500 font-medium">{t('transactions.summarySiteLabel')}</span>
                               <span className="px-2 py-0.5 bg-sky-50 text-sky-700 border border-sky-200 rounded font-bold text-[11px] flex items-center gap-1">
                                 <MapPin className="w-3 h-3" />
                                 {selectedSiteName}
@@ -3038,26 +3154,26 @@ function TransactionsContent() {
                           )}
 
                           <div className="flex justify-between items-center">
-                            <span className="text-slate-500 font-medium">পেমেন্ট পদ্ধতি</span>
+                            <span className="text-slate-500 font-medium">{t('transactions.summaryMethodLabel')}</span>
                             <span className="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-md font-bold text-[11px]">
-                              🏦 {paymentMethod === 'Cash' ? 'নগদ' : paymentMethod === 'Bank' ? 'ব্যাংক' : paymentMethod === 'Cheque' || paymentMethod === 'Check' ? 'চেক' : paymentMethod}
+                              🏦 {getMethodPlainLabel(paymentMethod)}
                             </span>
                           </div>
 
                           <div className="flex justify-between items-center">
-                            <span className="text-slate-500 font-medium">পেমেন্ট তারিখ</span>
-                            <span className="font-bold text-slate-700">{paymentDate || toBengaliDigits(format(new Date(), 'dd/MM/yyyy'))}</span>
+                            <span className="text-slate-500 font-medium">{t('transactions.summaryDateLabel')}</span>
+                            <span className="font-bold text-slate-700">{paymentDate || formatDigits(format(new Date(), 'dd/MM/yyyy'))}</span>
                           </div>
 
                           <div className="flex justify-between items-center">
-                            <span className="text-slate-500 font-medium">রেফারেন্স নং</span>
-                            <span className="font-mono font-bold text-slate-700">{toBengaliDigits(referenceNo || '—')}</span>
+                            <span className="text-slate-500 font-medium">{t('transactions.summaryRefLabel')}</span>
+                            <span className="font-mono font-bold text-slate-700">{formatDigits(referenceNo || '—')}</span>
                           </div>
 
                           <div className="flex justify-between items-center">
-                            <span className="text-slate-500 font-medium">স্ট্যাটাস</span>
+                            <span className="text-slate-500 font-medium">{t('transactions.summaryStatusLabel')}</span>
                             <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 rounded-md font-bold text-[10px]">
-                              নতুন খসড়া
+                              {editingTransactionId ? t('transactions.modeEditBadge') : t('transactions.modeDraftBadge')}
                             </span>
                           </div>
                         </div>
@@ -3066,8 +3182,8 @@ function TransactionsContent() {
                         <div className="p-3.5 bg-emerald-50/70 border border-emerald-100 rounded-md flex items-center gap-2.5 text-xs text-emerald-900 mt-2">
                           <ShieldCheck className="w-5 h-5 text-emerald-600 flex-shrink-0" />
                           <div>
-                            <p className="font-black text-emerald-950">নিরাপদ লেনদেন</p>
-                            <p className="text-[10px] text-emerald-700 font-semibold">এই পেমেন্টটি সংরক্ষিত ও নিরাপদে রাখা হবে।</p>
+                            <p className="font-black text-emerald-950">{t('transactions.secureTxnTitle')}</p>
+                            <p className="text-[10px] text-emerald-700 font-semibold">{t('transactions.secureTxnDesc')}</p>
                           </div>
                         </div>
 
@@ -3083,7 +3199,7 @@ function TransactionsContent() {
               <div className="bg-white border-t border-slate-300 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs font-bengali flex-shrink-0 rounded-b-md">
                 <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                   <Lightbulb className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                  <span>💡 তথ্য নিশ্চিত হয়ে সংরক্ষণ বাটন চাপুন। এটি লেনদেনের তালিকায় যুক্ত হবে।</span>
+                  <span>{t('transactions.footerVerifyTip')}</span>
                 </div>
 
                 <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -3093,14 +3209,14 @@ function TransactionsContent() {
                     onClick={() => setIsAddOpen(false)}
                     className="rounded-md h-10 px-5 text-xs font-bold text-slate-600 border-slate-300 hover:bg-slate-50"
                   >
-                    বাতিল করুন
+                    {t('transactions.cancelBtn')}
                   </Button>
 
                   <Button 
                     type="submit" 
                     className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-md h-10 px-6 text-xs font-black shadow-md shadow-emerald-600/20 active:scale-95 transition-all"
                   >
-                    💾 পেমেন্ট সংরক্ষণ করুন ✓
+                    {t('transactions.savePaymentBtn')}
                   </Button>
                 </div>
               </div>
@@ -3123,47 +3239,47 @@ function TransactionsContent() {
                     />
                     <div>
                       <h2 className="text-xl font-black text-slate-900">{shopName}</h2>
-                      <p className="text-xs text-slate-500">রড, সিমেন্ট ও বিল্ডিং সামগ্রী পাইকারী ও খুচরা সরবরাহ কেন্দ্র</p>
+                      <p className="text-xs text-slate-500">{t('transactions.receiptSubtitle')}</p>
                     </div>
                   </div>
                   <div className="text-right">
                     <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold block mb-1">
-                      টাকা প্রাপ্তি রসিদ (Money Receipt)
+                      {t('transactions.receiptBadge')}
                     </span>
-                    <p className="text-xs font-mono text-slate-500">আইডি: {toBengaliDigits(autoPaymentId)}</p>
+                    <p className="text-xs font-mono text-slate-500">{t('transactions.formIdBadge', { id: formatDigits(autoPaymentId) })}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 text-xs">
                   <div>
-                    <p className="text-slate-500 font-semibold">প্রদানকারী (কাস্টমার):</p>
+                    <p className="text-slate-500 font-semibold">{t('transactions.receiptPayerLabel')}</p>
                     <p className="font-black text-slate-900 text-sm">{selectedParty?.name || '—'}</p>
-                    <p className="text-slate-500">{toBengaliDigits(selectedParty?.phone || '—')}</p>
+                    <p className="text-slate-500">{formatDigits(selectedParty?.phone || '—')}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-slate-500 font-semibold">তারিখ &amp; মাধ্যম:</p>
-                    <p className="font-bold text-slate-800">{paymentDate || toBengaliDigits(format(new Date(), 'dd/MM/yyyy'))}</p>
-                    <p className="font-bold text-blue-700">{paymentMethod === 'Cash' ? 'নগদ' : paymentMethod === 'Bank' ? 'ব্যাংক' : 'চেক'} ({bankTxnType})</p>
+                    <p className="text-slate-500 font-semibold">{t('transactions.receiptDateMethodLabel')}</p>
+                    <p className="font-bold text-slate-800">{paymentDate || formatDigits(format(new Date(), 'dd/MM/yyyy'))}</p>
+                    <p className="font-bold text-blue-700">{getMethodPlainLabel(paymentMethod)} ({bankTxnType})</p>
                   </div>
                 </div>
 
                 <div className="p-4 bg-slate-50 rounded-xl text-center space-y-1 border border-slate-100">
-                  <p className="text-xs font-bold text-slate-500 uppercase">প্রাপ্তি পরিমাণ</p>
-                  <p className="text-3xl font-black text-emerald-600">৳ {toBengaliDigits((paidAmount || 0).toLocaleString('bn-BD'))}</p>
+                  <p className="text-xs font-bold text-slate-500 uppercase">{t('transactions.receiptReceivedAmount')}</p>
+                  <p className="text-3xl font-black text-emerald-600">৳ {formatDigits((paidAmount || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</p>
                 </div>
 
                 <div className="flex justify-between items-center pt-8 text-xs font-bold text-slate-500 border-t border-slate-100">
-                  <span>গ্রাহকের স্বাক্ষর</span>
-                  <span>ক্যাশিয়ারের স্বাক্ষর</span>
+                  <span>{t('transactions.receiptCustomerSign')}</span>
+                  <span>{t('transactions.receiptCashierSign')}</span>
                 </div>
               </div>
 
               <DialogFooter className="gap-2">
                 <Button variant="outline" onClick={() => setIsPrintMemoOpen(false)} className="rounded-xl font-bold text-xs">
-                  বন্ধ করুন
+                  {t('transactions.closeBtn')}
                 </Button>
                 <Button onClick={() => window.print()} className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs">
-                  <Printer className="w-4 h-4 mr-1.5" /> প্রিন্ট করুন
+                  <Printer className="w-4 h-4 mr-1.5" /> {t('transactions.printBtn')}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -3172,19 +3288,19 @@ function TransactionsContent() {
 
 
 
-        {/* ADD MONEY (টাকা যোগ) MODAL DIALOG */}
+        {/* ADD MONEY MODAL DIALOG */}
         <Dialog open={isAddMoneyOpen} onOpenChange={setIsAddMoneyOpen}>
           <DialogContent className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl font-bengali">
             <DialogHeader>
               <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-                <PlusCircle className="w-6 h-6 text-blue-600" /> টাকা যোগ করুন (Add Money)
+                <PlusCircle className="w-6 h-6 text-blue-600" /> {t('transactions.addMoneyTitle')}
               </DialogTitle>
             </DialogHeader>
 
             <div className="space-y-4 pt-2">
               {/* Category / Source */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-600">টাকা যোগের খাত / ধরন *</Label>
+                <Label className="text-xs font-bold text-slate-600">{t('transactions.addMoneyCategoryLabel')}</Label>
                 <Select
                   value={addMoneyCategory}
                   onValueChange={(val: string | null) => {
@@ -3197,13 +3313,18 @@ function TransactionsContent() {
                   }}
                 >
                   <SelectTrigger className="rounded-xl h-11 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                    <SelectValue />
+                    <SelectValue>
+                      {addMoneyCategory === 'ক্যাশে জমা (Add Cash)' ? t('transactions.addMoneyCatCash') :
+                       addMoneyCategory === 'ব্যাংক ডিপোজিট (Bank Deposit)' ? t('transactions.addMoneyCatBank') :
+                       addMoneyCategory === 'মালিকের মূলধন যোগ (Owner Capital)' ? t('transactions.addMoneyCatCapital') :
+                       addMoneyCategory === 'অন্যান্য আয় (Other Income)' ? t('transactions.addMoneyCatOther') : addMoneyCategory}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="font-bengali text-xs font-bold">
-                    <SelectItem value="ক্যাশে জমা (Add Cash)">ক্যাশে জমা (Add Cash)</SelectItem>
-                    <SelectItem value="ব্যাংক ডিপোজিট (Bank Deposit)">ব্যাংক ডিপোজিট (Bank Deposit)</SelectItem>
-                    <SelectItem value="মালিকের মূলধন যোগ (Owner Capital)">মালিকের মূলধন যোগ (Owner Capital)</SelectItem>
-                    <SelectItem value="অন্যান্য আয় (Other Income)">অন্যান্য আয় (Other Income)</SelectItem>
+                    <SelectItem value="ক্যাশে জমা (Add Cash)">{t('transactions.addMoneyCatCash')}</SelectItem>
+                    <SelectItem value="ব্যাংক ডিপোজিট (Bank Deposit)">{t('transactions.addMoneyCatBank')}</SelectItem>
+                    <SelectItem value="মালিকের মূলধন যোগ (Owner Capital)">{t('transactions.addMoneyCatCapital')}</SelectItem>
+                    <SelectItem value="অন্যান্য আয় (Other Income)">{t('transactions.addMoneyCatOther')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -3212,16 +3333,16 @@ function TransactionsContent() {
               {addMoneyCategory.includes('মূলধন') && (
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-slate-600">
-                    পার্টনার নির্বাচন করুন (কার মূলধন) *
+                    {t('transactions.selectPartnerLabel')}
                   </Label>
                   {partners.length === 0 ? (
                     <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800 flex items-center justify-between gap-2">
-                      <span>কোনো পার্টনার যোগ করা নেই।</span>
+                      <span>{t('transactions.noPartnersMsg')}</span>
                       <a
                         href="/settings"
                         className="text-indigo-700 font-bold underline hover:text-indigo-900 shrink-0"
                       >
-                        সেটিংস থেকে যোগ করুন ➔
+                        {t('transactions.addPartnerFromSettings')}
                       </a>
                     </div>
                   ) : (
@@ -3230,7 +3351,12 @@ function TransactionsContent() {
                       onValueChange={(val: string | null) => setAddMoneyOwnerName(val || '')}
                     >
                       <SelectTrigger className="rounded-xl h-11 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                        <SelectValue placeholder="পার্টনার নির্বাচন করুন..." />
+                        <SelectValue placeholder={t('transactions.selectPartnerPlaceholder')}>
+                          {(() => {
+                            const matched = partners.find(p => p.name === addMoneyOwnerName);
+                            return matched ? `${matched.name}${matched.phone ? ` (${matched.phone})` : ''}` : (addMoneyOwnerName || t('transactions.selectPartnerPlaceholder'));
+                          })()}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent className="font-bengali text-xs font-bold">
                         {partners.map((p) => (
@@ -3246,7 +3372,7 @@ function TransactionsContent() {
 
               {/* Amount */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-600">টাকার পরিমাণ (৳) *</Label>
+                <Label className="text-xs font-bold text-slate-600">{t('transactions.amountRequiredLabel')}</Label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">৳</span>
                   <Input 
@@ -3261,7 +3387,7 @@ function TransactionsContent() {
 
               {/* Payment Method */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-600">পেমেন্ট মাধ্যম *</Label>
+                <Label className="text-xs font-bold text-slate-600">{t('transactions.paymentMethodLabel')}</Label>
                 <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
                   <button
                     type="button"
@@ -3273,7 +3399,7 @@ function TransactionsContent() {
                         : "text-slate-600 hover:text-slate-900"
                     )}
                   >
-                    💵 নগদ (Cash)
+                    {t('transactions.methodCashBtn')}
                   </button>
                   <button
                     type="button"
@@ -3285,7 +3411,7 @@ function TransactionsContent() {
                         : "text-slate-600 hover:text-slate-900"
                     )}
                   >
-                    🏦 ব্যাংক (Bank)
+                    {t('transactions.methodBankBtn')}
                   </button>
                 </div>
               </div>
@@ -3293,14 +3419,21 @@ function TransactionsContent() {
               {/* Select Bank if Bank is selected */}
               {addMoneyMethod === 'Bank' && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-600">ব্যাংক অ্যাকাউন্ট নির্বাচন করুন *</Label>
+                  <Label className="text-xs font-bold text-slate-600">{t('transactions.selectBankAccountLabel')}</Label>
                   <Select value={addMoneyBankId} onValueChange={(val: string | null) => val && setAddMoneyBankId(val)}>
                     <SelectTrigger className="rounded-xl h-11 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                      <SelectValue placeholder="ব্যাংক পছন্দ করুন..." />
+                      <SelectValue placeholder={t('transactions.chooseBankPlaceholder')}>
+                        {(() => {
+                          const matched = banks.find(b => b.id === addMoneyBankId);
+                          return matched
+                            ? `${matched.name} (${matched.accNo}) — ৳${formatDigits(matched.balance.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}`
+                            : t('transactions.chooseBankPlaceholder');
+                        })()}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent className="font-bengali text-xs font-bold max-h-48">
                       {banks.map(b => (
-                        <SelectItem key={b.id} value={b.id}>{b.name} ({b.accNo}) — ৳{toBengaliDigits(b.balance.toLocaleString('bn-BD'))}</SelectItem>
+                        <SelectItem key={b.id} value={b.id}>{b.name} ({b.accNo}) — ৳{formatDigits(b.balance.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -3309,20 +3442,20 @@ function TransactionsContent() {
 
               {/* Date */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-600">তারিখ *</Label>
+                <Label className="text-xs font-bold text-slate-600">{t('transactions.dateRequiredLabel')}</Label>
                 <BengaliDatePicker
                   value={addMoneyDate}
                   onChange={val => setAddMoneyDate(val)}
-                  placeholder="তারিখ নির্বাচন করুন"
+                  placeholder={t('transactions.selectDatePlaceholder')}
                   className="w-full"
                 />
               </div>
 
               {/* Note */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-600">নোট / বিবরণী (ঐচ্ছিক)</Label>
+                <Label className="text-xs font-bold text-slate-600">{t('transactions.noteDescOptionalLabel')}</Label>
                 <Input 
-                  placeholder="ক্যাশ বক্সে টাকা জমা..."
+                  placeholder={t('transactions.addMoneyNotePlaceholder')}
                   value={addMoneyNote}
                   onChange={e => setAddMoneyNote(e.target.value)}
                   className="rounded-xl h-11 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -3332,38 +3465,38 @@ function TransactionsContent() {
 
             <DialogFooter className="mt-6 flex items-center justify-end gap-2">
               <Button variant="outline" onClick={() => setIsAddMoneyOpen(false)} className="rounded-xl font-bold h-11 text-xs">
-                বাতিল
+                {t('transactions.cancelShortBtn')}
               </Button>
               <Button onClick={handleCreateAddMoneySubmit} className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold h-11 px-6 shadow-md shadow-blue-600/20 text-xs">
-                <Check className="w-4 h-4 mr-1.5" /> টাকা যোগ করুন
+                <Check className="w-4 h-4 mr-1.5" /> {t('transactions.addMoneySubmitBtn')}
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* SUPPLIER LOAN RECEIVED (সরবরাহকারী লোন গ্রহণ) MODAL DIALOG */}
+        {/* SUPPLIER LOAN RECEIVED MODAL DIALOG */}
         <Dialog open={isLoanModalOpen} onOpenChange={setIsLoanModalOpen}>
           <DialogContent className="max-w-lg w-full bg-white rounded-3xl p-6 shadow-2xl font-bengali">
             <DialogHeader>
               <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-                <HandCoins className="w-6 h-6 text-purple-600" /> সরবরাহকারী থেকে লোন গ্রহণ (Loan Received)
+                <HandCoins className="w-6 h-6 text-purple-600" /> {t('transactions.loanModalTitle')}
               </DialogTitle>
               <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                সরবরাহকারী থেকে ঋণ বা ধার গ্রহণ করুন। এটি ক্যাশ/ব্যাংক ব্যালেন্সে জমা হবে এবং সরবরাহকারীর লেজারে পাওনা হিসেবে যুক্ত হবে।
+                {t('transactions.loanModalSubtitle')}
               </p>
             </DialogHeader>
 
             <div className="space-y-4 pt-2">
               {/* Supplier Selection */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">সরবরাহকারী নির্বাচন করুন *</Label>
+                <Label className="text-xs font-bold text-slate-700">{t('transactions.loanSelectSupplierLabel')}</Label>
                 <SupplierSearchSelect
                   suppliers={suppliers}
                   selectedSupplier={suppliers.find(s => String(s.id) === String(loanSupplierId)) || null}
                   onSelectSupplier={(supp) => {
                     setLoanSupplierId(supp ? String(supp.id) : '');
                   }}
-                  placeholder="সরবরাহকারীর নাম বা মোবাইল নম্বর দিয়ে খুঁজুন..."
+                  placeholder={t('transactions.loanSearchSupplierPlaceholder')}
                 />
               </div>
 
@@ -3377,17 +3510,17 @@ function TransactionsContent() {
                 return (
                   <div className="p-3 bg-purple-50/80 border border-purple-200/90 rounded-2xl space-y-1.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-bold">সরবরাহকারী:</span>
+                      <span className="text-slate-600 font-bold">{t('transactions.loanSupplierLabel')}</span>
                       <span className="font-black text-slate-900">{suppObj.name}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-bold">বর্তমান বকেয়া / পাওনা:</span>
-                      <span className="font-black text-slate-800">৳ {toBengaliDigits(currentDue.toLocaleString('bn-BD'))}</span>
+                      <span className="text-slate-600 font-bold">{t('transactions.loanCurrentDueLabel')}</span>
+                      <span className="font-black text-slate-800">৳ {formatDigits(currentDue.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</span>
                     </div>
                     {loanAmount > 0 && (
                       <div className="flex items-center justify-between pt-1 border-t border-purple-200 font-black">
-                        <span className="text-purple-900">লোন গ্রহণের পর মোট পাওনা:</span>
-                        <span className="text-purple-700 text-sm font-black">৳ {toBengaliDigits(projectedDue.toLocaleString('bn-BD'))}</span>
+                        <span className="text-purple-900">{t('transactions.loanProjectedDueLabel')}</span>
+                        <span className="text-purple-700 text-sm font-black">৳ {formatDigits(projectedDue.toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</span>
                       </div>
                     )}
                   </div>
@@ -3396,7 +3529,7 @@ function TransactionsContent() {
 
               {/* Loan Amount */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">লোনের পরিমাণ (৳) *</Label>
+                <Label className="text-xs font-bold text-slate-700">{t('transactions.loanAmountLabel')}</Label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">৳</span>
                   <Input 
@@ -3411,7 +3544,7 @@ function TransactionsContent() {
 
               {/* Payment Method */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">জমা গ্রহণের মাধ্যম *</Label>
+                <Label className="text-xs font-bold text-slate-700">{t('transactions.loanReceiveMethodLabel')}</Label>
                 <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
                   <button
                     type="button"
@@ -3423,7 +3556,7 @@ function TransactionsContent() {
                         : "text-slate-600 hover:text-slate-900"
                     )}
                   >
-                    💵 নগদ ক্যাশ বাক্স (Cash)
+                    {t('transactions.loanCashBoxBtn')}
                   </button>
                   <button
                     type="button"
@@ -3440,7 +3573,7 @@ function TransactionsContent() {
                         : "text-slate-600 hover:text-slate-900"
                     )}
                   >
-                    🏦 ব্যাংক অ্যাকাউন্ট (Bank)
+                    {t('transactions.loanBankAccBtn')}
                   </button>
                 </div>
               </div>
@@ -3448,15 +3581,30 @@ function TransactionsContent() {
               {/* Select Bank if Bank is selected */}
               {loanMethod === 'Bank' && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">যে ব্যাংকে টাকা জমা হবে *</Label>
+                  <Label className="text-xs font-bold text-slate-700">{t('transactions.loanTargetBankLabel')}</Label>
                   <Select value={loanBankId} onValueChange={(val: string | null) => val && setLoanBankId(val)}>
                     <SelectTrigger className="rounded-xl h-11 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                      <SelectValue placeholder="ব্যাংক পছন্দ করুন..." />
+                      <SelectValue placeholder={t('transactions.chooseBankPlaceholder')}>
+                        {(() => {
+                          const matched = banks.find(b => b.id === loanBankId);
+                          return matched
+                            ? t('transactions.bankBalanceDashFormat', {
+                                name: matched.name,
+                                accNo: formatDigits(matched.accNo || ''),
+                                balance: formatDigits((matched.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                              })
+                            : t('transactions.chooseBankPlaceholder');
+                        })()}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent className="font-bengali text-xs font-bold max-h-48">
                       {banks.map(b => (
                         <SelectItem key={b.id} value={b.id}>
-                          {b.name} ({b.accNo}) — ব্যালেন্স: ৳{toBengaliDigits((b.balance || 0).toLocaleString('bn-BD'))}
+                          {t('transactions.bankBalanceDashFormat', {
+                            name: b.name,
+                            accNo: formatDigits(b.accNo || ''),
+                            balance: formatDigits((b.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US')),
+                          })}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -3467,19 +3615,19 @@ function TransactionsContent() {
               {/* Date & Ref No */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">তারিখ *</Label>
+                  <Label className="text-xs font-bold text-slate-700">{t('transactions.dateRequiredLabel')}</Label>
                   <BengaliDatePicker
                     value={loanDate}
                     onChange={val => setLoanDate(val)}
-                    placeholder="তারিখ নির্বাচন করুন"
+                    placeholder={t('transactions.selectDatePlaceholder')}
                     className="w-full"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">ভাউচার / রেফারেন্স নং</Label>
+                  <Label className="text-xs font-bold text-slate-700">{t('transactions.loanRefLabel')}</Label>
                   <Input 
-                    placeholder="LOAN-001 বা চেক নম্বর"
+                    placeholder={t('transactions.loanRefPlaceholder')}
                     value={loanRefNo}
                     onChange={e => setLoanRefNo(e.target.value)}
                     className="rounded-xl h-11 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -3489,9 +3637,9 @@ function TransactionsContent() {
 
               {/* Note */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">নোট / বিবরণ (ঐচ্ছিক)</Label>
+                <Label className="text-xs font-bold text-slate-700">{t('transactions.loanNoteLabel')}</Label>
                 <Input 
-                  placeholder="যেমন: জরুরি প্রয়োজনে লোন নেওয়া হলো..."
+                  placeholder={t('transactions.loanNotePlaceholder')}
                   value={loanNote}
                   onChange={e => setLoanNote(e.target.value)}
                   className="rounded-xl h-11 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -3505,7 +3653,7 @@ function TransactionsContent() {
                 onClick={() => setIsLoanModalOpen(false)} 
                 className="rounded-xl font-bold h-11 text-xs cursor-pointer"
               >
-                বাতিল
+                {t('transactions.cancelShortBtn')}
               </Button>
               <Button 
                 onClick={handleCreateLoanSubmit} 
@@ -3513,28 +3661,28 @@ function TransactionsContent() {
                 className="bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold h-11 px-6 shadow-md shadow-purple-600/20 text-xs cursor-pointer"
               >
                 <HandCoins className="w-4 h-4 mr-1.5" />
-                {isLoanSubmitting ? 'সংরক্ষণ হচ্ছে...' : '🤝 লোন গ্রহণ নিশ্চিত করুন'}
+                {isLoanSubmitting ? t('transactions.savingText') : t('transactions.loanConfirmBtn')}
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* BALANCE / FUND TRANSFER (ব্যাংক / ক্যাশ ব্যালেন্স ট্রান্সফার) MODAL DIALOG */}
+        {/* BALANCE / FUND TRANSFER MODAL DIALOG */}
         <Dialog open={isTransferOpen} onOpenChange={setIsTransferOpen}>
           <DialogContent className="max-w-lg w-full bg-white rounded-3xl p-6 shadow-2xl font-bengali">
             <DialogHeader>
               <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-                <ArrowLeftRight className="w-6 h-6 text-indigo-600" /> ব্যালেন্স ট্রান্সফার (Balance Transfer)
+                <ArrowLeftRight className="w-6 h-6 text-indigo-600" /> {t('transactions.transferModalTitle')}
               </DialogTitle>
               <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                ব্যাংক থেকে ক্যাশ উত্তোলন অথবা এক ব্যাংক থেকে অন্য ব্যাংকে ফান্ড স্থানান্তর করুন
+                {t('transactions.transferModalSubtitle')}
               </p>
             </DialogHeader>
 
             <div className="space-y-4 pt-2">
               {/* Transfer Mode Selector Tabs */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">ট্রান্সফারের ধরন *</Label>
+                <Label className="text-xs font-bold text-slate-700">{t('transactions.transferTypeLabel')}</Label>
                 <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
                   <button
                     type="button"
@@ -3547,7 +3695,7 @@ function TransactionsContent() {
                     )}
                   >
                     <span className="text-sm">🏦 ➔ 💵</span>
-                    <span className="leading-tight">ব্যাংক ➔ ক্যাশ</span>
+                    <span className="leading-tight">{t('transactions.transferBankToCash')}</span>
                   </button>
 
                   <button
@@ -3561,7 +3709,7 @@ function TransactionsContent() {
                     )}
                   >
                     <span className="text-sm">🏦 ➔ 🏦</span>
-                    <span className="leading-tight">ব্যাংক ➔ ব্যাংক</span>
+                    <span className="leading-tight">{t('transactions.transferBankToBank')}</span>
                   </button>
 
                   <button
@@ -3575,7 +3723,7 @@ function TransactionsContent() {
                     )}
                   >
                     <span className="text-sm">💵 ➔ 🏦</span>
-                    <span className="leading-tight">ক্যাশ ➔ ব্যাংক</span>
+                    <span className="leading-tight">{t('transactions.transferCashToBank')}</span>
                   </button>
                 </div>
               </div>
@@ -3585,12 +3733,12 @@ function TransactionsContent() {
                 {/* Source Account (From) */}
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-slate-700">
-                    উৎস (যেখান থেকে টাকা যাবে) *
+                    {t('transactions.transferSourceLabel')}
                   </Label>
                   {transferMode === 'cash_to_bank' ? (
                     <div className="h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2 text-xs font-bold text-slate-700">
                       <span>💵</span>
-                      <span>দোকান ক্যাশ বাক্স (Cash Box)</span>
+                      <span>{t('transactions.shopCashBoxLabel')}</span>
                     </div>
                   ) : (
                     <Select 
@@ -3598,12 +3746,19 @@ function TransactionsContent() {
                       onValueChange={(val: string | null) => val && setTransferSourceBankId(val)}
                     >
                       <SelectTrigger className="rounded-xl h-11 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                        <SelectValue placeholder="উৎস ব্যাংক বেছে নিন..." />
+                        <SelectValue placeholder={t('transactions.selectSourceBankPlaceholder')}>
+                          {(() => {
+                            const matched = banks.find(b => b.id === transferSourceBankId);
+                            return matched
+                              ? `${matched.name} (${matched.accNo}) — ৳${formatDigits((matched.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}`
+                              : t('transactions.selectSourceBankPlaceholder');
+                          })()}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent className="font-bengali text-xs font-bold max-h-56">
                         {banks.map(b => (
                           <SelectItem key={b.id} value={b.id}>
-                            {b.name} ({b.accNo}) — ৳{toBengaliDigits((b.balance || 0).toLocaleString('bn-BD'))}
+                            {b.name} ({b.accNo}) — ৳{formatDigits((b.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -3611,7 +3766,7 @@ function TransactionsContent() {
                   )}
                   {transferMode !== 'cash_to_bank' && transferSourceBankId && (
                     <p className="text-[10px] font-semibold text-slate-500">
-                      বর্তমান ব্যালেন্স: <strong className="text-indigo-600">৳ {toBengaliDigits((banks.find(b => b.id === transferSourceBankId)?.balance || 0).toLocaleString('bn-BD'))}</strong>
+                      {t('transactions.currentBalanceLabel')} <strong className="text-indigo-600">৳ {formatDigits((banks.find(b => b.id === transferSourceBankId)?.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</strong>
                     </p>
                   )}
                 </div>
@@ -3619,12 +3774,12 @@ function TransactionsContent() {
                 {/* Target Account (To) */}
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-slate-700">
-                    গন্তব্য (যেখানে টাকা জমা হবে) *
+                    {t('transactions.transferTargetLabel')}
                   </Label>
                   {transferMode === 'bank_to_cash' ? (
                     <div className="h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2 text-xs font-bold text-slate-700">
                       <span>💵</span>
-                      <span>দোকান ক্যাশ বাক্স (Cash Box)</span>
+                      <span>{t('transactions.shopCashBoxLabel')}</span>
                     </div>
                   ) : (
                     <Select 
@@ -3632,12 +3787,19 @@ function TransactionsContent() {
                       onValueChange={(val: string | null) => val && setTransferTargetBankId(val)}
                     >
                       <SelectTrigger className="rounded-xl h-11 bg-slate-50/50 border-slate-200 text-xs font-bold">
-                        <SelectValue placeholder="গন্তব্য ব্যাংক বেছে নিন..." />
+                        <SelectValue placeholder={t('transactions.selectTargetBankPlaceholder')}>
+                          {(() => {
+                            const matched = banks.find(b => b.id === transferTargetBankId);
+                            return matched
+                              ? `${matched.name} (${matched.accNo}) — ৳${formatDigits((matched.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}`
+                              : t('transactions.selectTargetBankPlaceholder');
+                          })()}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent className="font-bengali text-xs font-bold max-h-56">
                         {banks.filter(b => transferMode !== 'bank_to_bank' || b.id !== transferSourceBankId).map(b => (
                           <SelectItem key={b.id} value={b.id}>
-                            {b.name} ({b.accNo}) — ৳{toBengaliDigits((b.balance || 0).toLocaleString('bn-BD'))}
+                            {b.name} ({b.accNo}) — ৳{formatDigits((b.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -3645,7 +3807,7 @@ function TransactionsContent() {
                   )}
                   {transferMode !== 'bank_to_cash' && transferTargetBankId && (
                     <p className="text-[10px] font-semibold text-slate-500">
-                      বর্তমান ব্যালেন্স: <strong className="text-emerald-600">৳ {toBengaliDigits((banks.find(b => b.id === transferTargetBankId)?.balance || 0).toLocaleString('bn-BD'))}</strong>
+                      {t('transactions.currentBalanceLabel')} <strong className="text-emerald-600">৳ {formatDigits((banks.find(b => b.id === transferTargetBankId)?.balance || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}</strong>
                     </p>
                   )}
                 </div>
@@ -3654,10 +3816,10 @@ function TransactionsContent() {
               {/* Transfer Amount */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold text-slate-700">স্থানান্তরের টাকার পরিমাণ (৳) *</Label>
+                  <Label className="text-xs font-bold text-slate-700">{t('transactions.transferAmountLabel')}</Label>
                   {transferMode !== 'cash_to_bank' && transferSourceBankId && transferAmount > (banks.find(b => b.id === transferSourceBankId)?.balance || 0) && (
                     <span className="text-[10px] font-bold text-rose-600 flex items-center gap-0.5">
-                      <AlertCircle className="w-3 h-3" /> ব্যালেন্স অতিক্রম করেছে!
+                      <AlertCircle className="w-3 h-3" /> {t('transactions.exceedsBalanceWarning')}
                     </span>
                   )}
                 </div>
@@ -3676,19 +3838,19 @@ function TransactionsContent() {
               {/* Date & Cheque/Reference No */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">তারিখ *</Label>
+                  <Label className="text-xs font-bold text-slate-700">{t('transactions.dateRequiredLabel')}</Label>
                   <BengaliDatePicker
                     value={transferDate}
                     onChange={val => setTransferDate(val)}
-                    placeholder="তারিখ নির্বাচন করুন"
+                    placeholder={t('transactions.selectDatePlaceholder')}
                     className="w-full"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">চেক / রেফারেন্স / স্লিপ নং</Label>
+                  <Label className="text-xs font-bold text-slate-700">{t('transactions.transferRefLabel')}</Label>
                   <Input 
-                    placeholder="CQ-8492 বা স্লিপ নং"
+                    placeholder={t('transactions.transferRefPlaceholder')}
                     value={transferRefNo}
                     onChange={e => setTransferRefNo(e.target.value)}
                     className="rounded-xl h-11 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -3698,14 +3860,14 @@ function TransactionsContent() {
 
               {/* Note / Description */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">নোট / বিবরণ (ঐচ্ছিক)</Label>
+                <Label className="text-xs font-bold text-slate-700">{t('transactions.loanNoteLabel')}</Label>
                 <Input 
                   placeholder={
                     transferMode === 'bank_to_cash' 
-                      ? 'দোকানের নগদ খরচের জন্য ব্যাংক উত্তোলন'
+                      ? t('transactions.transferNoteB2CPlaceholder')
                       : transferMode === 'bank_to_bank'
-                        ? 'একাউন্ট সমন্বয় / ফান্ড ট্রান্সফার'
-                        : 'দিনের অতিরিক্ত ক্যাশ জমা'
+                        ? t('transactions.transferNoteB2BPlaceholder')
+                        : t('transactions.transferNoteC2BPlaceholder')
                   }
                   value={transferNote}
                   onChange={e => setTransferNote(e.target.value)}
@@ -3720,7 +3882,7 @@ function TransactionsContent() {
                 onClick={() => setIsTransferOpen(false)} 
                 className="rounded-xl font-bold h-11 text-xs cursor-pointer"
               >
-                বাতিল
+                {t('transactions.cancelShortBtn')}
               </Button>
               <Button 
                 onClick={handleExecuteTransfer} 
@@ -3728,7 +3890,7 @@ function TransactionsContent() {
                 className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold h-11 px-6 shadow-md shadow-indigo-600/20 text-xs cursor-pointer"
               >
                 <ArrowLeftRight className="w-4 h-4 mr-1.5" />
-                {isTransferSubmitting ? 'ট্রান্সফার হচ্ছে...' : 'ট্রান্সফার সম্পন্ন করুন'}
+                {isTransferSubmitting ? t('transactions.transferringText') : t('transactions.transferSubmitBtn')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -3738,9 +3900,14 @@ function TransactionsContent() {
   );
 }
 
+function TransactionsSuspenseFallback() {
+  const { t } = useLanguage();
+  return <div className="p-8 text-center font-bengali">{t('transactions.loading')}</div>;
+}
+
 export default function TransactionsPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center font-bengali">লোড হচ্ছে...</div>}>
+    <Suspense fallback={<TransactionsSuspenseFallback />}>
       <TransactionsContent />
     </Suspense>
   );

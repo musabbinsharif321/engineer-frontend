@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/lib/languageContext';
 
 interface SavedBiometricInfo {
   credentialId: string;
@@ -191,7 +192,7 @@ export function MobileLoginView({
   handleBackToRegisterForm,
   onOpenForgotPassword,
 }: MobileLoginViewProps) {
-  const [lang, setLang] = useState<'bn' | 'en'>('bn');
+  const { lang, setLang } = useLanguage();
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const particlesRef = useRef<HTMLDivElement>(null);
   const t = TRANSLATIONS[lang];
@@ -693,7 +694,7 @@ export function MobileLoginView({
           </svg>
           <span>{t.supported}</span>
         </button>
-        <p className="text-[11px] font-medium text-slate-500">© ২০২৬ {shopName}. All rights reserved.</p>
+        <p className="text-[11px] font-medium text-slate-500">© {lang === 'en' ? '2026' : '২০২৬'} {shopName}. All rights reserved.</p>
       </footer>
     </div>
   );

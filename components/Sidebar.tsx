@@ -10,91 +10,106 @@ import {
   DollarSign, PieChart, Landmark, ArrowUpCircle, ArrowDownCircle, PlusCircle, BookOpen, ArrowRightLeft, Scale, PanelLeftClose, PanelLeftOpen, Wallet, Percent, HardHat, Download, CreditCard, ShieldCheck
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/lib/authContext';
+import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useTranslation } from '@/lib/languageContext';
+import type { TranslationKey } from '@/lib/i18n';
 
 type MenuItem = {
-  name: string;
+  id: string;
+  labelKey: TranslationKey;
   icon: any;
   href?: string;
-  children?: { name: string; href: string; icon?: any }[];
+  children?: { id: string; labelKey: TranslationKey; href: string; icon?: any }[];
 };
 
 const menuStructure: MenuItem[] = [
   {
-    name: 'ড্যাশবোর্ড',
+    id: 'dashboard',
+    labelKey: 'nav.dashboard',
     icon: LayoutDashboard,
     href: '/',
   },
   {
-    name: 'পণ্য (স্টক)',
+    id: 'inventory',
+    labelKey: 'nav.inventoryGroup',
     icon: Package,
     href: '/inventory',
     children: [
-      { name: 'সব পণ্য', href: '/inventory', icon: Package },
-      { name: 'কম স্টক', href: '/inventory/low-stock', icon: AlertTriangle },
+      { id: 'all-products', labelKey: 'nav.allProducts', href: '/inventory', icon: Package },
+      { id: 'low-stock', labelKey: 'nav.lowStock', href: '/inventory/low-stock', icon: AlertTriangle },
     ],
   },
   {
-    name: 'বিক্রয়',
+    id: 'sales',
+    labelKey: 'nav.salesGroup',
     icon: ShoppingCart,
     href: '/orders',
     children: [
-      { name: 'গ্রাহক', href: '/customers', icon: Users },
-      { name: 'বিক্রয় অর্ডার', href: '/orders', icon: ShoppingCart },
-      { name: 'বিক্রয় চালান', href: '/invoices', icon: Receipt },
-      { name: 'বিক্রয় রিটার্ন', href: '/sales/returns', icon: RotateCcw },
+      { id: 'customers', labelKey: 'nav.customers', href: '/customers', icon: Users },
+      { id: 'orders', labelKey: 'nav.salesOrders', href: '/orders', icon: ShoppingCart },
+      { id: 'invoices', labelKey: 'nav.salesInvoices', href: '/invoices', icon: Receipt },
+      { id: 'returns', labelKey: 'nav.salesReturns', href: '/sales/returns', icon: RotateCcw },
     ],
   },
   {
-    name: 'ক্রয়',
+    id: 'purchases',
+    labelKey: 'nav.purchaseGroup',
     icon: Truck,
     href: '/purchases',
     children: [
-      { name: 'সাপ্লায়ার', href: '/suppliers', icon: Building2 },
-      { name: 'ক্রয় ইনভয়েস', href: '/purchases', icon: Truck },
+      { id: 'suppliers', labelKey: 'nav.suppliers', href: '/suppliers', icon: Building2 },
+      { id: 'purchase-invoices', labelKey: 'nav.purchaseInvoices', href: '/purchases', icon: Truck },
     ],
   },
   {
-    name: 'লেনদেন',
+    id: 'transactions',
+    labelKey: 'nav.transactionsGroup',
     icon: ArrowUpCircle,
     href: '/transactions',
     children: [
-      { name: 'সব লেনদেন', href: '/transactions', icon: ArrowRightLeft },
-      { name: 'পেমেন্ট দিন', href: '/transactions?type=expense&action=create', icon: ArrowDownCircle },
-      { name: 'পেমেন্ট গ্রহণ', href: '/transactions?type=income&action=create', icon: ArrowUpCircle },
-      { name: 'টাকা যোগ', href: '/transactions?type=contra', icon: PlusCircle },
+      { id: 'all-tx', labelKey: 'nav.allTransactions', href: '/transactions', icon: ArrowRightLeft },
+      { id: 'pay-out', labelKey: 'nav.paymentOut', href: '/transactions?type=expense&action=create', icon: ArrowDownCircle },
+      { id: 'pay-in', labelKey: 'nav.paymentIn', href: '/transactions?type=income&action=create', icon: ArrowUpCircle },
+      { id: 'add-money', labelKey: 'nav.addMoney', href: '/transactions?type=contra', icon: PlusCircle },
     ],
   },
   {
-    name: 'খরচ',
+    id: 'expenses',
+    labelKey: 'nav.expenses',
     icon: Wallet,
     href: '/expenses',
   },
   {
-    name: 'রিপোর্ট',
+    id: 'reports',
+    labelKey: 'nav.reportsGroup',
     icon: BarChart3,
     href: '/reports',
     children: [
-      { name: 'সকল রিপোর্ট হাব', href: '/reports?tab=hub', icon: BarChart3 },
-      { name: 'বিক্রয় ও লাভ রিপোর্ট', href: '/reports?tab=sales', icon: ShoppingBag },
-      { name: 'ক্রয় ও পরিচালন ব্যয়', href: '/reports?tab=purchases', icon: ShoppingCart },
-      { name: 'আয় বিবরণী (Profit & Loss)', href: '/reports?tab=profit_loss', icon: TrendingUp },
-      { name: 'স্টক ও ইনভেন্টরি মূল্যায়ন', href: '/reports?tab=stock', icon: Package },
-      { name: 'বাকি ও দেনা-পাওনা তালিকা', href: '/reports?tab=dues', icon: Users },
-      { name: 'দৈনিক ক্যাশ ও ব্যাংক ক্লোজিং', href: '/reports?tab=daily_closing', icon: Landmark },
+      { id: 'rep-hub', labelKey: 'nav.reportsHub', href: '/reports?tab=hub', icon: BarChart3 },
+      { id: 'rep-sales', labelKey: 'nav.salesProfitReport', href: '/reports?tab=sales', icon: ShoppingBag },
+      { id: 'rep-purchases', labelKey: 'nav.purchaseExpenseReport', href: '/reports?tab=purchases', icon: ShoppingCart },
+      { id: 'rep-pl', labelKey: 'nav.profitLossReport', href: '/reports?tab=profit_loss', icon: TrendingUp },
+      { id: 'rep-stock', labelKey: 'nav.stockValuationReport', href: '/reports?tab=stock', icon: Package },
+      { id: 'rep-dues', labelKey: 'nav.duesReport', href: '/reports?tab=dues', icon: Users },
+      { id: 'rep-closing', labelKey: 'nav.dailyClosingReport', href: '/reports?tab=daily_closing', icon: Landmark },
     ]
   },
   {
-    name: 'ইঞ্জিনিয়ার',
+    id: 'engineers',
+    labelKey: 'nav.engineers',
     icon: HardHat,
     href: '/engineers',
   },
   {
-    name: 'সাবস্ক্রিপশন',
+    id: 'subscription',
+    labelKey: 'nav.subscription',
     icon: CreditCard,
     href: '/subscription',
   },
   {
-    name: 'সেটিংস',
+    id: 'settings',
+    labelKey: 'nav.settings',
     icon: Settings,
     href: '/settings',
   },
@@ -105,14 +120,12 @@ interface SidebarProps {
   onCloseMobile?: () => void;
 }
 
-import { useAuth } from '@/lib/authContext';
-import { useShopSettings } from '@/lib/shopSettingsContext';
-
 export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, role, isAdmin, isDeveloper, logout } = useAuth();
   const { shopName } = useShopSettings();
+  const { t, isEn } = useTranslation();
   const searchParams = useSearchParams();
   const currentType = searchParams?.get('type');
   
@@ -147,12 +160,12 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
         return pathname === baseHref || pathname.startsWith(baseHref + '/');
       })
     );
-    return active ? [active.name] : [];
+    return active ? [active.id] : [];
   });
 
-  const toggleMenu = (name: string) => {
+  const toggleMenu = (id: string) => {
     setOpenMenus(prev =>
-      prev.includes(name) ? prev.filter(n => n !== name) : [...prev, name]
+      prev.includes(id) ? prev.filter(n => n !== id) : [...prev, id]
     );
   };
 
@@ -216,7 +229,8 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
         {/* Animated Sidebar Wrapper (Transparent Frosted Glass + Golden Accent) */}
         <aside 
           className={cn(
-            'fixed top-0 left-0 h-[100dvh] md:h-screen flex flex-col bg-white/75 md:bg-white/55 backdrop-blur-md md:backdrop-blur-2xl border-r border-[#e6dcc8]/80 shadow-[4px_0_24px_rgba(184,142,45,0.08)] transition-transform md:transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform overflow-hidden z-[70] font-bengali text-[#2e2316]',
+            'fixed top-0 left-0 h-[100dvh] md:h-screen flex flex-col bg-white/75 md:bg-white/55 backdrop-blur-md md:backdrop-blur-2xl border-r border-[#e6dcc8]/80 shadow-[4px_0_24px_rgba(184,142,45,0.08)] transition-transform md:transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform overflow-hidden z-[70] text-[#2e2316]',
+            isEn ? 'font-sans' : 'font-bengali',
             // Mobile: translate in/out as 280px drawer; Desktop: 72px or 260px width
             'w-[280px] max-w-[85vw] md:max-w-none',
             mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
@@ -236,7 +250,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
               </div>
               <div className={cn('overflow-hidden whitespace-nowrap', !isExpanded && 'md:hidden')}>
                 <h1 className="text-sm font-black text-[#2e2316] leading-tight">{shopName}</h1>
-                <p className="text-[10px] text-[#9a741c] font-bold">স্মার্ট বিজনেস ইআরপি</p>
+                <p className="text-[10px] text-[#9a741c] font-bold">{t('app.titleSuffix')}</p>
               </div>
             </div>
 
@@ -245,7 +259,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
               {isExpanded && (
                 <button 
                   onClick={togglePin}
-                  title={isPinned ? 'সাইডবার পিন খুলুন' : 'সাইডবার পিন করুন'}
+                  title={isPinned ? t('nav.unpinSidebar') : t('nav.pinSidebar')}
                   className="hidden md:flex text-[#6b583e] hover:text-[#2e2316] p-1 rounded-lg hover:bg-[#b88e2d]/15 transition-colors cursor-pointer"
                 >
                   {isPinned ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
@@ -256,7 +270,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
               <button
                 onClick={onCloseMobile}
                 className="md:hidden text-[#6b583e] hover:text-[#2e2316] p-1.5 rounded-lg hover:bg-[#b88e2d]/15 transition-colors cursor-pointer"
-                title="মেনু বন্ধ করুন"
+                title={t('nav.closeMenu')}
               >
                 <PanelLeftClose className="w-5 h-5" />
               </button>
@@ -267,7 +281,8 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
           <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2.5 py-3 custom-scrollbar">
             <nav className="space-y-1">
               {menuStructure.filter(m => (m.href !== '/settings' || isAdmin || isDeveloper)).map((item) => {
-                const isOpen = openMenus.includes(item.name);
+                const itemLabel = t(item.labelKey);
+                const isOpen = openMenus.includes(item.id);
                 const hasChildren = !!item.children && item.children.length > 0;
                 const isParentActive = hasChildren
                     ? isChildActive(item.children!)
@@ -275,9 +290,9 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
 
                 if (!hasChildren && item.href) {
                   return (
-                    <Link key={item.name} href={item.href} onClick={handleNavClick}>
+                    <Link key={item.id} href={item.href} onClick={handleNavClick}>
                       <div 
-                        title={!isExpanded && !mobileOpen ? item.name : undefined}
+                        title={!isExpanded && !mobileOpen ? itemLabel : undefined}
                         className={cn(
                           'flex items-center gap-3 px-3 py-3 rounded-xl transition-all cursor-pointer text-sm font-medium relative group',
                           isParentActive
@@ -287,13 +302,13 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                       >
                         <item.icon className={cn('w-5 h-5 flex-shrink-0', isParentActive ? 'text-white' : 'text-[#7a6751] group-hover:text-[#9a741c]')} />
                         <span className={cn('whitespace-nowrap overflow-hidden', !isExpanded && 'md:hidden')}>
-                          {item.name}
+                          {itemLabel}
                         </span>
 
                         {/* Tooltip hint when collapsed on desktop */}
                         {!isExpanded && (
                           <div className="hidden md:block absolute left-full ml-2 px-2.5 py-1 bg-[#2e2316] text-white text-xs font-medium rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
-                            {item.name}
+                            {itemLabel}
                           </div>
                         )}
                       </div>
@@ -302,14 +317,14 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                 }
 
                 return (
-                  <div key={item.name} className="space-y-0.5">
+                  <div key={item.id} className="space-y-0.5">
                     <button
                       type="button"
                       onClick={() => {
                         if (!isExpanded) setIsHovered(true);
-                        toggleMenu(item.name);
+                        toggleMenu(item.id);
                       }}
-                      title={!isExpanded && !mobileOpen ? item.name : undefined}
+                      title={!isExpanded && !mobileOpen ? itemLabel : undefined}
                       className={cn(
                         'w-full flex items-center justify-between px-3 py-3 rounded-xl transition-all cursor-pointer text-sm font-medium group relative',
                         isParentActive
@@ -320,7 +335,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                       <div className="flex items-center gap-3 overflow-hidden">
                         <item.icon className={cn('w-5 h-5 flex-shrink-0 transition-colors', isParentActive ? 'text-[#b88e2d]' : 'text-[#7a6751] group-hover:text-[#9a741c]')} />
                         <span className={cn('flex-1 text-left whitespace-nowrap overflow-hidden', !isExpanded && 'md:hidden')}>
-                          {item.name}
+                          {itemLabel}
                         </span>
                       </div>
 
@@ -333,7 +348,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                       {/* Tooltip hint when collapsed on desktop */}
                       {!isExpanded && (
                         <div className="hidden md:block absolute left-full ml-2 px-2.5 py-1 bg-slate-900 text-white text-xs font-medium rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
-                          {item.name}
+                          {itemLabel}
                         </div>
                       )}
                     </button>
@@ -342,6 +357,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                     {isOpen && item.children && (
                       <div className={cn('ml-4 mt-1 mb-2 space-y-1 border-l-2 border-[#d4af37]/45 pl-3 py-1', !isExpanded && 'md:hidden')}>
                         {item.children.map(child => {
+                          const childLabel = t(child.labelKey);
                           const [baseHref, query] = child.href.split('?');
                           let isActive = false;
                           if (pathname === baseHref) {
@@ -368,7 +384,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                           }
                           
                           return (
-                            <Link key={child.name} href={child.href} onClick={handleNavClick}>
+                            <Link key={child.id} href={child.href} onClick={handleNavClick}>
                               <div className={cn(
                                 'flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all cursor-pointer text-xs font-bold relative',
                                 isActive
@@ -376,7 +392,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                                   : 'text-[#5c4c3a] hover:bg-[#b88e2d]/10 hover:text-[#8c6b1c]'
                               )}>
                                 {child.icon && <child.icon className={cn("w-4 h-4 flex-shrink-0", isActive ? "text-white" : "text-[#8c7a65]")} />}
-                                <span className="whitespace-nowrap">{child.name}</span>
+                                <span className="whitespace-nowrap">{childLabel}</span>
                               </div>
                             </Link>
                           );
@@ -404,7 +420,7 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                     {user.full_name || user.email || user.username}
                   </p>
                   <p className="text-[10px] font-bold text-[#9a741c] truncate">
-                    {role === 'developer' ? 'ডেভেলপার' : role === 'manager' ? 'ম্যানেজার' : role === 'staff' ? 'স্টাফ (ভিউয়ার)' : 'অ্যাডমিন'}
+                    {role === 'developer' ? t('nav.roleDeveloper') : role === 'manager' ? t('nav.roleManager') : role === 'staff' ? t('nav.roleStaffViewer') : t('nav.roleAdmin')}
                     {user.shop?.id ? ` • Shop #${user.shop.id}` : ''}
                   </p>
                 </div>
@@ -417,30 +433,30 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                   window.dispatchEvent(new CustomEvent('trigger-pwa-install'));
                 }
               }}
-              title={!isExpanded ? 'অ্যাপ ডাউনলোড / ইনস্টল করুন' : undefined}
+              title={!isExpanded ? t('nav.downloadAppTooltip') : undefined}
               className="w-full flex items-center justify-start gap-3 px-3 py-2 rounded-xl text-[#8c6b1c] hover:text-[#6b5011] bg-[#b88e2d]/12 hover:bg-[#b88e2d]/20 transition-colors text-xs font-bold relative group cursor-pointer border border-[#d4af37]/35"
             >
               <Download className="w-4 h-4 flex-shrink-0 text-[#b88e2d]" />
-              <span className={cn('whitespace-nowrap', !isExpanded && 'md:hidden')}>অ্যাপ ডাউনলোড করুন</span>
+              <span className={cn('whitespace-nowrap', !isExpanded && 'md:hidden')}>{t('nav.downloadApp')}</span>
 
               {!isExpanded && (
                 <div className="hidden md:block absolute left-full ml-2 px-2.5 py-1 bg-[#2e2316] text-white text-xs font-medium rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
-                  অ্যাপ ডাউনলোড করুন
+                  {t('nav.downloadApp')}
                 </div>
               )}
             </button>
 
             <button
               onClick={handleLogout}
-              title={!isExpanded ? 'লগ আউট' : undefined}
+              title={!isExpanded ? t('nav.logoutShort') : undefined}
               className="w-full flex items-center justify-start gap-3 px-3 py-2 rounded-xl text-[#5c4c3a] hover:text-rose-600 hover:bg-rose-50/80 transition-colors text-xs font-bold relative group cursor-pointer"
             >
               <LogOut className="w-4 h-4 flex-shrink-0 text-rose-500" />
-              <span className={cn('whitespace-nowrap', !isExpanded && 'md:hidden')}>লগ আউট করুন</span>
+              <span className={cn('whitespace-nowrap', !isExpanded && 'md:hidden')}>{t('nav.logout')}</span>
 
               {!isExpanded && (
                 <div className="hidden md:block absolute left-full ml-2 px-2.5 py-1 bg-rose-900 text-white text-xs font-medium rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
-                  লগ আউট
+                  {t('nav.logoutShort')}
                 </div>
               )}
             </button>

@@ -40,6 +40,7 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import type { PortalCustomerProfile, PortalCustomerTransaction } from '@/lib/api';
+import { useLanguage } from '@/lib/languageContext';
 import { InvoiceReceiptModal } from './InvoiceReceiptModal';
 import {
   buildTelUrl,
@@ -66,6 +67,7 @@ export function CustomerPortalView({
   activeTab,
   setActiveTab,
 }: CustomerPortalViewProps) {
+  const { lang, t, td } = useLanguage();
   const c = profile.shop.currency || '৳';
 
   // Ledger filters
@@ -153,21 +155,21 @@ export function CustomerPortalView({
   const telUrl = buildTelUrl(profile.shop.phone);
   const waGeneralUrl = buildWhatsAppUrl(
     profile.shop.phone,
-    `আসসালামু আলাইকুম, আমি ${profile.name} (${profile.phone})। আমার হিসাব সম্পর্কে কথা বলতে চাই।`
+    t('portal.waGeneralMsg', { name: profile.name, phone: profile.phone })
   );
   const waOrderUrl = buildWhatsAppUrl(
     profile.shop.phone,
-    `আসসালামু আলাইকুম, আমি ${profile.name}। নতুন রড/সিমেন্ট অর্ডার ও আজকের রেট জানতে চাই।`
+    t('portal.waOrderMsg', { name: profile.name })
   );
 
   const handleCopyAccount = async (accNumber: string) => {
     try {
       await navigator.clipboard.writeText(accNumber);
       setCopiedAccount(accNumber);
-      toast.success('অ্যাকাউন্ট নম্বর কপি হয়েছে!');
+      toast.success(t('portal.accountCopiedToast'));
       setTimeout(() => setCopiedAccount(null), 2000);
     } catch {
-      toast.error('কপি করা যায়নি।');
+      toast.error(t('portal.copyFailedToast'));
     }
   };
 
@@ -180,12 +182,12 @@ export function CustomerPortalView({
     const parts: string[] = [];
     if (selectedSiteId !== 'all') {
       const s = profile.sites.find((x) => String(x.id) === selectedSiteId);
-      if (s) parts.push(`সাইট: ${s.name}`);
+      if (s) parts.push(t('portal.filterSitePart', { name: s.name }));
     }
-    if (txTypeFilter !== 'all') parts.push(`ধরন: ${txTypeLabel(txTypeFilter)}`);
-    if (dateFrom || dateTo) parts.push(`তারিখ: ${dateFrom || '...'} থেকে ${dateTo || '...'}`);
-    if (searchQuery.trim()) parts.push(`সার্চ: ${searchQuery.trim()}`);
-    printCustomerStatement(profile, filteredTxs, parts.length ? parts.join(' • ') : 'সকল লেনদেন');
+    if (txTypeFilter !== 'all') parts.push(t('portal.filterTypePart', { type: txTypeLabel(txTypeFilter, lang) }));
+    if (dateFrom || dateTo) parts.push(t('portal.filterDatePart', { from: dateFrom || '...', to: dateTo || '...' }));
+    if (searchQuery.trim()) parts.push(t('portal.filterSearchPart', { query: searchQuery.trim() }));
+    printCustomerStatement(profile, filteredTxs, parts.length ? parts.join(' • ') : t('portal.allTransactionsLabel'), lang);
   };
 
   return (
@@ -203,11 +205,11 @@ export function CustomerPortalView({
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold text-amber-200">
-                    <Building2 className="w-3 h-3" /> গ্রাহক প্রোফাইল
+                    <Building2 className="w-3 h-3" /> {t('portal.customerProfileBadge')}
                   </span>
                   {profile.summary.total_due <= 0 && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 text-[11px] font-bold">
-                      <CheckCircle2 className="w-3 h-3" /> কোনো বাকি নেই
+                      <CheckCircle2 className="w-3 h-3" /> {t('portal.noDueBadge')}
                     </span>
                   )}
                 </div>
@@ -236,8 +238,8 @@ export function CustomerPortalView({
                 {/* Paid Ratio Progress */}
                 <div className="pt-1 max-w-md space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] text-slate-200">
-                    <span>মোট পরিশোধের হার</span>
-                    <span className="font-bold text-emerald-300">{paidPercent}% পরিশোধিত</span>
+                    <span>{t('portal.totalPaymentRateLabel')}</span>
+                    <span className="font-bold text-emerald-300">{t('portal.paidPercentLabel', { percent: paidPercent })}</span>
                   </div>
                   <div className="h-2 rounded-full bg-white/15 overflow-hidden">
                     <div
@@ -248,13 +250,13 @@ export function CustomerPortalView({
                   {profile.summary.credit_limit > 0 && (
                     <div className="pt-1 space-y-1">
                       <div className="flex items-center justify-between text-[11px] text-slate-200">
-                        <span>ক্রেডিট লিমিট ({fmtTaka(profile.summary.credit_limit, c)})</span>
+                        <span>{t('portal.creditLimitParen', { amount: fmtTaka(profile.summary.credit_limit, c) })}</span>
                         <span
                           className={`font-bold ${
                             creditUsagePercent >= 85 ? 'text-rose-300' : 'text-amber-200'
                           }`}
                         >
-                          {creditUsagePercent}% ব্যবহৃত
+                          {t('portal.usedPercentLabel', { percent: creditUsagePercent })}
                         </span>
                       </div>
                       <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
@@ -275,10 +277,10 @@ export function CustomerPortalView({
                 <div className="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl px-4 py-3.5 sm:text-right w-full sm:w-auto">
                   <p className="text-[11px] font-semibold text-amber-200">
                     {profile.summary.total_due > 0
-                      ? 'বর্তমান মোট বাকি'
+                      ? t('portal.currentTotalDueLabel')
                       : profile.summary.advance_balance > 0
-                      ? 'বর্তমান অগ্রিম ব্যালেন্স'
-                      : 'বর্তমান ব্যালেন্স'}
+                      ? t('portal.currentAdvanceBalanceLabel')
+                      : t('portal.currentBalanceLabel')}
                   </p>
                   <p className="text-2xl sm:text-3xl font-black tracking-tight mt-0.5 text-white">
                     {profile.summary.total_due > 0
@@ -293,7 +295,7 @@ export function CustomerPortalView({
                       href={telUrl}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition"
                     >
-                      <Phone className="w-3.5 h-3.5 text-amber-300" /> কল করুন
+                      <Phone className="w-3.5 h-3.5 text-amber-300" /> {t('portal.callBtn')}
                     </a>
                   )}
                   {waGeneralUrl && (
@@ -313,14 +315,14 @@ export function CustomerPortalView({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#d4af37] hover:bg-[#c39e2b] text-[#0f293a] text-xs font-extrabold shadow-xs transition"
                     >
-                      <ShoppingBag className="w-3.5 h-3.5" /> নতুন অর্ডার
+                      <ShoppingBag className="w-3.5 h-3.5" /> {t('portal.newOrderBtn')}
                     </a>
                   )}
                   <button
                     onClick={handlePrintFilteredStatement}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition cursor-pointer"
                   >
-                    <Printer className="w-3.5 h-3.5" /> স্টেটমেন্ট PDF
+                    <Printer className="w-3.5 h-3.5" /> {t('portal.statementPdfBtn')}
                   </button>
                 </div>
               </div>
@@ -331,7 +333,7 @@ export function CustomerPortalView({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white rounded-2xl border border-[#e6dcc8] p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#7a6751]">মোট কেনাকাটা</p>
+                <p className="text-[11px] font-bold text-[#7a6751]">{t('portal.totalPurchasesLabel')}</p>
                 <p className="text-lg sm:text-xl font-black text-[#0f293a] mt-1 truncate">
                   {fmtTaka(profile.summary.total_sales, c)}
                 </p>
@@ -343,7 +345,7 @@ export function CustomerPortalView({
 
             <div className="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-emerald-800">মোট পরিশোধ</p>
+                <p className="text-[11px] font-bold text-emerald-800">{t('portal.totalPaidLabel')}</p>
                 <p className="text-lg sm:text-xl font-black text-emerald-700 mt-1 truncate">
                   {fmtTaka(profile.summary.total_paid, c)}
                 </p>
@@ -355,7 +357,7 @@ export function CustomerPortalView({
 
             <div className="bg-white rounded-2xl border border-rose-200/90 p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-rose-700">বর্তমান বাকি</p>
+                <p className="text-[11px] font-bold text-rose-700">{t('portal.currentDueLabel')}</p>
                 <p className="text-lg sm:text-xl font-black text-rose-600 mt-1 truncate">
                   {fmtTaka(profile.summary.total_due, c)}
                 </p>
@@ -367,7 +369,7 @@ export function CustomerPortalView({
 
             <div className="bg-white rounded-2xl border border-[#e6dcc8] p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#8c6b1c]">অগ্রিম ব্যালেন্স</p>
+                <p className="text-[11px] font-bold text-[#8c6b1c]">{t('portal.advanceBalanceLabel')}</p>
                 <p className="text-lg sm:text-xl font-black text-[#b88e2d] mt-1 truncate">
                   {fmtTaka(profile.summary.advance_balance, c)}
                 </p>
@@ -386,9 +388,9 @@ export function CustomerPortalView({
                   <Layers className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-[11px] font-bold text-[#7a6751]">মোট কেনা রড</p>
+                  <p className="text-[11px] font-bold text-[#7a6751]">{t('portal.totalRodPurchased')}</p>
                   <p className="text-sm font-extrabold text-[#0f293a]">
-                    {fmtRodWeight(profile.material_summary.total_rod_kg)}
+                    {fmtRodWeight(profile.material_summary.total_rod_kg, lang)}
                   </p>
                 </div>
               </div>
@@ -398,9 +400,9 @@ export function CustomerPortalView({
                   <Package className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-[11px] font-bold text-[#7a6751]">মোট কেনা সিমেন্ট</p>
+                  <p className="text-[11px] font-bold text-[#7a6751]">{t('portal.totalCementPurchased')}</p>
                   <p className="text-sm font-extrabold text-[#2e2316]">
-                    {fmtQty(profile.material_summary.total_cement_bags)} বস্তা
+                    {t('portal.cementBagsQty', { qty: fmtQty(profile.material_summary.total_cement_bags) })}
                   </p>
                 </div>
               </div>
@@ -410,9 +412,9 @@ export function CustomerPortalView({
                   <FileText className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-[11px] font-bold text-[#7a6751]">মোট বিক্রয় চালান</p>
+                  <p className="text-[11px] font-bold text-[#7a6751]">{t('portal.totalSalesInvoices')}</p>
                   <p className="text-sm font-extrabold text-[#2e2316]">
-                    {profile.material_summary.total_invoices}টি চালান
+                    {t('portal.invoicesCountTi', { count: profile.material_summary.total_invoices })}
                   </p>
                 </div>
               </div>
@@ -425,18 +427,18 @@ export function CustomerPortalView({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-amber-950 font-extrabold text-xs sm:text-sm">
                   <CreditCard className="w-4 h-4 text-amber-700" />
-                  <span>পেন্ডিং চেক ({profile.pending_cheques.length}টি)</span>
+                  <span>{t('portal.pendingChequesHeading', { count: profile.pending_cheques.length })}</span>
                 </div>
                 <button
                   onClick={() => setActiveTab('payments')}
                   className="text-xs font-bold text-amber-900 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                 >
-                  বিস্তারিত <ArrowUpRight className="w-3.5 h-3.5" />
+                  {t('portal.detailsLink')} <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
               </div>
               <div className="grid sm:grid-cols-2 gap-2">
                 {profile.pending_cheques.slice(0, 4).map((ch, i) => {
-                  const cd = getChequeCountdown(ch.due_date);
+                  const cd = getChequeCountdown(ch.due_date, lang);
                   return (
                     <div
                       key={i}
@@ -444,10 +446,10 @@ export function CustomerPortalView({
                     >
                       <div className="min-w-0">
                         <p className="font-bold text-[#2e2316] truncate">
-                          {ch.cheque_bank || 'চেক'} #{ch.cheque_number || ch.invoice_no}
+                          {ch.cheque_bank || t('portal.chequeFallback')} #{ch.cheque_number || ch.invoice_no}
                         </p>
                         <p className="text-[11px] text-[#7a6751]">
-                          তারিখ: {ch.due_date || 'নির্ধারিত নয়'}
+                          {t('portal.datePrefix', { date: ch.due_date || t('portal.dateNotSet') })}
                         </p>
                       </div>
                       <div className="text-right flex-shrink-0">
@@ -478,7 +480,7 @@ export function CustomerPortalView({
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-[#b88e2d]" />
                   <h3 className="text-sm font-extrabold text-[#2e2316]">
-                    গত ৬ মাসের কেনাকাটা ও পরিশোধ
+                    {t('portal.monthlyTrendTitle')}
                   </h3>
                 </div>
               </div>
@@ -501,12 +503,12 @@ export function CustomerPortalView({
                       }}
                       formatter={(val: unknown, name: unknown) => [
                         fmtTaka(Number(val || 0), c),
-                        name === 'sales' ? 'মোট বিল' : 'পরিশোধ',
+                        name === 'sales' ? t('portal.totalBillLabel') : t('portal.legendPaid'),
                       ]}
                     />
                     <Legend
                       wrapperStyle={{ fontSize: '11px' }}
-                      formatter={(value) => (value === 'sales' ? 'মোট বিল' : 'পরিশোধ')}
+                      formatter={(value) => (value === 'sales' ? t('portal.totalBillLabel') : t('portal.legendPaid'))}
                     />
                     <Bar dataKey="sales" fill="#0f293a" radius={[6, 6, 0, 0]} maxBarSize={28} />
                     <Bar dataKey="paid" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={28} />
@@ -521,17 +523,17 @@ export function CustomerPortalView({
             <div className="px-4 sm:px-5 py-3.5 border-b border-[#efe6d6] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-[#b88e2d]" />
-                <h3 className="text-sm font-extrabold text-[#2e2316]">সাম্প্রতিক লেনদেন</h3>
+                <h3 className="text-sm font-extrabold text-[#2e2316]">{t('portal.recentTransactionsTitle')}</h3>
               </div>
               <button
                 onClick={() => setActiveTab('ledger')}
                 className="text-xs font-bold text-[#9a741c] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
               >
-                সব লেজার দেখুন ({profile.transactions.length}) <ArrowUpRight className="w-3.5 h-3.5" />
+                {t('portal.viewAllLedger', { count: profile.transactions.length })} <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
             {profile.transactions.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#7a6751]">কোনো লেনদেন পাওয়া যায়নি।</div>
+              <div className="p-8 text-center text-xs text-[#7a6751]">{t('portal.noTransactionsFound')}</div>
             ) : (
               <div className="divide-y divide-[#f2eadc]">
                 {profile.transactions.slice(0, 5).map((tx) => (
@@ -552,12 +554,12 @@ export function CustomerPortalView({
                               : 'bg-slate-100 text-slate-700'
                           }`}
                         >
-                          {txTypeLabel(tx.transaction_type)}
+                          {txTypeLabel(tx.transaction_type, lang)}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#7a6751] truncate">
                         {tx.date}
-                        {tx.site_name ? ` • ${tx.site_name}` : ''} • {paymentMethodLabel(tx.payment_method)}
+                        {tx.site_name ? ` • ${tx.site_name}` : ''} • {paymentMethodLabel(tx.payment_method, lang)}
                       </p>
                     </div>
                     <div className="text-right flex-shrink-0">
@@ -572,7 +574,7 @@ export function CustomerPortalView({
                       )}
                       {typeof tx.running_balance === 'number' && (
                         <p className="text-[10px] text-[#7a6751]">
-                          ব্যালেন্স: <span className="font-bold text-[#0f293a]">{fmtTaka(tx.running_balance, c)}</span>
+                          {t('portal.balancePrefix')} <span className="font-bold text-[#0f293a]">{fmtTaka(tx.running_balance, c)}</span>
                         </p>
                       )}
                     </div>
@@ -592,7 +594,7 @@ export function CustomerPortalView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#0f293a]">
                 <Filter className="w-3.5 h-3.5 text-[#b88e2d]" />
-                <span>লেজার সার্চ ও ফিল্টার</span>
+                <span>{t('portal.ledgerSearchFilterTitle')}</span>
               </div>
               <div className="flex items-center gap-2">
                 {hasActiveFilters && (
@@ -600,14 +602,14 @@ export function CustomerPortalView({
                     onClick={resetFilters}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#e6dcc8] text-[11px] font-bold text-[#6b583e] hover:bg-[#faf8f5] cursor-pointer"
                   >
-                    <RotateCcw className="w-3 h-3" /> রিসেট
+                    <RotateCcw className="w-3 h-3" /> {t('portal.resetBtn')}
                   </button>
                 )}
                 <button
                   onClick={handlePrintFilteredStatement}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0f293a] text-white text-[11px] font-bold hover:opacity-95 cursor-pointer"
                 >
-                  <Printer className="w-3.5 h-3.5" /> স্টেটমেন্ট PDF
+                  <Printer className="w-3.5 h-3.5" /> {t('portal.statementPdfBtn')}
                 </button>
               </div>
             </div>
@@ -620,7 +622,7 @@ export function CustomerPortalView({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="চালান, পণ্য বা সাইট খুঁজুন..."
+                  placeholder={t('portal.searchLedgerPlaceholder')}
                   className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#e6dcc8] bg-[#faf8f5] text-xs focus:outline-none focus:border-[#b88e2d]"
                 />
               </div>
@@ -631,7 +633,7 @@ export function CustomerPortalView({
                 onChange={(e) => setSelectedSiteId(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-[#e6dcc8] bg-[#faf8f5] text-xs font-semibold text-[#2e2316] focus:outline-none focus:border-[#b88e2d]"
               >
-                <option value="all">সব সাইট ({profile.transactions.length})</option>
+                <option value="all">{t('portal.allSitesOption', { count: profile.transactions.length })}</option>
                 {profile.sites.map((s) => (
                   <option key={s.id} value={String(s.id)}>
                     {s.name}
@@ -646,7 +648,7 @@ export function CustomerPortalView({
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  aria-label="শুরুর তারিখ"
+                  aria-label={t('portal.startDateAria')}
                   className="w-full pl-8 pr-2.5 py-2 rounded-xl border border-[#e6dcc8] bg-[#faf8f5] text-xs focus:outline-none focus:border-[#b88e2d]"
                 />
               </div>
@@ -658,7 +660,7 @@ export function CustomerPortalView({
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  aria-label="শেষের তারিখ"
+                  aria-label={t('portal.endDateAria')}
                   className="w-full pl-8 pr-2.5 py-2 rounded-xl border border-[#e6dcc8] bg-[#faf8f5] text-xs focus:outline-none focus:border-[#b88e2d]"
                 />
               </div>
@@ -668,10 +670,10 @@ export function CustomerPortalView({
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  { id: 'all', label: 'সব লেনদেন' },
-                  { id: 'sale', label: 'বিক্রয় চালান' },
-                  { id: 'payment_in', label: 'পেমেন্ট জমা' },
-                  { id: 'sale_return', label: 'পণ্য রিটার্ন' },
+                  { id: 'all', label: t('portal.allTransactionsTab') },
+                  { id: 'sale', label: t('portal.txTypeSale') },
+                  { id: 'payment_in', label: t('portal.txTypePaymentIn') },
+                  { id: 'sale_return', label: t('portal.txTypeReturn') },
                 ] as const
               ).map((tab) => (
                 <button
@@ -694,16 +696,16 @@ export function CustomerPortalView({
             <div className="px-4 sm:px-5 py-3.5 border-b border-[#efe6d6] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-[#b88e2d]" />
-                <h3 className="text-sm font-extrabold text-[#2e2316]">চালান ও পেমেন্ট লেজার</h3>
+                <h3 className="text-sm font-extrabold text-[#2e2316]">{t('portal.invoicePaymentLedgerTitle')}</h3>
               </div>
-              <span className="text-xs font-bold text-[#7a6751]">{filteredTxs.length}টি লেনদেন</span>
+              <span className="text-xs font-bold text-[#7a6751]">{t('portal.transactionsCountTi', { count: filteredTxs.length })}</span>
             </div>
 
             {filteredTxs.length === 0 ? (
               <div className="p-10 text-center space-y-2">
                 <Receipt className="w-8 h-8 text-[#d4c4a8] mx-auto" />
                 <p className="text-xs font-semibold text-[#7a6751]">
-                  এই ফিল্টারে কোনো লেনদেন পাওয়া যায়নি।
+                  {t('portal.noFilteredTransactions')}
                 </p>
               </div>
             ) : (
@@ -713,14 +715,14 @@ export function CustomerPortalView({
                   <table className="w-full text-xs">
                     <thead className="bg-[#faf8f5] text-[#6b583e] border-b border-[#efe6d6]">
                       <tr>
-                        <th className="py-3 px-4 text-left">চালান ও তারিখ</th>
-                        <th className="py-3 px-3 text-left">ধরন / সাইট</th>
-                        <th className="py-3 px-3 text-left">মাধ্যম</th>
-                        <th className="py-3 px-3 text-right">মোট বিল</th>
-                        <th className="py-3 px-3 text-right">জমা</th>
-                        <th className="py-3 px-3 text-right">বাকি</th>
-                        <th className="py-3 px-3 text-right">রানিং ব্যালেন্স</th>
-                        <th className="py-3 px-4 text-right">অ্যাকশন</th>
+                        <th className="py-3 px-4 text-left">{t('portal.colInvoiceDate')}</th>
+                        <th className="py-3 px-3 text-left">{t('portal.colTypeSite')}</th>
+                        <th className="py-3 px-3 text-left">{t('portal.colMethod')}</th>
+                        <th className="py-3 px-3 text-right">{t('portal.totalBillLabel')}</th>
+                        <th className="py-3 px-3 text-right">{t('portal.colDeposit')}</th>
+                        <th className="py-3 px-3 text-right">{t('portal.colDue')}</th>
+                        <th className="py-3 px-3 text-right">{t('portal.colRunningBalance')}</th>
+                        <th className="py-3 px-4 text-right">{t('portal.colAction')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#f2eadc]">
@@ -744,7 +746,7 @@ export function CustomerPortalView({
                                       : 'bg-slate-100 text-slate-700'
                                   }`}
                                 >
-                                  {txTypeLabel(tx.transaction_type)}
+                                  {txTypeLabel(tx.transaction_type, lang)}
                                 </span>
                                 {tx.site_name && (
                                   <p className="text-[11px] text-[#8c6b1c] font-semibold mt-0.5 flex items-center gap-1">
@@ -753,7 +755,7 @@ export function CustomerPortalView({
                                 )}
                               </td>
                               <td className="py-3 px-3 text-[#4a3b2c]">
-                                {paymentMethodLabel(tx.payment_method)}
+                                {paymentMethodLabel(tx.payment_method, lang)}
                               </td>
                               <td className="py-3 px-3 text-right font-bold text-[#2e2316]">
                                 {tx.transaction_type === 'payment_in'
@@ -776,15 +778,15 @@ export function CustomerPortalView({
                                   <button
                                     onClick={() => setReceiptTx(tx)}
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#faf8f5] border border-[#e6dcc8] hover:border-[#b88e2d] text-[#0f293a] font-bold cursor-pointer"
-                                    title="রিসিপ্ট দেখুন ও PDF"
+                                    title={t('portal.viewReceiptPdfTitle')}
                                   >
-                                    <Eye className="w-3.5 h-3.5" /> রিসিপ্ট
+                                    <Eye className="w-3.5 h-3.5" /> {t('portal.receiptBtn')}
                                   </button>
                                   {hasItems && (
                                     <button
                                       onClick={() => toggleExpandTx(tx.id)}
                                       className="p-1 rounded-lg border border-[#e6dcc8] hover:bg-[#faf8f5] cursor-pointer"
-                                      title="পণ্য দেখুন"
+                                      title={t('portal.viewProductsTitle')}
                                     >
                                       {isExpanded ? (
                                         <ChevronUp className="w-3.5 h-3.5" />
@@ -803,10 +805,10 @@ export function CustomerPortalView({
                                     <table className="w-full text-[11px]">
                                       <thead className="bg-[#faf8f5] text-[#7a6751]">
                                         <tr>
-                                          <th className="py-1.5 px-3 text-left">পণ্য</th>
-                                          <th className="py-1.5 px-2 text-right">পরিমাণ</th>
-                                          <th className="py-1.5 px-2 text-right">দর</th>
-                                          <th className="py-1.5 px-3 text-right">মোট</th>
+                                          <th className="py-1.5 px-3 text-left">{t('portal.colProductShort')}</th>
+                                          <th className="py-1.5 px-2 text-right">{t('portal.colQty')}</th>
+                                          <th className="py-1.5 px-2 text-right">{t('portal.colRate')}</th>
+                                          <th className="py-1.5 px-3 text-right">{t('portal.colTotal')}</th>
                                         </tr>
                                       </thead>
                                       <tbody className="divide-y divide-[#f5efe4]">
@@ -816,7 +818,7 @@ export function CustomerPortalView({
                                               {it.product_name}
                                             </td>
                                             <td className="py-1.5 px-2 text-right">
-                                              {fmtQty(it.quantity)} {it.unit}
+                                              {fmtQty(it.quantity)} {td(it.unit)}
                                             </td>
                                             <td className="py-1.5 px-2 text-right">
                                               {fmtTaka(it.price, c)}
@@ -861,11 +863,11 @@ export function CustomerPortalView({
                                     : 'bg-slate-100 text-slate-700'
                                 }`}
                               >
-                                {txTypeLabel(tx.transaction_type)}
+                                {txTypeLabel(tx.transaction_type, lang)}
                               </span>
                             </div>
                             <p className="text-[11px] text-[#7a6751]">
-                              {tx.date} • {paymentMethodLabel(tx.payment_method)}
+                              {tx.date} • {paymentMethodLabel(tx.payment_method, lang)}
                             </p>
                             {tx.site_name && (
                               <p className="text-[11px] text-[#8c6b1c] font-semibold flex items-center gap-1">
@@ -885,9 +887,9 @@ export function CustomerPortalView({
                                   {fmtTaka(tx.total_amount, c)}
                                 </p>
                                 <p className="text-[11px] text-[#6b583e]">
-                                  জমা: <span className="font-bold text-emerald-700">{fmtTaka(tx.paid_amount, c)}</span>
+                                  {t('portal.depositColon')} <span className="font-bold text-emerald-700">{fmtTaka(tx.paid_amount, c)}</span>
                                   {tx.due_amount > 0 && (
-                                    <> • বাকি: <span className="font-bold text-rose-600">{fmtTaka(tx.due_amount, c)}</span></>
+                                    <> • {t('portal.dueColon')} <span className="font-bold text-rose-600">{fmtTaka(tx.due_amount, c)}</span></>
                                   )}
                                 </p>
                               </>
@@ -898,7 +900,7 @@ export function CustomerPortalView({
                         <div className="flex items-center justify-between pt-1">
                           {typeof tx.running_balance === 'number' ? (
                             <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-[#faf8f5] border border-[#ece2d0] text-[#0f293a]">
-                              ব্যালেন্স: {fmtTaka(tx.running_balance, c)}
+                              {t('portal.balancePrefix')} {fmtTaka(tx.running_balance, c)}
                             </span>
                           ) : (
                             <span />
@@ -908,13 +910,13 @@ export function CustomerPortalView({
                               onClick={() => setReceiptTx(tx)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0f293a] text-white text-[11px] font-bold cursor-pointer"
                             >
-                              <Eye className="w-3 h-3" /> রিসিপ্ট / PDF
+                              <Eye className="w-3 h-3" /> {t('portal.receiptPdfBtn')}
                             </button>
                             {hasItems && (
                               <button
                                 onClick={() => toggleExpandTx(tx.id)}
                                 className="p-1.5 rounded-lg border border-[#e6dcc8] bg-[#faf8f5] cursor-pointer"
-                                aria-label="পণ্য তালিকা"
+                                aria-label={t('portal.productListAria')}
                               >
                                 {isExpanded ? (
                                   <ChevronUp className="w-3.5 h-3.5" />
@@ -933,7 +935,7 @@ export function CustomerPortalView({
                                 <span className="text-[#2e2316] font-semibold">
                                   {it.product_name}{' '}
                                   <span className="text-[#7a6751] font-normal">
-                                    ({fmtQty(it.quantity)} {it.unit})
+                                    ({fmtQty(it.quantity)} {td(it.unit)})
                                   </span>
                                 </span>
                                 <span className="font-bold text-[#0f293a]">
@@ -959,10 +961,10 @@ export function CustomerPortalView({
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-extrabold text-[#0f293a]">
-                সাইট / প্রজেক্ট ভিত্তিক হিসাব ({siteSummaries.length}টি)
+                {t('portal.sitesHeading', { count: siteSummaries.length })}
               </h3>
               <p className="text-xs text-[#7a6751]">
-                প্রতিটি সাইটে ডেলিভারি হওয়া রড, সিমেন্ট ও বিলের বিস্তারিত।
+                {t('portal.sitesSubtitle')}
               </p>
             </div>
           </div>
@@ -970,9 +972,9 @@ export function CustomerPortalView({
           {siteSummaries.length === 0 ? (
             <div className="bg-white rounded-3xl border border-[#e6dcc8] p-10 text-center space-y-2">
               <MapPin className="w-9 h-9 text-[#d4c4a8] mx-auto" />
-              <p className="text-sm font-bold text-[#2e2316]">কোনো আলাদা সাইট যুক্ত নেই</p>
+              <p className="text-sm font-bold text-[#2e2316]">{t('portal.noSitesTitle')}</p>
               <p className="text-xs text-[#7a6751]">
-                আপনার সব লেনদেন মূল গ্রাহক অ্যাকাউন্টের অধীনে রয়েছে।
+                {t('portal.noSitesDesc')}
               </p>
             </div>
           ) : (
@@ -996,32 +998,32 @@ export function CustomerPortalView({
                         </div>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full bg-[#faf8f5] border border-[#e6dcc8] text-[11px] font-bold text-[#5c4c3a]">
-                        {site.tx_count}টি লেনদেন
+                        {t('portal.transactionsCountTi', { count: site.tx_count })}
                       </span>
                     </div>
 
                     {(site.contact_person || site.contact_phone) && (
                       <p className="text-xs text-[#6b583e] bg-[#faf8f5] rounded-xl px-3 py-2">
-                        সাইট প্রতিনিধি: <strong>{site.contact_person || '-'}</strong>
+                        {t('portal.siteRepLabel')} <strong>{site.contact_person || '-'}</strong>
                         {site.contact_phone ? ` • ${site.contact_phone}` : ''}
                       </p>
                     )}
 
                     <div className="grid grid-cols-3 gap-2 pt-1">
                       <div className="bg-[#faf8f5] rounded-xl p-2.5">
-                        <p className="text-[10px] font-bold text-[#7a6751]">মোট বিল</p>
+                        <p className="text-[10px] font-bold text-[#7a6751]">{t('portal.totalBillLabel')}</p>
                         <p className="text-xs sm:text-sm font-black text-[#0f293a] mt-0.5">
                           {fmtTaka(site.total_sales, c)}
                         </p>
                       </div>
                       <div className="bg-emerald-50/70 rounded-xl p-2.5">
-                        <p className="text-[10px] font-bold text-emerald-800">পরিশোধ</p>
+                        <p className="text-[10px] font-bold text-emerald-800">{t('portal.legendPaid')}</p>
                         <p className="text-xs sm:text-sm font-black text-emerald-700 mt-0.5">
                           {fmtTaka(site.total_paid, c)}
                         </p>
                       </div>
                       <div className="bg-rose-50/70 rounded-xl p-2.5">
-                        <p className="text-[10px] font-bold text-rose-700">বাকি</p>
+                        <p className="text-[10px] font-bold text-rose-700">{t('portal.colDue')}</p>
                         <p className="text-xs sm:text-sm font-black text-rose-600 mt-0.5">
                           {fmtTaka(site.total_due, c)}
                         </p>
@@ -1030,10 +1032,10 @@ export function CustomerPortalView({
 
                     <div className="flex flex-wrap gap-2 text-[11px] pt-1">
                       <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-[#0f293a] font-bold">
-                        রড: {fmtRodWeight(site.rod_kg)}
+                        {t('portal.rodLabelColon')} {fmtRodWeight(site.rod_kg, lang)}
                       </span>
                       <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-[#8c6b1c] font-bold">
-                        সিমেন্ট: {fmtQty(site.cement_bags)} বস্তা
+                        {t('portal.cementLabelColon')} {t('portal.cementBagsQty', { qty: fmtQty(site.cement_bags) })}
                       </span>
                     </div>
                   </div>
@@ -1042,7 +1044,7 @@ export function CustomerPortalView({
                     onClick={() => handleOpenSiteLedger(site.id)}
                     className="w-full py-2.5 rounded-xl bg-[#0f293a] hover:bg-[#193b52] text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    এই সাইটের লেজার দেখুন <ArrowUpRight className="w-3.5 h-3.5" />
+                    {t('portal.viewSiteLedgerBtn')} <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               ))}
@@ -1059,19 +1061,19 @@ export function CustomerPortalView({
             <div className="flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-[#b88e2d]" />
               <h3 className="text-sm font-extrabold text-[#0f293a]">
-                পেন্ডিং চেক তালিকা ({profile.pending_cheques.length}টি)
+                {t('portal.pendingChequesListTitle', { count: profile.pending_cheques.length })}
               </h3>
             </div>
 
             {profile.pending_cheques.length === 0 ? (
               <div className="bg-emerald-50/60 border border-emerald-200/70 rounded-2xl p-4 text-xs text-emerald-800 font-semibold flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-                বর্তমানে কোনো পেন্ডিং চেক নেই।
+                {t('portal.noPendingCheques')}
               </div>
             ) : (
               <div className="grid sm:grid-cols-2 gap-3">
                 {profile.pending_cheques.map((ch, idx) => {
-                  const cd = getChequeCountdown(ch.due_date);
+                  const cd = getChequeCountdown(ch.due_date, lang);
                   return (
                     <div
                       key={idx}
@@ -1079,11 +1081,11 @@ export function CustomerPortalView({
                     >
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-xs font-extrabold text-[#2e2316] truncate">
-                          {ch.cheque_bank || 'ব্যাংক চেক'} #{ch.cheque_number || ch.invoice_no}
+                          {ch.cheque_bank || t('portal.bankChequeFallback')} #{ch.cheque_number || ch.invoice_no}
                         </p>
-                        <p className="text-[11px] text-[#6b583e]">চালান: {ch.invoice_no}</p>
+                        <p className="text-[11px] text-[#6b583e]">{t('portal.chalanPrefix', { no: ch.invoice_no })}</p>
                         <p className="text-[11px] text-[#6b583e]">
-                          তারিখ: <strong>{ch.due_date || 'নির্ধারিত নয়'}</strong>
+                          {t('portal.datePrefix', { date: '' })}<strong>{ch.due_date || t('portal.dateNotSet')}</strong>
                         </p>
                       </div>
                       <div className="text-right flex-shrink-0">
@@ -1113,14 +1115,14 @@ export function CustomerPortalView({
               <div className="flex items-center gap-2">
                 <Landmark className="w-4 h-4 text-[#b88e2d]" />
                 <h3 className="text-sm font-extrabold text-[#0f293a]">
-                  দোকানের পেমেন্ট অ্যাকাউন্ট (ব্যাংক / মোবাইল ব্যাংকিং)
+                  {t('portal.shopPaymentAccountsTitle')}
                 </h3>
               </div>
             </div>
 
             {bankAccounts.length === 0 ? (
               <p className="text-xs text-[#7a6751] bg-[#faf8f5] rounded-2xl p-4">
-                ব্যাংক বা মোবাইল ব্যাংকিং পেমেন্টের জন্য সরাসরি দোকানে যোগাযোগ করুন।
+                {t('portal.contactShopForPayment')}
               </p>
             ) : (
               <div className="grid sm:grid-cols-2 gap-3">
@@ -1142,7 +1144,7 @@ export function CustomerPortalView({
                         </p>
                       )}
                       {acc.branch && (
-                        <p className="text-[10px] text-[#7a6751]">শাখা: {acc.branch}</p>
+                        <p className="text-[10px] text-[#7a6751]">{t('portal.branchPrefix', { branch: acc.branch })}</p>
                       )}
                     </div>
                     {acc.account_number && (
@@ -1152,11 +1154,11 @@ export function CustomerPortalView({
                       >
                         {copiedAccount === acc.account_number ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-emerald-600" /> কপিড
+                            <Check className="w-3.5 h-3.5 text-emerald-600" /> {t('portal.copiedBtn')}
                           </>
                         ) : (
                           <>
-                            <Copy className="w-3.5 h-3.5" /> কপি
+                            <Copy className="w-3.5 h-3.5" /> {t('portal.copyBtn')}
                           </>
                         )}
                       </button>
@@ -1170,7 +1172,7 @@ export function CustomerPortalView({
           {/* Shop Contact Card */}
           <div className="bg-white rounded-3xl border border-[#e6dcc8] p-5 shadow-2xs flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-xs font-bold text-[#9a741c]">দোকানের সাথে যোগাযোগ</p>
+              <p className="text-xs font-bold text-[#9a741c]">{t('portal.contactShopLabel')}</p>
               <h4 className="text-base font-extrabold text-[#0f293a]">
                 {profile.shop.business_name}
               </h4>
@@ -1178,7 +1180,7 @@ export function CustomerPortalView({
                 <p className="text-xs text-[#6b583e]">{profile.shop.address}</p>
               )}
               {profile.shop.phone && (
-                <p className="text-xs font-bold text-[#2e2316]">ফোন: {profile.shop.phone}</p>
+                <p className="text-xs font-bold text-[#2e2316]">{t('portal.phonePrefix', { phone: profile.shop.phone })}</p>
               )}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -1187,7 +1189,7 @@ export function CustomerPortalView({
                   href={telUrl}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0f293a] text-white text-xs font-bold"
                 >
-                  <Phone className="w-3.5 h-3.5" /> কল করুন
+                  <Phone className="w-3.5 h-3.5" /> {t('portal.callBtn')}
                 </a>
               )}
               {waGeneralUrl && (
@@ -1197,7 +1199,7 @@ export function CustomerPortalView({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold"
                 >
-                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp মেসেজ
+                  <MessageCircle className="w-3.5 h-3.5" /> {t('portal.whatsappMsgBtn')}
                 </a>
               )}
             </div>

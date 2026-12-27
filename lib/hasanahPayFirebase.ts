@@ -13,6 +13,7 @@ import {
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
+import { getStoredLanguage, translate } from '@/lib/i18n';
 
 const HASANAH_PAY_CONFIG = {
   projectId: 'augmented-shard-nb34d',
@@ -139,7 +140,7 @@ export async function resolveHasanahPayEmail(identifier: string): Promise<string
         return email;
       }
     }
-    throw new Error('এই Client ID (HP-XXXXXX) পাওয়া যায়নি।');
+    throw new Error(translate(getStoredLanguage(), 'auth.clientIdNotFound'));
   }
   return trimmed;
 }

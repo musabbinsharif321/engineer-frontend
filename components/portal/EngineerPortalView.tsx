@@ -31,6 +31,7 @@ import {
   YAxis,
 } from 'recharts';
 import type { PortalEngineerProfile } from '@/lib/api';
+import { useLanguage } from '@/lib/languageContext';
 import {
   buildTelUrl,
   buildWhatsAppUrl,
@@ -54,6 +55,7 @@ export function EngineerPortalView({
   activeTab,
   setActiveTab,
 }: EngineerPortalViewProps) {
+  const { lang, t } = useLanguage();
   const c = profile.shop.currency || '৳';
 
   // Filters
@@ -96,9 +98,9 @@ export function EngineerPortalView({
       (p) =>
         (p.invoice_no || '').toLowerCase().includes(q) ||
         (p.note || '').toLowerCase().includes(q) ||
-        paymentMethodLabel(p.payment_method).toLowerCase().includes(q)
+        paymentMethodLabel(p.payment_method, lang).toLowerCase().includes(q)
     );
-  }, [profile.payouts, payoutSearch]);
+  }, [profile.payouts, payoutSearch, lang]);
 
   const totalRodKg = useMemo(() => {
     if (typeof profile.summary.total_rod_kg === 'number') return profile.summary.total_rod_kg;
@@ -119,6 +121,8 @@ export function EngineerPortalView({
     return Math.min(100, Math.max(0, Math.round((paid / earned) * 100)));
   }, [profile.summary]);
 
+  const generalCustomerFallback = t('portal.generalCustomerFallback');
+
   const clientBreakdown = useMemo(() => {
     if (profile.client_breakdown && profile.client_breakdown.length > 0) {
       return profile.client_breakdown;
@@ -135,7 +139,7 @@ export function EngineerPortalView({
       }
     >();
     for (const e of profile.commission_entries) {
-      const cname = e.customer_name || 'সাধারণ গ্রাহক';
+      const cname = e.customer_name || generalCustomerFallback;
       const sname = e.site_name || '';
       const key = `${cname}::${sname}`;
       const existing = map.get(key) || {
@@ -153,7 +157,7 @@ export function EngineerPortalView({
       map.set(key, existing);
     }
     return Array.from(map.values()).sort((a, b) => b.commission - a.commission);
-  }, [profile.client_breakdown, profile.commission_entries]);
+  }, [profile.client_breakdown, profile.commission_entries, generalCustomerFallback]);
 
   const monthlyTrend = profile.monthly_trend || [];
   const hasTrendData = monthlyTrend.some((m) => m.commission > 0 || m.payout > 0);
@@ -161,20 +165,25 @@ export function EngineerPortalView({
   const telUrl = buildTelUrl(profile.shop.phone);
   const waPayoutUrl = buildWhatsAppUrl(
     profile.shop.phone,
-    `আসসালামু আলাইকুম, আমি ইঞ্জিনিয়ার ${profile.name} (${profile.phone})। আমার বর্তমান পাওনা কমিশন ${fmtTaka(profile.summary.commission_due, c)} উত্তোলনের জন্য অনুরোধ করছি।`
+    t('portal.waPayoutMsg', {
+      name: profile.name,
+      phone: profile.phone,
+      amount: fmtTaka(profile.summary.commission_due, c),
+    })
   );
 
   const handlePrintStatement = () => {
     const parts: string[] = [];
     if (commDateFrom || commDateTo) {
-      parts.push(`তারিখ: ${commDateFrom || '...'} থেকে ${commDateTo || '...'}`);
+      parts.push(t('portal.filterDatePart', { from: commDateFrom || '...', to: commDateTo || '...' }));
     }
-    if (commSearch.trim()) parts.push(`সার্চ: ${commSearch.trim()}`);
+    if (commSearch.trim()) parts.push(t('portal.filterSearchPart', { query: commSearch.trim() }));
     printEngineerStatement(
       profile,
       filteredCommissions,
       filteredPayouts,
-      parts.length ? parts.join(' • ') : 'সকল রেকর্ড'
+      parts.length ? parts.join(' • ') : t('portal.allRecordsLabel'),
+      lang
     );
   };
 
@@ -192,13 +201,13 @@ export function EngineerPortalView({
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold text-amber-200">
-                    <HardHat className="w-3 h-3" /> ইঞ্জিনিয়ার পার্টনার
+                    <HardHat className="w-3 h-3" /> {t('portal.engineerPartnerBadge')}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#d4af37]/25 text-amber-100 text-[11px] font-bold">
-                    রড: {fmtTaka(profile.summary.rod_commission_rate, c)}/কেজি
+                    {t('portal.rodRateShort', { rate: fmtTaka(profile.summary.rod_commission_rate, c) })}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#d4af37]/25 text-amber-100 text-[11px] font-bold">
-                    সিমেন্ট: {fmtTaka(profile.summary.cement_commission_rate, c)}/বস্তা
+                    {t('portal.cementRateShort', { rate: fmtTaka(profile.summary.cement_commission_rate, c) })}
                   </span>
                 </div>
 
@@ -215,8 +224,8 @@ export function EngineerPortalView({
                 {/* Paid vs Earned Progress */}
                 <div className="pt-1 max-w-md space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] text-slate-200">
-                    <span>কমিশন উত্তোলন অগ্রগতি</span>
-                    <span className="font-bold text-emerald-300">{paidPercent}% উত্তোলিত</span>
+                    <span>{t('portal.commissionWithdrawProgress')}</span>
+                    <span className="font-bold text-emerald-300">{t('portal.withdrawnPercentLabel', { percent: paidPercent })}</span>
                   </div>
                   <div className="h-2 rounded-full bg-white/15 overflow-hidden">
                     <div
@@ -230,7 +239,7 @@ export function EngineerPortalView({
               {/* Right: Wallet Balance & Quick Actions */}
               <div className="flex flex-col sm:items-end gap-3 lg:min-w-[260px]">
                 <div className="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl px-4 py-3.5 sm:text-right w-full sm:w-auto">
-                  <p className="text-[11px] font-semibold text-amber-200">বর্তমান পাওনা কমিশন</p>
+                  <p className="text-[11px] font-semibold text-amber-200">{t('portal.currentDueCommission')}</p>
                   <p className="text-2xl sm:text-3xl font-black tracking-tight mt-0.5 text-white">
                     {fmtTaka(profile.summary.commission_due, c)}
                   </p>
@@ -244,7 +253,7 @@ export function EngineerPortalView({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#d4af37] hover:bg-[#c39e2b] text-[#0f293a] text-xs font-extrabold shadow-xs transition"
                     >
-                      <MessageCircle className="w-3.5 h-3.5" /> উত্তোলন রিকোয়েস্ট
+                      <MessageCircle className="w-3.5 h-3.5" /> {t('portal.withdrawRequestBtn')}
                     </a>
                   )}
                   {telUrl && (
@@ -252,14 +261,14 @@ export function EngineerPortalView({
                       href={telUrl}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition"
                     >
-                      <Phone className="w-3.5 h-3.5 text-amber-300" /> কল করুন
+                      <Phone className="w-3.5 h-3.5 text-amber-300" /> {t('portal.callBtn')}
                     </a>
                   )}
                   <button
                     onClick={handlePrintStatement}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition cursor-pointer"
                   >
-                    <Printer className="w-3.5 h-3.5" /> স্টেটমেন্ট PDF
+                    <Printer className="w-3.5 h-3.5" /> {t('portal.statementPdfBtn')}
                   </button>
                 </div>
               </div>
@@ -270,7 +279,7 @@ export function EngineerPortalView({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white rounded-2xl border border-[#e6dcc8] p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#7a6751]">মোট অর্জিত কমিশন</p>
+                <p className="text-[11px] font-bold text-[#7a6751]">{t('portal.totalCommissionEarned')}</p>
                 <p className="text-lg sm:text-xl font-black text-[#0f293a] mt-1 truncate">
                   {fmtTaka(profile.summary.total_commission_earned, c)}
                 </p>
@@ -282,7 +291,7 @@ export function EngineerPortalView({
 
             <div className="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-emerald-800">মোট উত্তোলন</p>
+                <p className="text-[11px] font-bold text-emerald-800">{t('portal.totalWithdrawn')}</p>
                 <p className="text-lg sm:text-xl font-black text-emerald-700 mt-1 truncate">
                   {fmtTaka(profile.summary.total_commission_paid, c)}
                 </p>
@@ -294,9 +303,9 @@ export function EngineerPortalView({
 
             <div className="bg-white rounded-2xl border border-[#e6dcc8] p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#7a6751]">মোট রেফার্ড রড</p>
+                <p className="text-[11px] font-bold text-[#7a6751]">{t('portal.totalReferredRod')}</p>
                 <p className="text-sm sm:text-base font-black text-[#0f293a] mt-1">
-                  {fmtRodWeight(totalRodKg)}
+                  {fmtRodWeight(totalRodKg, lang)}
                 </p>
               </div>
               <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#0f293a] flex items-center justify-center flex-shrink-0">
@@ -306,9 +315,9 @@ export function EngineerPortalView({
 
             <div className="bg-white rounded-2xl border border-[#e6dcc8] p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#8c6b1c]">মোট রেফার্ড সিমেন্ট</p>
+                <p className="text-[11px] font-bold text-[#8c6b1c]">{t('portal.totalReferredCement')}</p>
                 <p className="text-base sm:text-lg font-black text-[#9a741c] mt-1">
-                  {fmtQty(totalCementBags)} বস্তা
+                  {t('portal.cementBagsQty', { qty: fmtQty(totalCementBags) })}
                 </p>
               </div>
               <div className="w-9 h-9 rounded-xl bg-amber-100 text-[#9a741c] flex items-center justify-center flex-shrink-0">
@@ -323,7 +332,7 @@ export function EngineerPortalView({
               <div className="flex items-center gap-2 mb-3">
                 <TrendingUp className="w-4 h-4 text-[#b88e2d]" />
                 <h3 className="text-sm font-extrabold text-[#2e2316]">
-                  গত ৬ মাসের কমিশন অর্জন ও উত্তোলন
+                  {t('portal.monthlyCommissionTrendTitle')}
                 </h3>
               </div>
               <div className="w-full h-56">
@@ -345,12 +354,12 @@ export function EngineerPortalView({
                       }}
                       formatter={(val: unknown, name: unknown) => [
                         fmtTaka(Number(val || 0), c),
-                        name === 'commission' ? 'অর্জিত কমিশন' : 'উত্তোলন',
+                        name === 'commission' ? t('portal.legendCommissionEarned') : t('portal.legendPayout'),
                       ]}
                     />
                     <Legend
                       wrapperStyle={{ fontSize: '11px' }}
-                      formatter={(value) => (value === 'commission' ? 'অর্জিত কমিশন' : 'উত্তোলন')}
+                      formatter={(value) => (value === 'commission' ? t('portal.legendCommissionEarned') : t('portal.legendPayout'))}
                     />
                     <Bar dataKey="commission" fill="#b88e2d" radius={[6, 6, 0, 0]} maxBarSize={28} />
                     <Bar dataKey="payout" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={28} />
@@ -365,18 +374,18 @@ export function EngineerPortalView({
             <div className="px-4 sm:px-5 py-3.5 border-b border-[#efe6d6] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#b88e2d]" />
-                <h3 className="text-sm font-extrabold text-[#2e2316]">সাম্প্রতিক কমিশন এন্ট্রি</h3>
+                <h3 className="text-sm font-extrabold text-[#2e2316]">{t('portal.recentCommissionEntries')}</h3>
               </div>
               <button
                 onClick={() => setActiveTab('commissions')}
                 className="text-xs font-bold text-[#9a741c] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
               >
-                সব দেখুন ({profile.commission_entries.length}) <ArrowUpRight className="w-3.5 h-3.5" />
+                {t('portal.viewAllCount', { count: profile.commission_entries.length })} <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
             {profile.commission_entries.length === 0 ? (
               <div className="p-8 text-center text-xs text-[#7a6751]">
-                এখনো কোনো কমিশন এন্ট্রি পাওয়া যায়নি।
+                {t('portal.noCommissionEntriesYet')}
               </div>
             ) : (
               <div className="divide-y divide-[#f2eadc]">
@@ -387,12 +396,11 @@ export function EngineerPortalView({
                   >
                     <div className="min-w-0 space-y-0.5">
                       <p className="text-xs font-extrabold text-[#0f293a] truncate">
-                        {entry.customer_name || 'সাধারণ গ্রাহক'}
+                        {entry.customer_name || generalCustomerFallback}
                         {entry.site_name ? ` • ${entry.site_name}` : ''}
                       </p>
                       <p className="text-[11px] text-[#7a6751]">
-                        {entry.invoice_no} • {entry.date} • রড {fmtQty(entry.rod_kg)} কেজি, সিমেন্ট{' '}
-                        {fmtQty(entry.cement_bags)} বস্তা
+                        {entry.invoice_no} • {entry.date} • {t('portal.rodVolumeLine', { qty: fmtQty(entry.rod_kg) })}, {t('portal.cementVolumeLine', { qty: fmtQty(entry.cement_bags) })}
                       </p>
                     </div>
                     <span className="text-sm font-black text-emerald-700 flex-shrink-0">
@@ -414,7 +422,7 @@ export function EngineerPortalView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#0f293a]">
                 <Filter className="w-3.5 h-3.5 text-[#b88e2d]" />
-                <span>কমিশন সার্চ ও তারিখ ফিল্টার</span>
+                <span>{t('portal.commissionSearchFilterTitle')}</span>
               </div>
               <div className="flex items-center gap-2">
                 {(commSearch || commDateFrom || commDateTo) && (
@@ -426,14 +434,14 @@ export function EngineerPortalView({
                     }}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#e6dcc8] text-[11px] font-bold text-[#6b583e] cursor-pointer"
                   >
-                    <RotateCcw className="w-3 h-3" /> রিসেট
+                    <RotateCcw className="w-3 h-3" /> {t('portal.resetBtn')}
                   </button>
                 )}
                 <button
                   onClick={handlePrintStatement}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0f293a] text-white text-[11px] font-bold cursor-pointer"
                 >
-                  <Printer className="w-3.5 h-3.5" /> স্টেটমেন্ট PDF
+                  <Printer className="w-3.5 h-3.5" /> {t('portal.statementPdfBtn')}
                 </button>
               </div>
             </div>
@@ -445,7 +453,7 @@ export function EngineerPortalView({
                   type="text"
                   value={commSearch}
                   onChange={(e) => setCommSearch(e.target.value)}
-                  placeholder="গ্রাহক, সাইট বা চালান খুঁজুন..."
+                  placeholder={t('portal.searchCommissionPlaceholder')}
                   className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#e6dcc8] bg-[#faf8f5] text-xs focus:outline-none focus:border-[#b88e2d]"
                 />
               </div>
@@ -455,7 +463,7 @@ export function EngineerPortalView({
                   type="date"
                   value={commDateFrom}
                   onChange={(e) => setCommDateFrom(e.target.value)}
-                  aria-label="শুরুর তারিখ"
+                  aria-label={t('portal.startDateAria')}
                   className="w-full pl-8 pr-2.5 py-2 rounded-xl border border-[#e6dcc8] bg-[#faf8f5] text-xs focus:outline-none focus:border-[#b88e2d]"
                 />
               </div>
@@ -465,7 +473,7 @@ export function EngineerPortalView({
                   type="date"
                   value={commDateTo}
                   onChange={(e) => setCommDateTo(e.target.value)}
-                  aria-label="শেষের তারিখ"
+                  aria-label={t('portal.endDateAria')}
                   className="w-full pl-8 pr-2.5 py-2 rounded-xl border border-[#e6dcc8] bg-[#faf8f5] text-xs focus:outline-none focus:border-[#b88e2d]"
                 />
               </div>
@@ -474,16 +482,16 @@ export function EngineerPortalView({
             {/* Filtered Totals Strip */}
             <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] bg-[#faf8f5] border border-[#efe6d6] rounded-xl px-3 py-2">
               <span className="font-bold text-[#5c4c3a]">
-                ফিল্টার ফলাফল ({filteredCommissions.length}টি):
+                {t('portal.filterResultsCount', { count: filteredCommissions.length })}
               </span>
               <span className="font-bold text-[#0f293a]">
-                রড: {fmtRodWeight(filteredTotals.rod_kg)}
+                {t('portal.rodLabelColon')} {fmtRodWeight(filteredTotals.rod_kg, lang)}
               </span>
               <span className="font-bold text-[#8c6b1c]">
-                সিমেন্ট: {fmtQty(filteredTotals.cement_bags)} বস্তা
+                {t('portal.cementLabelColon')} {t('portal.cementBagsQty', { qty: fmtQty(filteredTotals.cement_bags) })}
               </span>
               <span className="font-black text-emerald-700 ml-auto">
-                মোট কমিশন: {fmtTaka(filteredTotals.commission, c)}
+                {t('portal.totalCommissionLabel')} {fmtTaka(filteredTotals.commission, c)}
               </span>
             </div>
           </div>
@@ -492,7 +500,7 @@ export function EngineerPortalView({
           <div className="bg-white rounded-3xl border border-[#e6dcc8] shadow-2xs overflow-hidden">
             {filteredCommissions.length === 0 ? (
               <div className="p-10 text-center text-xs text-[#7a6751]">
-                এই ফিল্টারে কোনো কমিশন এন্ট্রি পাওয়া যায়নি।
+                {t('portal.noFilteredCommissions')}
               </div>
             ) : (
               <>
@@ -501,11 +509,11 @@ export function EngineerPortalView({
                   <table className="w-full text-xs">
                     <thead className="bg-[#faf8f5] text-[#6b583e] border-b border-[#efe6d6]">
                       <tr>
-                        <th className="py-3 px-4 text-left">তারিখ ও চালান</th>
-                        <th className="py-3 px-3 text-left">গ্রাহক / সাইট</th>
-                        <th className="py-3 px-3 text-right">রড (কেজি × রেট)</th>
-                        <th className="py-3 px-3 text-right">সিমেন্ট (বস্তা × রেট)</th>
-                        <th className="py-3 px-4 text-right">কমিশন</th>
+                        <th className="py-3 px-4 text-left">{t('portal.colDateChalan')}</th>
+                        <th className="py-3 px-3 text-left">{t('portal.colCustomerSite')}</th>
+                        <th className="py-3 px-3 text-right">{t('portal.colRodKgRate')}</th>
+                        <th className="py-3 px-3 text-right">{t('portal.colCementBagRate')}</th>
+                        <th className="py-3 px-4 text-right">{t('portal.colCommission')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#f2eadc]">
@@ -524,7 +532,7 @@ export function EngineerPortalView({
                             )}
                           </td>
                           <td className="py-3 px-3 text-right">
-                            <span className="font-bold text-[#0f293a]">{fmtQty(entry.rod_kg)} কেজি</span>
+                            <span className="font-bold text-[#0f293a]">{fmtQty(entry.rod_kg)} {t('portal.kgUnit')}</span>
                             {entry.rod_kg > 0 && entry.rod_rate > 0 && (
                               <p className="text-[10px] text-[#7a6751]">
                                 × {fmtTaka(entry.rod_rate, c)}
@@ -533,7 +541,7 @@ export function EngineerPortalView({
                           </td>
                           <td className="py-3 px-3 text-right">
                             <span className="font-bold text-[#2e2316]">
-                              {fmtQty(entry.cement_bags)} বস্তা
+                              {t('portal.cementBagsQty', { qty: fmtQty(entry.cement_bags) })}
                             </span>
                             {entry.cement_bags > 0 && entry.cement_rate > 0 && (
                               <p className="text-[10px] text-[#7a6751]">
@@ -557,7 +565,7 @@ export function EngineerPortalView({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-xs font-extrabold text-[#0f293a]">
-                            {entry.customer_name || 'সাধারণ গ্রাহক'}
+                            {entry.customer_name || generalCustomerFallback}
                           </p>
                           {entry.site_name && (
                             <p className="text-[11px] text-[#8c6b1c] font-semibold flex items-center gap-1">
@@ -574,11 +582,11 @@ export function EngineerPortalView({
                       </div>
                       <div className="flex flex-wrap gap-2 text-[11px]">
                         <span className="px-2.5 py-1 rounded-lg bg-[#faf8f5] border border-[#ece2d0] font-semibold text-[#0f293a]">
-                          রড: {fmtQty(entry.rod_kg)} কেজি
+                          {t('portal.rodLabelColon')} {fmtQty(entry.rod_kg)} {t('portal.kgUnit')}
                           {entry.rod_rate > 0 ? ` (×${fmtTaka(entry.rod_rate, c)})` : ''}
                         </span>
                         <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/70 font-semibold text-[#8c6b1c]">
-                          সিমেন্ট: {fmtQty(entry.cement_bags)} বস্তা
+                          {t('portal.cementLabelColon')} {t('portal.cementBagsQty', { qty: fmtQty(entry.cement_bags) })}
                           {entry.cement_rate > 0 ? ` (×${fmtTaka(entry.cement_rate, c)})` : ''}
                         </span>
                       </div>
@@ -601,7 +609,7 @@ export function EngineerPortalView({
                 type="text"
                 value={payoutSearch}
                 onChange={(e) => setPayoutSearch(e.target.value)}
-                placeholder="ভাউচার নং, মাধ্যম বা নোট খুঁজুন..."
+                placeholder={t('portal.searchPayoutPlaceholder')}
                 className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#e6dcc8] bg-[#faf8f5] text-xs focus:outline-none focus:border-[#b88e2d]"
               />
             </div>
@@ -613,7 +621,7 @@ export function EngineerPortalView({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
                 >
-                  <MessageCircle className="w-3.5 h-3.5" /> উত্তোলন রিকোয়েস্ট
+                  <MessageCircle className="w-3.5 h-3.5" /> {t('portal.withdrawRequestBtn')}
                 </a>
               )}
               <button
@@ -628,7 +636,7 @@ export function EngineerPortalView({
           <div className="bg-white rounded-3xl border border-[#e6dcc8] shadow-2xs overflow-hidden">
             {filteredPayouts.length === 0 ? (
               <div className="p-10 text-center text-xs text-[#7a6751]">
-                কোনো উত্তোলন রেকর্ড পাওয়া যায়নি।
+                {t('portal.noPayoutRecordsFound')}
               </div>
             ) : (
               <>
@@ -636,10 +644,10 @@ export function EngineerPortalView({
                   <table className="w-full text-xs">
                     <thead className="bg-[#faf8f5] text-[#6b583e] border-b border-[#efe6d6]">
                       <tr>
-                        <th className="py-3 px-4 text-left">তারিখ ও ভাউচার</th>
-                        <th className="py-3 px-3 text-left">মাধ্যম</th>
-                        <th className="py-3 px-3 text-left">নোট</th>
-                        <th className="py-3 px-4 text-right">উত্তোলিত পরিমাণ</th>
+                        <th className="py-3 px-4 text-left">{t('portal.colDateVoucher')}</th>
+                        <th className="py-3 px-3 text-left">{t('portal.colMethod')}</th>
+                        <th className="py-3 px-3 text-left">{t('portal.colNote')}</th>
+                        <th className="py-3 px-4 text-right">{t('portal.colWithdrawnAmount')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#f2eadc]">
@@ -651,7 +659,7 @@ export function EngineerPortalView({
                           </td>
                           <td className="py-3 px-3">
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
-                              {paymentMethodLabel(p.payment_method)}
+                              {paymentMethodLabel(p.payment_method, lang)}
                             </span>
                           </td>
                           <td className="py-3 px-3 text-[#6b583e]">{p.note || '-'}</td>
@@ -670,7 +678,7 @@ export function EngineerPortalView({
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-xs font-extrabold text-[#0f293a]">{p.invoice_no}</p>
                         <p className="text-[11px] text-[#7a6751]">
-                          {p.date} • {paymentMethodLabel(p.payment_method)}
+                          {p.date} • {paymentMethodLabel(p.payment_method, lang)}
                         </p>
                         {p.note && <p className="text-[11px] text-[#6b583e]">{p.note}</p>}
                       </div>
@@ -691,17 +699,17 @@ export function EngineerPortalView({
         <div className="space-y-4">
           <div>
             <h3 className="text-base font-extrabold text-[#0f293a]">
-              রেফার্ড গ্রাহক ও সাইট তালিকা ({clientBreakdown.length}টি)
+              {t('portal.referredClientsTitle', { count: clientBreakdown.length })}
             </h3>
             <p className="text-xs text-[#7a6751]">
-              সর্বোচ্চ কমিশন অনুযায়ী সাজানো আপনার রেফার্ড ক্লায়েন্ট ও প্রজেক্টসমূহ।
+              {t('portal.referredClientsSub')}
             </p>
           </div>
 
           {clientBreakdown.length === 0 ? (
             <div className="bg-white rounded-3xl border border-[#e6dcc8] p-10 text-center space-y-2">
               <Users className="w-9 h-9 text-[#d4c4a8] mx-auto" />
-              <p className="text-xs text-[#7a6751]">এখনো কোনো রেফার্ড ক্লায়েন্ট রেকর্ড নেই।</p>
+              <p className="text-xs text-[#7a6751]">{t('portal.noReferredClientsYet')}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -732,12 +740,12 @@ export function EngineerPortalView({
                             <MapPin className="w-3 h-3 flex-shrink-0" /> {item.site_name}
                           </p>
                         ) : (
-                          <p className="text-[11px] text-[#7a6751]">মূল অ্যাকাউন্ট</p>
+                          <p className="text-[11px] text-[#7a6751]">{t('portal.mainAccountLabel')}</p>
                         )}
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p className="text-[10px] font-bold text-[#7a6751]">মোট কমিশন</p>
+                      <p className="text-[10px] font-bold text-[#7a6751]">{t('portal.totalCommissionShort')}</p>
                       <p className="text-sm font-black text-emerald-700">
                         {fmtTaka(item.commission, c)}
                       </p>
@@ -746,13 +754,13 @@ export function EngineerPortalView({
 
                   <div className="flex flex-wrap gap-2 text-[11px]">
                     <span className="px-2.5 py-1 rounded-lg bg-[#faf8f5] border border-[#ece2d0] font-bold text-[#5c4c3a]">
-                      {item.sales_count}টি চালান
+                      {t('portal.invoicesCountTi', { count: item.sales_count })}
                     </span>
                     <span className="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-[#0f293a]">
-                      রড: {fmtRodWeight(item.rod_kg)}
+                      {t('portal.rodLabelColon')} {fmtRodWeight(item.rod_kg, lang)}
                     </span>
                     <span className="px-2.5 py-1 rounded-lg bg-amber-50 font-bold text-[#8c6b1c]">
-                      সিমেন্ট: {fmtQty(item.cement_bags)} বস্তা
+                      {t('portal.cementLabelColon')} {t('portal.cementBagsQty', { qty: fmtQty(item.cement_bags) })}
                     </span>
                   </div>
                 </div>

@@ -31,49 +31,11 @@ import {
   startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth,
   startOfYear, endOfYear, subDays, subMonths
 } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { printElement } from '@/lib/printUtils';
-import { toBengaliDigits } from '@/lib/bengaliUtils';
-
-// Universal Bengali number & currency helpers
-const formatBnNum = (amount: number | undefined | null): string => {
-  if (amount === undefined || amount === null || isNaN(amount)) return '০';
-  const num = Math.round(amount);
-  return toBengaliDigits(num.toLocaleString('en-IN'));
-};
-
-const formatBnDec = (amount: number | undefined | null, decimals: number = 2): string => {
-  if (amount === undefined || amount === null || isNaN(amount)) return '০';
-  const val = Number(amount);
-  const formatted = val % 1 === 0 ? val.toLocaleString('en-IN') : val.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: decimals });
-  return toBengaliDigits(formatted);
-};
-
-const formatBnDate = (dateVal: Date | string | undefined | null, pattern: string = 'dd MMMM yyyy'): string => {
-  if (!dateVal) return '—';
-  try {
-    const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal;
-    if (isNaN(d.getTime())) return String(dateVal);
-    const raw = format(d, pattern, { locale: bn });
-    return toBengaliDigits(raw);
-  } catch {
-    return '—';
-  }
-};
-
-const formatBnTime = (dateVal: Date | string | undefined | null): string => {
-  if (!dateVal) return '';
-  try {
-    const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal;
-    if (isNaN(d.getTime())) return '';
-    const raw = format(d, 'hh:mm a', { locale: bn })
-      .replace('AM', 'পূর্বাহ্ন')
-      .replace('PM', 'অপরাহ্ন');
-    return toBengaliDigits(raw);
-  } catch {
-    return '';
-  }
-};
+import { formatDigits } from '@/lib/bengaliUtils';
+import { useLanguage } from '@/lib/languageContext';
+import { translate, type AppLanguage } from '@/lib/i18n';
 
 interface ReportOrderItem {
   productId?: string;
@@ -125,6 +87,8 @@ interface ReportExpense {
   date: string;
   paymentMethod?: string;
   isIncludedInLandedCost?: boolean;
+  synthType?: 'ship' | 'labor';
+  synthInvNo?: string;
 }
 
 interface ReportCapitalEntry {
@@ -174,7 +138,49 @@ function MasterReportsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { shopName } = useShopSettings();
+  const { lang, t, td } = useLanguage();
   const rawTab = searchParams ? searchParams.get('tab') : null;
+
+  const fmtDig = useCallback((val: string | number | undefined | null): string => formatDigits(val, lang), [lang]);
+  const fmtNum = useCallback((amount: number | undefined | null): string => {
+    if (amount === undefined || amount === null || isNaN(amount)) return formatDigits('0', lang);
+    return formatDigits(Math.round(amount).toLocaleString('en-IN'), lang);
+  }, [lang]);
+  const fmtDec = useCallback((amount: number | undefined | null, decimals: number = 2): string => {
+    if (amount === undefined || amount === null || isNaN(amount)) return formatDigits('0', lang);
+    const val = Number(amount);
+    const formatted = val % 1 === 0 ? val.toLocaleString('en-IN') : val.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: decimals });
+    return formatDigits(formatted, lang);
+  }, [lang]);
+  const fmtDate = useCallback((dateVal: Date | string | undefined | null, pattern: string = 'dd MMMM yyyy'): string => {
+    if (!dateVal) return '—';
+    try {
+      const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal;
+      if (isNaN(d.getTime())) return String(dateVal);
+      const raw = format(d, pattern, { locale: lang === 'en' ? enUS : bn });
+      return formatDigits(raw, lang);
+    } catch {
+      return '—';
+    }
+  }, [lang]);
+  const fmtTime = useCallback((dateVal: Date | string | undefined | null): string => {
+    if (!dateVal) return '';
+    try {
+      const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal;
+      if (isNaN(d.getTime())) return '';
+      const raw = format(d, 'hh:mm a', { locale: lang === 'en' ? enUS : bn })
+        .replace('AM', translate(lang, 'reports.amLabel'))
+        .replace('PM', translate(lang, 'reports.pmLabel'));
+      return formatDigits(raw, lang);
+    } catch {
+      return '';
+    }
+  }, [lang]);
+  const getExpenseTitle = (e: ReportExpense) => {
+    if (e.synthType === 'ship') return t('reports.synthShipTitle', { invNo: e.synthInvNo || '' });
+    if (e.synthType === 'labor') return t('reports.synthLaborTitle', { invNo: e.synthInvNo || '' });
+    return e.title;
+  };
 
   // Resolve aliases to canonical tabs
   const resolveTab = (t: string | null): string => {
@@ -318,7 +324,7 @@ function MasterReportsContent() {
           return {
             id: String(t.id || t.invoice_no),
             invoiceNo: t.invoice_no || String(t.id || ''),
-            customerName: t.party_name || 'সাধারণ ক্রেতা',
+            customerName: t.party_name || '',
             customerPhone: t.party_phone || '',
             customerId: String(t.party || ''),
             totalAmount: totalAmt,
@@ -367,7 +373,7 @@ function MasterReportsContent() {
           return {
             id: String(t.id || t.invoice_no),
             invoiceNo: t.invoice_no || String(t.id || ''),
-            customerName: t.party_name || 'সাধারণ ক্রেতা',
+            customerName: t.party_name || '',
             customerPhone: t.party_phone || '',
             customerId: String(t.party || ''),
             totalAmount: totalAmt,
@@ -394,7 +400,7 @@ function MasterReportsContent() {
         .map((t: any) => ({
           id: String(t.id || t.invoice_no),
           invoiceNo: t.invoice_no || String(t.id || ''),
-          supplierName: t.party_name || 'সরবরাহকারী',
+          supplierName: t.party_name || '',
           supplierPhone: t.party_phone || '',
           supplierId: String(t.party || ''),
           totalAmount: Number(t.total_amount || 0),
@@ -515,7 +521,9 @@ function MasterReportsContent() {
         if (nl.shippingCost > 0 && (!nl.invUpper || !coveredShippingInvNos.has(nl.invUpper))) {
           mappedExp.push({
             id: `pur-ship-${nl.invNo}`,
-            title: `ক্রয় পরিবহন ও গাড়ি ভাড়া (চালান #${nl.invNo})`,
+            title: '',
+            synthType: 'ship',
+            synthInvNo: nl.invNo,
             category: 'পরিবহন ও গাড়ি ভাড়া',
             amount: nl.shippingCost,
             date: nl.date,
@@ -526,7 +534,9 @@ function MasterReportsContent() {
         if (nl.laborCost > 0 && (!nl.invUpper || !coveredLaborInvNos.has(nl.invUpper))) {
           mappedExp.push({
             id: `pur-lab-${nl.invNo}`,
-            title: `ক্রয় লেবার ও আনলোডিং খরচ (চালান #${nl.invNo})`,
+            title: '',
+            synthType: 'labor',
+            synthInvNo: nl.invNo,
             category: 'লেবার ও আনলোডিং খরচ',
             amount: nl.laborCost,
             date: nl.date,
@@ -617,7 +627,7 @@ function MasterReportsContent() {
           (meta.ownerName && String(meta.ownerName).trim()) ||
           (t.party_name && String(t.party_name).trim()) ||
           (meta.partyName && String(meta.partyName).trim()) ||
-          'মালিকের মূলধন';
+          '';
 
         const dateStr =
           meta.date ||
@@ -638,11 +648,11 @@ function MasterReportsContent() {
 
     } catch (err) {
       console.error('Failed to load reports data:', err);
-      toast.error('রিপোর্ট ডাটা লোড করতে সমস্যা হয়েছে');
+      toast.error(t('reports.loadError'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadAllData();
@@ -883,7 +893,7 @@ function MasterReportsContent() {
       if (inRange) {
         periodCapital += c.amount;
       }
-      const key = c.ownerName.trim() || 'অনির্ধারিত মূলধন';
+      const key = c.ownerName.trim() || '__unspecified__';
       const existing = ownerMap.get(key) || { ownerName: key, count: 0, total: 0, periodTotal: 0 };
       existing.count += 1;
       existing.total += c.amount;
@@ -1093,7 +1103,7 @@ function MasterReportsContent() {
   const handleSaveBank = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bankName.trim()) {
-      toast.error('ব্যাংক এর নাম লিখুন');
+      toast.error(t('reports.bankNameRequired'));
       return;
     }
     try {
@@ -1104,7 +1114,7 @@ function MasterReportsContent() {
         branch: bankBranch.trim(),
         balance: Number(bankBalance || 0)
       });
-      toast.success('নতুন ব্যাংক একাউন্ট যোগ করা হয়েছে');
+      toast.success(t('reports.bankAddedSuccess'));
       setBankModalOpen(false);
       setBankName('');
       setBankAccNo('');
@@ -1112,14 +1122,14 @@ function MasterReportsContent() {
       setBankBalance(0);
       loadAllData();
     } catch {
-      toast.error('ব্যাংক সংরক্ষণ করা সম্ভব হয়নি');
+      toast.error(t('reports.bankSaveError'));
     } finally {
       setIsSubmittingBank(false);
     }
   };
 
   // Business info fallback
-  const shopTitle = settings?.business_name || 'আমার প্রতিষ্ঠান';
+  const shopTitle = settings?.business_name || t('reports.myBusinessFallback');
   const shopPhone = settings?.phone || '';
   const shopAddress = settings?.address || '';
 
@@ -1141,10 +1151,10 @@ function MasterReportsContent() {
               </div>
               <div>
                 <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                  ব্যবসার রিপোর্ট সমূহ (ERP System Reports)
+                  {t('reports.pageTitle')}
                 </h1>
                 <p className="text-xs text-slate-500 font-semibold">
-                  {shopTitle} — বিক্রয়, লাভ-ক্ষতি, স্টক, খরচ ও দেনা-পাওনার স্বয়ংক্রিয় হিসাব বিবরণী
+                  {t('reports.pageSubtitle', { shop: shopTitle })}
                 </p>
               </div>
             </div>
@@ -1158,7 +1168,7 @@ function MasterReportsContent() {
                 onClick={() => handleTabChange('hub')}
                 className="h-9 px-3.5 rounded-xl border-slate-200 hover:bg-slate-50 font-bold text-xs text-slate-700 cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4 mr-1 text-orange-500" /> সকল রিপোর্ট হাব
+                <ArrowLeft className="w-4 h-4 mr-1 text-orange-500" /> {t('reports.allReportsHub')}
               </Button>
             )}
 
@@ -1168,10 +1178,10 @@ function MasterReportsContent() {
               onClick={loadAllData}
               disabled={loading}
               className="h-9 px-3 rounded-xl border-slate-200 hover:bg-slate-50 font-bold text-xs text-slate-700 cursor-pointer"
-              title="রিফ্রেশ করুন"
+              title={t('reports.refreshTitle')}
             >
               <RefreshCcw className={cn("w-3.5 h-3.5 mr-1 text-slate-500", loading && "animate-spin")} />
-              রিফ্রেশ
+              {t('reports.refresh')}
             </Button>
 
             {activeTab !== 'hub' && (
@@ -1181,7 +1191,7 @@ function MasterReportsContent() {
                 className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
-                প্রিন্ট রিপোর্ট
+                {t('reports.printReport')}
               </Button>
             )}
           </div>
@@ -1190,13 +1200,13 @@ function MasterReportsContent() {
         {/* TOP TABS NAVIGATION */}
         <div className="bg-slate-100/90 p-1.5 rounded-2xl flex flex-nowrap md:flex-wrap overflow-x-auto custom-scrollbar gap-1 border border-slate-200/80">
           {[
-            { id: 'hub', label: 'সকল রিপোর্ট হাব', icon: Layers },
-            { id: 'sales', label: 'বিক্রয় ও লাভ', icon: ShoppingBag },
-            { id: 'purchases', label: 'ক্রয় ও পরিচালন ব্যয়', icon: ShoppingCart },
-            { id: 'profit_loss', label: 'লাভ-ক্ষতি বিবরণী (P&L)', icon: TrendingUp },
-            { id: 'stock', label: 'স্টক ও ইনভেন্টরি', icon: Package },
-            { id: 'dues', label: 'বাকি ও পাওনা-দেনা', icon: Users },
-            { id: 'daily_closing', label: 'দৈনিক ক্যাশ ও ব্যাংক ক্লোজিং', icon: Landmark }
+            { id: 'hub', label: t('reports.tabHub'), icon: Layers },
+            { id: 'sales', label: t('reports.tabSales'), icon: ShoppingBag },
+            { id: 'purchases', label: t('reports.tabPurchases'), icon: ShoppingCart },
+            { id: 'profit_loss', label: t('reports.tabProfitLoss'), icon: TrendingUp },
+            { id: 'stock', label: t('reports.tabStock'), icon: Package },
+            { id: 'dues', label: t('reports.tabDues'), icon: Users },
+            { id: 'daily_closing', label: t('reports.tabDailyClosing'), icon: Landmark }
           ].map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -1223,17 +1233,17 @@ function MasterReportsContent() {
           <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-black text-slate-500 mr-1 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" /> সময়কাল:
+                <Calendar className="w-3.5 h-3.5 text-slate-400" /> {t('reports.periodLabel')}
               </span>
               {[
-                { id: 'today', label: 'আজ' },
-                { id: 'yesterday', label: 'গতকাল' },
-                { id: 'this_week', label: 'চলতি সপ্তাহ' },
-                { id: 'this_month', label: 'চলতি মাস' },
-                { id: 'last_month', label: 'বিগত মাস' },
-                { id: 'this_year', label: 'চলতি বছর' },
-                { id: 'all', label: 'সকল সময়' },
-                { id: 'custom', label: 'কাস্টম' }
+                { id: 'today', label: t('reports.presetToday') },
+                { id: 'yesterday', label: t('reports.presetYesterday') },
+                { id: 'this_week', label: t('reports.presetThisWeek') },
+                { id: 'this_month', label: t('reports.presetThisMonth') },
+                { id: 'last_month', label: t('reports.presetLastMonth') },
+                { id: 'this_year', label: t('reports.presetThisYear') },
+                { id: 'all', label: t('reports.presetAll') },
+                { id: 'custom', label: t('reports.presetCustom') }
               ].map(p => (
                 <button
                   key={p.id}
@@ -1253,7 +1263,7 @@ function MasterReportsContent() {
             {/* Custom Range Inputs */}
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-xl border border-slate-200">
-                <span className="text-[11px] font-bold text-slate-400">শুরু:</span>
+                <span className="text-[11px] font-bold text-slate-400">{t('reports.startLabel')}</span>
                 <input
                   type="date"
                   value={startDate}
@@ -1266,7 +1276,7 @@ function MasterReportsContent() {
               </div>
               <span className="text-slate-400 font-bold text-xs">—</span>
               <div className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-xl border border-slate-200">
-                <span className="text-[11px] font-bold text-slate-400">শেষ:</span>
+                <span className="text-[11px] font-bold text-slate-400">{t('reports.endLabel')}</span>
                 <input
                   type="date"
                   value={endDate}
@@ -1296,37 +1306,37 @@ function MasterReportsContent() {
                       <ShoppingBag className="w-5 h-5" />
                     </div>
                     <span className="text-[11px] font-black bg-emerald-100/70 text-emerald-800 px-2 py-0.5 rounded-full">
-                      +{formatBnDec(salesMetrics.profitMargin, 1)}% মার্জিন
+                      {t('reports.hubSalesMarginBadge', { pct: fmtDec(salesMetrics.profitMargin, 1) })}
                     </span>
                   </div>
                   <div>
                     <h3 className="text-base font-black text-slate-900 group-hover:text-orange-600 transition-colors">
-                      ১. বিক্রয় ও লাভ রিপোর্ট (Sales & Profit)
+                      {t('reports.hubSalesTitle')}
                     </h3>
                     <p className="text-xs text-slate-500 font-medium mt-1">
-                      প্রতিদিনের ও মাসিক বিক্রয়, নগদ আদায়, বকেয়া এবং প্রতি চালানে অর্জিত নিট লাভ।
+                      {t('reports.hubSalesDesc')}
                     </p>
                   </div>
                   <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">মোট বিক্রয় (মাসিক)</span>
-                      <span className="font-black text-slate-800 font-mono">৳{formatBnNum(salesMetrics.totalSales)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubSalesTotalLabel')}</span>
+                      <span className="font-black text-slate-800 font-mono">৳{fmtNum(salesMetrics.totalSales)}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">অর্জিত নিট লাভ</span>
-                      <span className="font-black text-emerald-600 font-mono">+৳{formatBnNum(salesMetrics.totalProfit)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubSalesProfitLabel')}</span>
+                      <span className="font-black text-emerald-600 font-mono">+৳{fmtNum(salesMetrics.totalProfit)}</span>
                     </div>
                   </div>
                 </div>
                 <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-400">{toBengaliDigits(salesMetrics.count)} টি চালান</span>
+                  <span className="text-[11px] font-bold text-slate-400">{t('reports.invoicesCount', { count: fmtDig(salesMetrics.count) })}</span>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => handleTabChange('sales')}
                     className="h-8 rounded-lg text-xs font-bold border-slate-200 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 cursor-pointer"
                   >
-                    রিপোর্ট দেখুন <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                    {t('reports.viewReport')} <ArrowRight className="w-3.5 h-3.5 ml-1" />
                   </Button>
                 </div>
               </Card>
@@ -1339,37 +1349,37 @@ function MasterReportsContent() {
                       <ShoppingCart className="w-5 h-5" />
                     </div>
                     <span className="text-[11px] font-black bg-sky-100/70 text-sky-800 px-2 py-0.5 rounded-full">
-                      ক্রয় ও খরচ
+                      {t('reports.hubPurchasesBadge')}
                     </span>
                   </div>
                   <div>
                     <h3 className="text-base font-black text-slate-900 group-hover:text-orange-600 transition-colors">
-                      ২. ক্রয় ও পরিচালন ব্যয় (Purchase & Expenses)
+                      {t('reports.hubPurchasesTitle')}
                     </h3>
                     <p className="text-xs text-slate-500 font-medium mt-1">
-                      পণ্য ক্রয় হিসাব, সাপ্লায়ারকে পরিশোধ, বকেয়া এবং দোকান পরিচালন ব্যয়ের বিস্তারিত।
+                      {t('reports.hubPurchasesDesc')}
                     </p>
                   </div>
                   <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">পণ্য ক্রয় ব্যয়</span>
-                      <span className="font-black text-slate-800 font-mono">৳{formatBnNum(purchaseExpenseMetrics.totalPurchases)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubPurchasesTotalLabel')}</span>
+                      <span className="font-black text-slate-800 font-mono">৳{fmtNum(purchaseExpenseMetrics.totalPurchases)}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">পরিচালন খরচ</span>
-                      <span className="font-black text-rose-600 font-mono">৳{formatBnNum(purchaseExpenseMetrics.totalExpenses)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubPurchasesExpenseLabel')}</span>
+                      <span className="font-black text-rose-600 font-mono">৳{fmtNum(purchaseExpenseMetrics.totalExpenses)}</span>
                     </div>
                   </div>
                 </div>
                 <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-400">{toBengaliDigits(purchaseExpenseMetrics.purchaseCount)} টি ক্রয় চালান</span>
+                  <span className="text-[11px] font-bold text-slate-400">{t('reports.purchaseInvoicesCount', { count: fmtDig(purchaseExpenseMetrics.purchaseCount) })}</span>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => handleTabChange('purchases')}
                     className="h-8 rounded-lg text-xs font-bold border-slate-200 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 cursor-pointer"
                   >
-                    রিপোর্ট দেখুন <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                    {t('reports.viewReport')} <ArrowRight className="w-3.5 h-3.5 ml-1" />
                   </Button>
                 </div>
               </Card>
@@ -1385,42 +1395,42 @@ function MasterReportsContent() {
                       "text-[11px] font-black px-2 py-0.5 rounded-full",
                       pnlMetrics.netProfit >= 0 ? "bg-purple-100/70 text-purple-800" : "bg-rose-100/70 text-rose-800"
                     )}>
-                      নিট লাভ: {pnlMetrics.netMargin}%
+                      {t('reports.hubPnlNetBadge', { pct: fmtDig(pnlMetrics.netMargin) })}
                     </span>
                   </div>
                   <div>
                     <h3 className="text-base font-black text-slate-900 group-hover:text-orange-600 transition-colors">
-                      ৩. লাভ-ক্ষতি বিবরণী (Profit & Loss / P&L)
+                      {t('reports.hubPnlTitle')}
                     </h3>
                     <p className="text-xs text-slate-500 font-medium mt-1">
-                      মোট বিক্রয় আয়, বিক্রিত পণ্যের ক্রয়মূল্য (COGS), পরিচালন ব্যয় ও নিট মুনাফা।
+                      {t('reports.hubPnlDesc')}
                     </p>
                   </div>
                   <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">মোট ব্যবসায়িক লাভ</span>
-                      <span className="font-black text-slate-800 font-mono">৳{formatBnNum(pnlMetrics.grossProfit)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubPnlGrossProfitLabel')}</span>
+                      <span className="font-black text-slate-800 font-mono">৳{fmtNum(pnlMetrics.grossProfit)}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">নিট লাভ / লোকসান</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubPnlNetProfitLabel')}</span>
                       <span className={cn(
                         "font-black font-mono",
                         pnlMetrics.netProfit >= 0 ? "text-emerald-600" : "text-rose-600"
                       )}>
-                        {pnlMetrics.netProfit >= 0 ? '+' : ''}৳{formatBnNum(pnlMetrics.netProfit)}
+                        {pnlMetrics.netProfit >= 0 ? '+' : ''}৳{fmtNum(pnlMetrics.netProfit)}
                       </span>
                     </div>
                   </div>
                 </div>
                 <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-400">ব্যবসায়িক আয় বিবরণী</span>
+                  <span className="text-[11px] font-bold text-slate-400">{t('reports.hubPnlFooter')}</span>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => handleTabChange('profit_loss')}
                     className="h-8 rounded-lg text-xs font-bold border-slate-200 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 cursor-pointer"
                   >
-                    রিপোর্ট দেখুন <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                    {t('reports.viewReport')} <ArrowRight className="w-3.5 h-3.5 ml-1" />
                   </Button>
                 </div>
               </Card>
@@ -1433,37 +1443,37 @@ function MasterReportsContent() {
                       <Package className="w-5 h-5" />
                     </div>
                     <span className="text-[11px] font-black bg-amber-100/70 text-amber-800 px-2 py-0.5 rounded-full">
-                      {toBengaliDigits(inventoryMetrics.totalProducts)} টি পণ্য
+                      {t('reports.hubStockCountBadge', { count: fmtDig(inventoryMetrics.totalProducts) })}
                     </span>
                   </div>
                   <div>
                     <h3 className="text-base font-black text-slate-900 group-hover:text-orange-600 transition-colors">
-                      ৪. স্টক ও ইনভেন্টরি মূল্যায়ন (Stock Valuation)
+                      {t('reports.hubStockTitle')}
                     </h3>
                     <p className="text-xs text-slate-500 font-medium mt-1">
-                      গুদামে থাকা সকল পণ্যের স্টক সংখ্যা, ক্রয়মূল্য এবং বর্তমান মোট পণ্যের আর্থিক মূল্য।
+                      {t('reports.hubStockDesc')}
                     </p>
                   </div>
                   <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">মোট স্টক ক্রয়মূল্য</span>
-                      <span className="font-black text-slate-800 font-mono">৳{formatBnNum(inventoryMetrics.totalStockCost)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubStockCostLabel')}</span>
+                      <span className="font-black text-slate-800 font-mono">৳{fmtNum(inventoryMetrics.totalStockCost)}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">সম্ভাব্য বিক্রয় মূল্য</span>
-                      <span className="font-black text-amber-600 font-mono">৳{formatBnNum(inventoryMetrics.totalStockRetail)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubStockRetailLabel')}</span>
+                      <span className="font-black text-amber-600 font-mono">৳{fmtNum(inventoryMetrics.totalStockRetail)}</span>
                     </div>
                   </div>
                 </div>
                 <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-rose-500">{toBengaliDigits(inventoryMetrics.lowStockCount)} টি পণ্যে কম স্টক</span>
+                  <span className="text-[11px] font-bold text-rose-500">{t('reports.hubLowStockFooter', { count: fmtDig(inventoryMetrics.lowStockCount) })}</span>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => handleTabChange('stock')}
                     className="h-8 rounded-lg text-xs font-bold border-slate-200 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 cursor-pointer"
                   >
-                    রিপোর্ট দেখুন <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                    {t('reports.viewReport')} <ArrowRight className="w-3.5 h-3.5 ml-1" />
                   </Button>
                 </div>
               </Card>
@@ -1476,37 +1486,37 @@ function MasterReportsContent() {
                       <Users className="w-5 h-5" />
                     </div>
                     <span className="text-[11px] font-black bg-rose-100/70 text-rose-800 px-2 py-0.5 rounded-full">
-                      দেনা ও পাওনা
+                      {t('reports.hubDuesBadge')}
                     </span>
                   </div>
                   <div>
                     <h3 className="text-base font-black text-slate-900 group-hover:text-orange-600 transition-colors">
-                      ৫. বাকি ও দেনা-পাওনা রিপোর্ট (Due Summary)
+                      {t('reports.hubDuesTitle')}
                     </h3>
                     <p className="text-xs text-slate-500 font-medium mt-1">
-                      কাস্টমারদের কাছে মোট পাওনা বকেয়া এবং সরবরাহকারীদের প্রদেয় দেনার পূর্ণাঙ্গ হিসাব।
+                      {t('reports.hubDuesDesc')}
                     </p>
                   </div>
                   <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">কাস্টমার বাকি (পাওনা)</span>
-                      <span className="font-black text-rose-600 font-mono">৳{formatBnNum(duesMetrics.totalCustomerDue)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubDuesCustomerLabel')}</span>
+                      <span className="font-black text-rose-600 font-mono">৳{fmtNum(duesMetrics.totalCustomerDue)}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">সাপ্লায়ার দেনা</span>
-                      <span className="font-black text-slate-800 font-mono">৳{formatBnNum(duesMetrics.totalSupplierDue)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubDuesSupplierLabel')}</span>
+                      <span className="font-black text-slate-800 font-mono">৳{fmtNum(duesMetrics.totalSupplierDue)}</span>
                     </div>
                   </div>
                 </div>
                 <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-400">{toBengaliDigits(duesMetrics.dueCustomerCount)} জন কাস্টমারে বাকি</span>
+                  <span className="text-[11px] font-bold text-slate-400">{t('reports.hubDuesCustomerFooter', { count: fmtDig(duesMetrics.dueCustomerCount) })}</span>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => handleTabChange('dues')}
                     className="h-8 rounded-lg text-xs font-bold border-slate-200 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 cursor-pointer"
                   >
-                    রিপোর্ট দেখুন <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                    {t('reports.viewReport')} <ArrowRight className="w-3.5 h-3.5 ml-1" />
                   </Button>
                 </div>
               </Card>
@@ -1519,37 +1529,37 @@ function MasterReportsContent() {
                       <Landmark className="w-5 h-5" />
                     </div>
                     <span className="text-[11px] font-black bg-teal-100/70 text-teal-800 px-2 py-0.5 rounded-full">
-                      ক্যাশ ও ব্যাংক
+                      {t('reports.hubClosingBadge')}
                     </span>
                   </div>
                   <div>
                     <h3 className="text-base font-black text-slate-900 group-hover:text-orange-600 transition-colors">
-                      ৬. দৈনিক ক্যাশ ও ব্যাংক ক্লোজিং (Cash & Bank)
+                      {t('reports.hubClosingTitle')}
                     </h3>
                     <p className="text-xs text-slate-500 font-medium mt-1">
-                      সারাদিনের মোট নগদ আদায়, নগদ ব্যয়, সমাপনী ক্যাশবক্স ও সকল ব্যাংক ব্যালেন্স।
+                      {t('reports.hubClosingDesc')}
                     </p>
                   </div>
                   <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">ক্যাশ ইন হ্যান্ড</span>
-                      <span className="font-black text-teal-600 font-mono">৳{formatBnNum(totalCash)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubClosingCashLabel')}</span>
+                      <span className="font-black text-teal-600 font-mono">৳{fmtNum(totalCash)}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold block">মোট ব্যাংক ব্যালেন্স</span>
-                      <span className="font-black text-slate-800 font-mono">৳{formatBnNum(dailyClosingMetrics.totalBankBalance)}</span>
+                      <span className="text-[10px] text-slate-400 font-bold block">{t('reports.hubClosingBankLabel')}</span>
+                      <span className="font-black text-slate-800 font-mono">৳{fmtNum(dailyClosingMetrics.totalBankBalance)}</span>
                     </div>
                   </div>
                 </div>
                 <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-400">{toBengaliDigits(banks.length)} টি ব্যাংক একাউন্ট</span>
+                  <span className="text-[11px] font-bold text-slate-400">{t('reports.bankAccountsCount', { count: fmtDig(banks.length) })}</span>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => handleTabChange('daily_closing')}
                     className="h-8 rounded-lg text-xs font-bold border-slate-200 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 cursor-pointer"
                   >
-                    রিপোর্ট দেখুন <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                    {t('reports.viewReport')} <ArrowRight className="w-3.5 h-3.5 ml-1" />
                   </Button>
                 </div>
               </Card>
@@ -1568,17 +1578,10 @@ function MasterReportsContent() {
             <div className="hidden print:block pb-4 mb-4 border-b border-slate-300 text-center">
               <h1 className="text-2xl font-black text-slate-900">{shopTitle}</h1>
               {shopAddress && <p className="text-xs text-slate-600">{shopAddress}</p>}
-              {shopPhone && <p className="text-xs text-slate-600">ফোন: {toBengaliDigits(shopPhone)}</p>}
+              {shopPhone && <p className="text-xs text-slate-600">{t('reports.phoneLabel', { phone: fmtDig(shopPhone) })}</p>}
               <div className="mt-2 pt-2 border-t border-slate-200 flex justify-between text-[11px] text-slate-500">
-                <span>রিপোর্ট: {
-                  activeTab === 'sales' ? 'বিক্রয় ও লাভ রিপোর্ট' :
-                  activeTab === 'purchases' ? 'ক্রয় ও পরিচালন ব্যয় রিপোর্ট' :
-                  activeTab === 'profit_loss' ? 'আয় বিবরণী ও লাভ-ক্ষতি' :
-                  activeTab === 'stock' ? 'স্টক ও ইনভেন্টরি মূল্যায়ন' :
-                  activeTab === 'dues' ? 'বাকি ও দেনা-পাওনা বিবরণী' :
-                  'দৈনিক ক্যাশ ও ব্যাংক ক্লোজিং'
-                }</span>
-                <span>তারিখ: {formatBnDate(startDate)} হতে {formatBnDate(endDate)}</span>
+                <span>{t('reports.reportLabel', { name: activeTab === 'sales' ? t('reports.reportNameSales') : activeTab === 'purchases' ? t('reports.reportNamePurchases') : activeTab === 'profit_loss' ? t('reports.reportNamePnl') : activeTab === 'stock' ? t('reports.reportNameStock') : activeTab === 'dues' ? t('reports.reportNameDues') : t('reports.reportNameClosing') })}</span>
+                <span>{t('reports.dateRangeLabel', { start: fmtDate(startDate), end: fmtDate(endDate) })}</span>
               </div>
             </div>
 
@@ -1590,33 +1593,33 @@ function MasterReportsContent() {
                 {/* 5 KPI Stat Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-slate-500 block">মোট বিক্রয় (Sales)</span>
-                    <span className="text-xl font-black text-slate-900 font-mono block mt-1">৳ {formatBnNum(salesMetrics.totalSales)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{toBengaliDigits(salesMetrics.count)} টি চালান</span>
+                    <span className="text-[11px] font-bold text-slate-500 block">{t('reports.kpiTotalSales')}</span>
+                    <span className="text-xl font-black text-slate-900 font-mono block mt-1">৳ {fmtNum(salesMetrics.totalSales)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.invoicesCount', { count: fmtDig(salesMetrics.count) })}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-emerald-600 block">মোট নগদ আদায় (Paid)</span>
-                    <span className="text-xl font-black text-emerald-600 font-mono block mt-1">৳ {formatBnNum(salesMetrics.totalPaid)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">নগদ ও ব্যাংক প্রাপ্তি</span>
+                    <span className="text-[11px] font-bold text-emerald-600 block">{t('reports.kpiTotalPaid')}</span>
+                    <span className="text-xl font-black text-emerald-600 font-mono block mt-1">৳ {fmtNum(salesMetrics.totalPaid)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.kpiCashBankReceipts')}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-rose-600 block">মোট নতুন বাকি (Due)</span>
-                    <span className="text-xl font-black text-rose-600 font-mono block mt-1">৳ {formatBnNum(salesMetrics.totalDue)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">বকেয়া চালানসমূহ</span>
+                    <span className="text-[11px] font-bold text-rose-600 block">{t('reports.kpiNewDue')}</span>
+                    <span className="text-xl font-black text-rose-600 font-mono block mt-1">৳ {fmtNum(salesMetrics.totalDue)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.kpiDueInvoicesSub')}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 shadow-xs">
-                    <span className="text-[11px] font-black text-emerald-800 block">মোট অর্জিত লাভ (Profit)</span>
-                    <span className="text-xl font-black text-emerald-700 font-mono block mt-1">+৳ {formatBnNum(salesMetrics.totalProfit)}</span>
-                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">লাইভ মার্জিন: {formatBnDec(salesMetrics.profitMargin, 1)}%</span>
+                    <span className="text-[11px] font-black text-emerald-800 block">{t('reports.kpiEarnedProfit')}</span>
+                    <span className="text-xl font-black text-emerald-700 font-mono block mt-1">+৳ {fmtNum(salesMetrics.totalProfit)}</span>
+                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">{t('reports.kpiLiveMargin', { pct: fmtDec(salesMetrics.profitMargin, 1) })}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-slate-500 block">পণ্যের মোট ক্রয়মূল্য</span>
-                    <span className="text-xl font-black text-slate-700 font-mono block mt-1">৳ {formatBnNum(salesMetrics.totalCost)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">Cost of Goods Sold</span>
+                    <span className="text-[11px] font-bold text-slate-500 block">{t('reports.kpiProductCost')}</span>
+                    <span className="text-xl font-black text-slate-700 font-mono block mt-1">৳ {fmtNum(salesMetrics.totalCost)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.kpiCogsSub')}</span>
                   </div>
                 </div>
 
@@ -1626,14 +1629,14 @@ function MasterReportsContent() {
                     <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
                     <Input
                       type="text"
-                      placeholder="কাস্টমার নাম, ফোন বা ইনভয়েস নং..."
+                      placeholder={t('reports.searchSalesPlaceholder')}
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
                       className="pl-9 h-9 text-xs rounded-lg bg-slate-50 border-slate-200 font-bold"
                     />
                   </div>
                   <span className="text-xs font-bold text-slate-500">
-                    ফিল্টারে মোট {toBengaliDigits(filteredOrders.length)} টি চালান প্রদর্শিত হচ্ছে
+                    {t('reports.showingFilteredInvoices', { count: fmtDig(filteredOrders.length) })}
                   </span>
                 </div>
 
@@ -1641,7 +1644,7 @@ function MasterReportsContent() {
                 <div className="md:hidden space-y-2.5">
                   {filteredOrders.length === 0 ? (                           
                     <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
-                      নির্বাচিত সময়কালে কোনো বিক্রয় চালান পাওয়া যায়নি
+                      {t('reports.noSalesFound')}
                     </div>
                   ) : (
                     <>
@@ -1650,45 +1653,45 @@ function MasterReportsContent() {
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-mono text-xs font-black text-indigo-600">#{toBengaliDigits(o.invoiceNo || o.id.slice(0, 8))}</span>
+                                <span className="font-mono text-xs font-black text-indigo-600">#{fmtDig(o.invoiceNo || o.id.slice(0, 8))}</span>
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                  {o.paymentMethod === 'bank' ? 'ব্যাংক' : o.paymentMethod === 'Split' ? 'মিক্সড' : 'নগদ'}
+                                  {o.paymentMethod === 'bank' ? t('reports.pmBank') : o.paymentMethod === 'Split' ? t('reports.pmMixed') : t('reports.pmCash')}
                                 </span>
                               </div>
-                              <p className="text-sm font-black text-slate-900 truncate mt-0.5">{o.customerName}</p>
+                              <p className="text-sm font-black text-slate-900 truncate mt-0.5">{o.customerName || t('reports.walkinCustomer')}</p>
                               <p className="text-[10px] text-slate-500 font-medium">
-                                {formatBnDate(o.createdAt, 'dd/MM/yyyy')} • {formatBnTime(o.createdAt)} • {toBengaliDigits(o.items?.length || 0)} টি আইটেম
+                                {fmtDate(o.createdAt, 'dd/MM/yyyy')} • {fmtTime(o.createdAt)} • {t('reports.itemsShortCount', { count: fmtDig(o.items?.length || 0) })}
                               </p>
                             </div>
                             <div className="text-right shrink-0">
-                              <p className="text-sm font-black text-slate-900 font-mono">৳{formatBnNum(o.totalAmount)}</p>
+                              <p className="text-sm font-black text-slate-900 font-mono">৳{fmtNum(o.totalAmount)}</p>
                               <span className={cn(
                                 "inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-black font-mono",
                                 (o.profit || 0) >= 0 ? "text-emerald-700 bg-emerald-50" : "text-rose-700 bg-rose-50"
                               )}>
-                                লাভ: {(o.profit || 0) >= 0 ? '+' : ''}৳{formatBnNum(o.profit)}
+                                {t('reports.profitColon')} {(o.profit || 0) >= 0 ? '+' : ''}৳{fmtNum(o.profit)}
                               </span>
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
                             <div className="bg-emerald-50/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                              <span className="text-slate-600 font-semibold">আদায়:</span>
-                              <span className="font-black text-emerald-700 font-mono">৳{formatBnNum(o.paidAmount)}</span>
+                              <span className="text-slate-600 font-semibold">{t('reports.paidColon')}</span>
+                              <span className="font-black text-emerald-700 font-mono">৳{fmtNum(o.paidAmount)}</span>
                             </div>
                             <div className="bg-rose-50/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                              <span className="text-slate-600 font-semibold">বকেয়া:</span>
-                              <span className="font-black text-rose-600 font-mono">{o.dueAmount > 0 ? `৳${formatBnNum(o.dueAmount)}` : '—'}</span>
+                              <span className="text-slate-600 font-semibold">{t('reports.dueColon')}</span>
+                              <span className="font-black text-rose-600 font-mono">{o.dueAmount > 0 ? `৳${fmtNum(o.dueAmount)}` : '—'}</span>
                             </div>
                           </div>
                         </div>
                       ))}
                       <div className="bg-slate-900 text-white rounded-xl p-3.5 space-y-2 text-xs">
-                        <p className="font-black text-amber-300">সর্বমোট ({toBengaliDigits(filteredOrders.length)} টি চালান)</p>
+                        <p className="font-black text-amber-300">{t('reports.grandTotalInvoices', { count: fmtDig(filteredOrders.length) })}</p>
                         <div className="grid grid-cols-2 gap-2 font-mono">
-                          <div><span className="text-slate-400 text-[10px] block font-bengali">মোট বিক্রয়</span><span className="font-black">৳{formatBnNum(salesMetrics.totalSales)}</span></div>
-                          <div><span className="text-slate-400 text-[10px] block font-bengali">মোট আদায়</span><span className="font-black text-emerald-400">৳{formatBnNum(salesMetrics.totalPaid)}</span></div>
-                          <div><span className="text-slate-400 text-[10px] block font-bengali">মোট বকেয়া</span><span className="font-black text-rose-400">৳{formatBnNum(salesMetrics.totalDue)}</span></div>
-                          <div><span className="text-slate-400 text-[10px] block font-bengali">মোট লাভ</span><span className="font-black text-emerald-300">+৳{formatBnNum(salesMetrics.totalProfit)}</span></div>
+                          <div><span className="text-slate-400 text-[10px] block font-bengali">{t('reports.totalSalesShort')}</span><span className="font-black">৳{fmtNum(salesMetrics.totalSales)}</span></div>
+                          <div><span className="text-slate-400 text-[10px] block font-bengali">{t('reports.totalPaidShort')}</span><span className="font-black text-emerald-400">৳{fmtNum(salesMetrics.totalPaid)}</span></div>
+                          <div><span className="text-slate-400 text-[10px] block font-bengali">{t('reports.totalDueShort')}</span><span className="font-black text-rose-400">৳{fmtNum(salesMetrics.totalDue)}</span></div>
+                          <div><span className="text-slate-400 text-[10px] block font-bengali">{t('reports.totalProfitShort')}</span><span className="font-black text-emerald-300">+৳{fmtNum(salesMetrics.totalProfit)}</span></div>
                         </div>
                       </div>
                     </>
@@ -1701,55 +1704,55 @@ function MasterReportsContent() {
                     <TableHeader className="bg-slate-50/80 text-[11px]">
                       <TableRow>
                         <TableHead className="w-10 text-center font-black">#</TableHead>
-                        <TableHead className="font-black">তারিখ ও সময়</TableHead>
-                        <TableHead className="font-black">ইনভয়েস নং</TableHead>
-                        <TableHead className="font-black">কাস্টমার নাম</TableHead>
-                        <TableHead className="text-center font-black">আইটেম</TableHead>
-                        <TableHead className="text-right font-black">মোট বিল (৳)</TableHead>
-                        <TableHead className="text-right font-black">আদায় (৳)</TableHead>
-                        <TableHead className="text-right font-black">বকেয়া (৳)</TableHead>
-                        <TableHead className="text-right font-black text-emerald-700">লাভ (Profit)</TableHead>
-                        <TableHead className="text-center font-black">পদ্ধতি</TableHead>
+                        <TableHead className="font-black">{t('reports.colDateTime')}</TableHead>
+                        <TableHead className="font-black">{t('reports.colInvoiceNo')}</TableHead>
+                        <TableHead className="font-black">{t('reports.colCustomerName')}</TableHead>
+                        <TableHead className="text-center font-black">{t('reports.colItems')}</TableHead>
+                        <TableHead className="text-right font-black">{t('reports.colTotalBill')}</TableHead>
+                        <TableHead className="text-right font-black">{t('reports.colPaid')}</TableHead>
+                        <TableHead className="text-right font-black">{t('reports.colDue')}</TableHead>
+                        <TableHead className="text-right font-black text-emerald-700">{t('reports.colProfit')}</TableHead>
+                        <TableHead className="text-center font-black">{t('reports.colMethod')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredOrders.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={10} className="text-center py-12 text-slate-400 font-bold text-xs">
-                            নির্বাচিত সময়কালে কোনো বিক্রয় চালান পাওয়া যায়নি
+                            {t('reports.noSalesFound')}
                           </TableCell>
                         </TableRow>
                       ) : (
                         filteredOrders.map((o, idx) => (
                           <TableRow key={o.id} className="text-xs hover:bg-slate-50/60 border-b border-slate-100">
-                            <TableCell className="text-center font-bold text-slate-400">{toBengaliDigits(idx + 1)}</TableCell>
+                            <TableCell className="text-center font-bold text-slate-400">{fmtDig(idx + 1)}</TableCell>
                             <TableCell className="font-medium text-slate-600">
-                              {formatBnDate(o.createdAt, 'dd/MM/yyyy')} <span className="text-[10px] text-slate-400">{formatBnTime(o.createdAt)}</span>
+                              {fmtDate(o.createdAt, 'dd/MM/yyyy')} <span className="text-[10px] text-slate-400">{fmtTime(o.createdAt)}</span>
                             </TableCell>
                             <TableCell className="font-mono font-bold text-indigo-600">
-                              #{toBengaliDigits(o.invoiceNo || o.id.slice(0, 8))}
+                              #{fmtDig(o.invoiceNo || o.id.slice(0, 8))}
                             </TableCell>
                             <TableCell className="font-bold text-slate-900">
-                              {o.customerName}
-                              {o.customerPhone && <span className="text-[10px] text-slate-400 block">{toBengaliDigits(o.customerPhone)}</span>}
+                              {o.customerName || t('reports.walkinCustomer')}
+                              {o.customerPhone && <span className="text-[10px] text-slate-400 block">{fmtDig(o.customerPhone)}</span>}
                             </TableCell>
-                            <TableCell className="text-center font-bold text-slate-600">{toBengaliDigits(o.items?.length || 0)} টি</TableCell>
-                            <TableCell className="text-right font-black text-slate-900 font-mono">৳{formatBnNum(o.totalAmount)}</TableCell>
-                            <TableCell className="text-right font-bold text-emerald-600 font-mono">৳{formatBnNum(o.paidAmount)}</TableCell>
+                            <TableCell className="text-center font-bold text-slate-600">{t('reports.qtyTi', { count: fmtDig(o.items?.length || 0) })}</TableCell>
+                            <TableCell className="text-right font-black text-slate-900 font-mono">৳{fmtNum(o.totalAmount)}</TableCell>
+                            <TableCell className="text-right font-bold text-emerald-600 font-mono">৳{fmtNum(o.paidAmount)}</TableCell>
                             <TableCell className="text-right font-bold text-rose-600 font-mono">
-                              {o.dueAmount > 0 ? `৳${formatBnNum(o.dueAmount)}` : '—'}
+                              {o.dueAmount > 0 ? `৳${fmtNum(o.dueAmount)}` : '—'}
                             </TableCell>
                             <TableCell className="text-right font-black font-mono">
                               <span className={cn(
                                 "px-1.5 py-0.5 rounded text-[11px]",
                                 (o.profit || 0) >= 0 ? "text-emerald-700 bg-emerald-50" : "text-rose-700 bg-rose-50"
                               )}>
-                                {(o.profit || 0) >= 0 ? '+' : ''}৳{formatBnNum(o.profit)}
+                                {(o.profit || 0) >= 0 ? '+' : ''}৳{fmtNum(o.profit)}
                               </span>
                             </TableCell>
                             <TableCell className="text-center">
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                {o.paymentMethod === 'bank' ? 'ব্যাংক' : o.paymentMethod === 'Split' ? 'মিক্সড' : 'নগদ'}
+                                {o.paymentMethod === 'bank' ? t('reports.pmBank') : o.paymentMethod === 'Split' ? t('reports.pmMixed') : t('reports.pmCash')}
                               </span>
                             </TableCell>
                           </TableRow>
@@ -1759,11 +1762,11 @@ function MasterReportsContent() {
                     {filteredOrders.length > 0 && (
                       <tfoot className="bg-slate-50 font-black text-xs border-t-2 border-slate-200">
                         <tr>
-                          <td colSpan={5} className="py-3 px-4 text-slate-700">সর্বমোট ({toBengaliDigits(filteredOrders.length)} টি চালান)</td>
-                          <td className="py-3 px-4 text-right font-mono text-slate-900">৳{formatBnNum(salesMetrics.totalSales)}</td>
-                          <td className="py-3 px-4 text-right font-mono text-emerald-600">৳{formatBnNum(salesMetrics.totalPaid)}</td>
-                          <td className="py-3 px-4 text-right font-mono text-rose-600">৳{formatBnNum(salesMetrics.totalDue)}</td>
-                          <td className="py-3 px-4 text-right font-mono text-emerald-700">+৳{formatBnNum(salesMetrics.totalProfit)}</td>
+                          <td colSpan={5} className="py-3 px-4 text-slate-700">{t('reports.grandTotalInvoices', { count: fmtDig(filteredOrders.length) })}</td>
+                          <td className="py-3 px-4 text-right font-mono text-slate-900">৳{fmtNum(salesMetrics.totalSales)}</td>
+                          <td className="py-3 px-4 text-right font-mono text-emerald-600">৳{fmtNum(salesMetrics.totalPaid)}</td>
+                          <td className="py-3 px-4 text-right font-mono text-rose-600">৳{fmtNum(salesMetrics.totalDue)}</td>
+                          <td className="py-3 px-4 text-right font-mono text-emerald-700">+৳{fmtNum(salesMetrics.totalProfit)}</td>
                           <td></td>
                         </tr>
                       </tfoot>
@@ -1781,27 +1784,27 @@ function MasterReportsContent() {
                 {/* KPI Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-slate-500 block">মোট পণ্য ক্রয় (Purchases)</span>
-                    <span className="text-xl font-black text-slate-900 font-mono block mt-1">৳ {formatBnNum(purchaseExpenseMetrics.totalPurchases)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{toBengaliDigits(purchaseExpenseMetrics.purchaseCount)} টি ক্রয় চালান</span>
+                    <span className="text-[11px] font-bold text-slate-500 block">{t('reports.kpiTotalPurchases')}</span>
+                    <span className="text-xl font-black text-slate-900 font-mono block mt-1">৳ {fmtNum(purchaseExpenseMetrics.totalPurchases)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.purchaseInvoicesCount', { count: fmtDig(purchaseExpenseMetrics.purchaseCount) })}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-emerald-600 block">সাপ্লায়ারকে পরিশোধ (Paid)</span>
-                    <span className="text-xl font-black text-emerald-600 font-mono block mt-1">৳ {formatBnNum(purchaseExpenseMetrics.purchasesPaid)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">পরিশোধিত অর্থ</span>
+                    <span className="text-[11px] font-bold text-emerald-600 block">{t('reports.kpiSupplierPaid')}</span>
+                    <span className="text-xl font-black text-emerald-600 font-mono block mt-1">৳ {fmtNum(purchaseExpenseMetrics.purchasesPaid)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.kpiPaidMoneySub')}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-rose-600 block">সাপ্লায়ার বকেয়া (Due)</span>
-                    <span className="text-xl font-black text-rose-600 font-mono block mt-1">৳ {formatBnNum(purchaseExpenseMetrics.purchasesDue)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">প্রদেয় দেনা</span>
+                    <span className="text-[11px] font-bold text-rose-600 block">{t('reports.kpiSupplierDue')}</span>
+                    <span className="text-xl font-black text-rose-600 font-mono block mt-1">৳ {fmtNum(purchaseExpenseMetrics.purchasesDue)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.kpiPayableSub')}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/40 shadow-xs">
-                    <span className="text-[11px] font-black text-amber-900 block">মোট পরিচালন ব্যয় (Expenses)</span>
-                    <span className="text-xl font-black text-amber-700 font-mono block mt-1">৳ {formatBnNum(purchaseExpenseMetrics.totalExpenses)}</span>
-                    <span className="text-[10px] text-amber-600 font-bold block mt-1">{toBengaliDigits(purchaseExpenseMetrics.expenseCount)} টি এন্ট্রি</span>
+                    <span className="text-[11px] font-black text-amber-900 block">{t('reports.kpiTotalExpenses')}</span>
+                    <span className="text-xl font-black text-amber-700 font-mono block mt-1">৳ {fmtNum(purchaseExpenseMetrics.totalExpenses)}</span>
+                    <span className="text-[10px] text-amber-600 font-bold block mt-1">{t('reports.entriesCount', { count: fmtDig(purchaseExpenseMetrics.expenseCount) })}</span>
                   </div>
                 </div>
 
@@ -1814,7 +1817,7 @@ function MasterReportsContent() {
                       purchaseSubTab === 'purchases' ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     )}
                   >
-                    ১. পণ্য ক্রয় চালানসমূহ ({toBengaliDigits(filteredPurchases.length)})
+                    {t('reports.subTabPurchases', { count: fmtDig(filteredPurchases.length) })}
                   </button>
                   <button
                     onClick={() => setPurchaseSubTab('expenses')}
@@ -1823,7 +1826,7 @@ function MasterReportsContent() {
                       purchaseSubTab === 'expenses' ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     )}
                   >
-                    ২. পরিচালন ব্যয়ের বিস্তারিত ({toBengaliDigits(filteredExpenses.length)})
+                    {t('reports.subTabExpenses', { count: fmtDig(filteredExpenses.length) })}
                   </button>
                   <button
                     onClick={() => setPurchaseSubTab('expense_summary')}
@@ -1832,7 +1835,7 @@ function MasterReportsContent() {
                       purchaseSubTab === 'expense_summary' ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     )}
                   >
-                    ৩. ক্যাটাগরিভিত্তিক খরচ সারসংক্ষেপ
+                    {t('reports.subTabExpenseSummary')}
                   </button>
                 </div>
 
@@ -1843,7 +1846,7 @@ function MasterReportsContent() {
                   <div className="md:hidden space-y-2.5">
                     {filteredPurchases.length === 0 ? (
                       <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
-                        নির্বাচিত সময়কালে কোনো ক্রয় চালান পাওয়া যায়নি
+                        {t('reports.noPurchasesFound')}
                       </div>
                     ) : (
                       <>
@@ -1852,36 +1855,36 @@ function MasterReportsContent() {
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="font-mono text-xs font-black text-indigo-600">#{toBengaliDigits(p.invoiceNo || p.id.slice(0, 8))}</span>
+                                  <span className="font-mono text-xs font-black text-indigo-600">#{fmtDig(p.invoiceNo || p.id.slice(0, 8))}</span>
                                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                    {p.paymentMethod === 'bank' ? 'ব্যাংক' : 'নগদ'}
+                                    {p.paymentMethod === 'bank' ? t('reports.pmBank') : t('reports.pmCash')}
                                   </span>
                                 </div>
-                                <p className="text-sm font-black text-slate-900 truncate mt-0.5">{p.supplierName}</p>
+                                <p className="text-sm font-black text-slate-900 truncate mt-0.5">{p.supplierName || t('reports.supplierFallback')}</p>
                                 <p className="text-[10px] text-slate-500 font-medium">
-                                  {formatBnDate(p.createdAt, 'dd/MM/yyyy')} • {toBengaliDigits(p.items?.length || 0)} টি আইটেম
+                                  {fmtDate(p.createdAt, 'dd/MM/yyyy')} • {t('reports.itemsShortCount', { count: fmtDig(p.items?.length || 0) })}
                                 </p>
                               </div>
-                              <p className="text-sm font-black text-slate-900 font-mono shrink-0">৳{formatBnNum(p.totalAmount)}</p>
+                              <p className="text-sm font-black text-slate-900 font-mono shrink-0">৳{fmtNum(p.totalAmount)}</p>
                             </div>
                             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
                               <div className="bg-emerald-50/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-slate-600 font-semibold">পরিশোধ:</span>
-                                <span className="font-black text-emerald-700 font-mono">৳{formatBnNum(p.paidAmount)}</span>
+                                <span className="text-slate-600 font-semibold">{t('reports.paymentMadeColon')}</span>
+                                <span className="font-black text-emerald-700 font-mono">৳{fmtNum(p.paidAmount)}</span>
                               </div>
                               <div className="bg-rose-50/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-slate-600 font-semibold">বকেয়া:</span>
-                                <span className="font-black text-rose-600 font-mono">{p.dueAmount > 0 ? `৳${formatBnNum(p.dueAmount)}` : '—'}</span>
+                                <span className="text-slate-600 font-semibold">{t('reports.dueColon')}</span>
+                                <span className="font-black text-rose-600 font-mono">{p.dueAmount > 0 ? `৳${fmtNum(p.dueAmount)}` : '—'}</span>
                               </div>
                             </div>
                           </div>
                         ))}
                         <div className="bg-slate-900 text-white rounded-xl p-3.5 space-y-2 text-xs">
-                          <p className="font-black text-amber-300">সর্বমোট ক্রয় ({toBengaliDigits(filteredPurchases.length)} টি চালান)</p>
+                          <p className="font-black text-amber-300">{t('reports.grandTotalPurchases', { count: fmtDig(filteredPurchases.length) })}</p>
                           <div className="grid grid-cols-3 gap-2 font-mono">
-                            <div><span className="text-slate-400 text-[10px] block font-bengali">মোট</span><span className="font-black">৳{formatBnNum(purchaseExpenseMetrics.totalPurchases)}</span></div>
-                            <div><span className="text-slate-400 text-[10px] block font-bengali">পরিশোধ</span><span className="font-black text-emerald-400">৳{formatBnNum(purchaseExpenseMetrics.purchasesPaid)}</span></div>
-                            <div><span className="text-slate-400 text-[10px] block font-bengali">বকেয়া</span><span className="font-black text-rose-400">৳{formatBnNum(purchaseExpenseMetrics.purchasesDue)}</span></div>
+                            <div><span className="text-slate-400 text-[10px] block font-bengali">{t('reports.totalShort')}</span><span className="font-black">৳{fmtNum(purchaseExpenseMetrics.totalPurchases)}</span></div>
+                            <div><span className="text-slate-400 text-[10px] block font-bengali">{t('reports.paidOutShort')}</span><span className="font-black text-emerald-400">৳{fmtNum(purchaseExpenseMetrics.purchasesPaid)}</span></div>
+                            <div><span className="text-slate-400 text-[10px] block font-bengali">{t('reports.dueShort')}</span><span className="font-black text-rose-400">৳{fmtNum(purchaseExpenseMetrics.purchasesDue)}</span></div>
                           </div>
                         </div>
                       </>
@@ -1892,39 +1895,39 @@ function MasterReportsContent() {
                       <TableHeader className="bg-slate-50/80 text-[11px]">
                         <TableRow>
                           <TableHead className="w-10 text-center font-black">#</TableHead>
-                          <TableHead className="font-black">তারিখ</TableHead>
-                          <TableHead className="font-black">চালান নং</TableHead>
-                          <TableHead className="font-black">সরবরাহকারী (Supplier)</TableHead>
-                          <TableHead className="text-center font-black">আইটেম</TableHead>
-                          <TableHead className="text-right font-black">মোট বিল (৳)</TableHead>
-                          <TableHead className="text-right font-black">পরিশোধ (৳)</TableHead>
-                          <TableHead className="text-right font-black">বকেয়া (৳)</TableHead>
-                          <TableHead className="text-center font-black">পদ্ধতি</TableHead>
+                          <TableHead className="font-black">{t('reports.colDate')}</TableHead>
+                          <TableHead className="font-black">{t('reports.colChalanNo')}</TableHead>
+                          <TableHead className="font-black">{t('reports.colSupplier')}</TableHead>
+                          <TableHead className="text-center font-black">{t('reports.colItems')}</TableHead>
+                          <TableHead className="text-right font-black">{t('reports.colTotalBill')}</TableHead>
+                          <TableHead className="text-right font-black">{t('reports.colPaidOut')}</TableHead>
+                          <TableHead className="text-right font-black">{t('reports.colDue')}</TableHead>
+                          <TableHead className="text-center font-black">{t('reports.colMethod')}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {filteredPurchases.length === 0 ? (
                           <TableRow>
                             <TableCell colSpan={9} className="text-center py-10 text-slate-400 font-bold text-xs">
-                              নির্বাচিত সময়কালে কোনো ক্রয় চালান পাওয়া যায়নি
+                              {t('reports.noPurchasesFound')}
                             </TableCell>
                           </TableRow>
                         ) : (
                           filteredPurchases.map((p, idx) => (
                             <TableRow key={p.id} className="text-xs hover:bg-slate-50/60 border-b border-slate-100">
-                              <TableCell className="text-center font-bold text-slate-400">{toBengaliDigits(idx + 1)}</TableCell>
-                              <TableCell className="font-medium text-slate-600">{formatBnDate(p.createdAt, 'dd/MM/yyyy')}</TableCell>
-                              <TableCell className="font-mono font-bold text-indigo-600">#{toBengaliDigits(p.invoiceNo || p.id.slice(0, 8))}</TableCell>
-                              <TableCell className="font-bold text-slate-900">{p.supplierName}</TableCell>
-                              <TableCell className="text-center font-bold text-slate-600">{toBengaliDigits(p.items?.length || 0)} টি</TableCell>
-                              <TableCell className="text-right font-black text-slate-900 font-mono">৳{formatBnNum(p.totalAmount)}</TableCell>
-                              <TableCell className="text-right font-bold text-emerald-600 font-mono">৳{formatBnNum(p.paidAmount)}</TableCell>
+                              <TableCell className="text-center font-bold text-slate-400">{fmtDig(idx + 1)}</TableCell>
+                              <TableCell className="font-medium text-slate-600">{fmtDate(p.createdAt, 'dd/MM/yyyy')}</TableCell>
+                              <TableCell className="font-mono font-bold text-indigo-600">#{fmtDig(p.invoiceNo || p.id.slice(0, 8))}</TableCell>
+                              <TableCell className="font-bold text-slate-900">{p.supplierName || t('reports.supplierFallback')}</TableCell>
+                              <TableCell className="text-center font-bold text-slate-600">{t('reports.qtyTi', { count: fmtDig(p.items?.length || 0) })}</TableCell>
+                              <TableCell className="text-right font-black text-slate-900 font-mono">৳{fmtNum(p.totalAmount)}</TableCell>
+                              <TableCell className="text-right font-bold text-emerald-600 font-mono">৳{fmtNum(p.paidAmount)}</TableCell>
                               <TableCell className="text-right font-bold text-rose-600 font-mono">
-                                {p.dueAmount > 0 ? `৳${formatBnNum(p.dueAmount)}` : '—'}
+                                {p.dueAmount > 0 ? `৳${fmtNum(p.dueAmount)}` : '—'}
                               </TableCell>
                               <TableCell className="text-center">
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                  {p.paymentMethod === 'bank' ? 'ব্যাংক' : 'নগদ'}
+                                  {p.paymentMethod === 'bank' ? t('reports.pmBank') : t('reports.pmCash')}
                                 </span>
                               </TableCell>
                             </TableRow>
@@ -1934,10 +1937,10 @@ function MasterReportsContent() {
                       {filteredPurchases.length > 0 && (
                         <tfoot className="bg-slate-50 font-black text-xs border-t-2 border-slate-200">
                           <tr>
-                            <td colSpan={5} className="py-3 px-4 text-slate-700">সর্বমোট ক্রয় ({toBengaliDigits(filteredPurchases.length)} টি চালান)</td>
-                            <td className="py-3 px-4 text-right font-mono text-slate-900">৳{formatBnNum(purchaseExpenseMetrics.totalPurchases)}</td>
-                            <td className="py-3 px-4 text-right font-mono text-emerald-600">৳{formatBnNum(purchaseExpenseMetrics.purchasesPaid)}</td>
-                            <td className="py-3 px-4 text-right font-mono text-rose-600">৳{formatBnNum(purchaseExpenseMetrics.purchasesDue)}</td>
+                            <td colSpan={5} className="py-3 px-4 text-slate-700">{t('reports.grandTotalPurchases', { count: fmtDig(filteredPurchases.length) })}</td>
+                            <td className="py-3 px-4 text-right font-mono text-slate-900">৳{fmtNum(purchaseExpenseMetrics.totalPurchases)}</td>
+                            <td className="py-3 px-4 text-right font-mono text-emerald-600">৳{fmtNum(purchaseExpenseMetrics.purchasesPaid)}</td>
+                            <td className="py-3 px-4 text-right font-mono text-rose-600">৳{fmtNum(purchaseExpenseMetrics.purchasesDue)}</td>
                             <td></td>
                           </tr>
                         </tfoot>
@@ -1954,26 +1957,26 @@ function MasterReportsContent() {
                   <div className="md:hidden space-y-2.5">
                     {filteredExpenses.length === 0 ? (
                       <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
-                        নির্বাচিত সময়কালে কোনো পরিচালন খরচ পাওয়া যায়নি
+                        {t('reports.noExpensesFound')}
                       </div>
                     ) : (
                       <>
                         {filteredExpenses.map((e) => (
                           <div key={e.id} className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs flex items-center justify-between gap-3">
                             <div className="min-w-0 space-y-1">
-                              <p className="text-sm font-black text-slate-900 truncate">{e.title}</p>
+                              <p className="text-sm font-black text-slate-900 truncate">{getExpenseTitle(e)}</p>
                               <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
-                                <span className="text-slate-500 font-medium">{formatBnDate(e.date, 'dd/MM/yyyy')}</span>
-                                <span className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">{e.category}</span>
-                                <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full font-bold">{e.paymentMethod === 'bank' ? 'ব্যাংক' : 'ক্যাশ'}</span>
+                                <span className="text-slate-500 font-medium">{fmtDate(e.date, 'dd/MM/yyyy')}</span>
+                                <span className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">{td(e.category)}</span>
+                                <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full font-bold">{e.paymentMethod === 'bank' ? t('reports.pmBank') : t('reports.pmCashShort')}</span>
                               </div>
                             </div>
-                            <p className="text-sm font-black text-rose-600 font-mono shrink-0">৳{formatBnNum(e.amount)}</p>
+                            <p className="text-sm font-black text-rose-600 font-mono shrink-0">৳{fmtNum(e.amount)}</p>
                           </div>
                         ))}
                         <div className="bg-slate-900 text-white rounded-xl p-3.5 flex items-center justify-between text-xs">
-                          <span className="font-black text-amber-300">সর্বমোট খরচ ({toBengaliDigits(filteredExpenses.length)} টি)</span>
-                          <span className="font-black text-rose-400 font-mono text-sm">৳{formatBnNum(purchaseExpenseMetrics.totalExpenses)}</span>
+                          <span className="font-black text-amber-300">{t('reports.grandTotalExpensesShort', { count: fmtDig(filteredExpenses.length) })}</span>
+                          <span className="font-black text-rose-400 font-mono text-sm">৳{fmtNum(purchaseExpenseMetrics.totalExpenses)}</span>
                         </div>
                       </>
                     )}
@@ -1983,35 +1986,35 @@ function MasterReportsContent() {
                       <TableHeader className="bg-slate-50/80 text-[11px]">
                         <TableRow>
                           <TableHead className="w-10 text-center font-black">#</TableHead>
-                          <TableHead className="font-black">তারিখ</TableHead>
-                          <TableHead className="font-black">খরচের বিবরণ / খাত</TableHead>
-                          <TableHead className="font-black">ক্যাটাগরি</TableHead>
-                          <TableHead className="text-right font-black">পরিমাণ (৳)</TableHead>
-                          <TableHead className="text-center font-black">পদ্ধতি</TableHead>
+                          <TableHead className="font-black">{t('reports.colDate')}</TableHead>
+                          <TableHead className="font-black">{t('reports.colExpenseDesc')}</TableHead>
+                          <TableHead className="font-black">{t('reports.colCategory')}</TableHead>
+                          <TableHead className="text-right font-black">{t('reports.colAmount')}</TableHead>
+                          <TableHead className="text-center font-black">{t('reports.colMethod')}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {filteredExpenses.length === 0 ? (
                           <TableRow>
                             <TableCell colSpan={6} className="text-center py-10 text-slate-400 font-bold text-xs">
-                              নির্বাচিত সময়কালে কোনো পরিচালন খরচ পাওয়া যায়নি
+                              {t('reports.noExpensesFound')}
                             </TableCell>
                           </TableRow>
                         ) : (
                           filteredExpenses.map((e, idx) => (
                             <TableRow key={e.id} className="text-xs hover:bg-slate-50/60 border-b border-slate-100">
-                              <TableCell className="text-center font-bold text-slate-400">{toBengaliDigits(idx + 1)}</TableCell>
-                              <TableCell className="font-medium text-slate-600">{formatBnDate(e.date, 'dd/MM/yyyy')}</TableCell>
-                              <TableCell className="font-bold text-slate-900">{e.title}</TableCell>
+                              <TableCell className="text-center font-bold text-slate-400">{fmtDig(idx + 1)}</TableCell>
+                              <TableCell className="font-medium text-slate-600">{fmtDate(e.date, 'dd/MM/yyyy')}</TableCell>
+                              <TableCell className="font-bold text-slate-900">{getExpenseTitle(e)}</TableCell>
                               <TableCell>
                                 <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[11px] font-bold">
-                                  {e.category}
+                                  {td(e.category)}
                                 </span>
                               </TableCell>
-                              <TableCell className="text-right font-black text-rose-600 font-mono">৳{formatBnNum(e.amount)}</TableCell>
+                              <TableCell className="text-right font-black text-rose-600 font-mono">৳{fmtNum(e.amount)}</TableCell>
                               <TableCell className="text-center">
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                  {e.paymentMethod === 'bank' ? 'ব্যাংক' : 'ক্যাশ'}
+                                  {e.paymentMethod === 'bank' ? t('reports.pmBank') : t('reports.pmCashShort')}
                                 </span>
                               </TableCell>
                             </TableRow>
@@ -2021,8 +2024,8 @@ function MasterReportsContent() {
                       {filteredExpenses.length > 0 && (
                         <tfoot className="bg-slate-50 font-black text-xs border-t-2 border-slate-200">
                           <tr>
-                            <td colSpan={4} className="py-3 px-4 text-slate-700">সর্বমোট পরিচালন খরচ ({toBengaliDigits(filteredExpenses.length)} টি)</td>
-                            <td className="py-3 px-4 text-right font-mono text-rose-600">৳{formatBnNum(purchaseExpenseMetrics.totalExpenses)}</td>
+                            <td colSpan={4} className="py-3 px-4 text-slate-700">{t('reports.grandTotalOpExpenses', { count: fmtDig(filteredExpenses.length) })}</td>
+                            <td className="py-3 px-4 text-right font-mono text-rose-600">৳{fmtNum(purchaseExpenseMetrics.totalExpenses)}</td>
                             <td></td>
                           </tr>
                         </tfoot>
@@ -2035,19 +2038,19 @@ function MasterReportsContent() {
                 {/* Tab Content 3: Expense by Category Summary */}
                 {purchaseSubTab === 'expense_summary' && (
                   <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
-                    <h3 className="text-sm font-black text-slate-900 mb-4">ক্যাটাগরি অনুযায়ী মোট খরচ বিশ্লেষণ</h3>
+                    <h3 className="text-sm font-black text-slate-900 mb-4">{t('reports.expenseByCategoryTitle')}</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                       {expenseByCategory.map((c, i) => {
                         const pct = purchaseExpenseMetrics.totalExpenses > 0 ? (c.total / purchaseExpenseMetrics.totalExpenses) * 100 : 0;
                         return (
                           <div key={i} className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2">
                             <div className="flex justify-between items-center">
-                              <span className="font-black text-slate-800 text-xs">{c.category}</span>
-                              <span className="text-[11px] font-bold text-slate-400">{toBengaliDigits(c.count)} টি খরচ</span>
+                              <span className="font-black text-slate-800 text-xs">{td(c.category)}</span>
+                              <span className="text-[11px] font-bold text-slate-400">{t('reports.expensesCountShort', { count: fmtDig(c.count) })}</span>
                             </div>
                             <div className="flex justify-between items-baseline">
-                              <span className="text-lg font-black text-rose-600 font-mono">৳ {formatBnNum(c.total)}</span>
-                              <span className="text-xs font-bold text-slate-500">{toBengaliDigits(Math.round(pct))}%</span>
+                              <span className="text-lg font-black text-rose-600 font-mono">৳ {fmtNum(c.total)}</span>
+                              <span className="text-xs font-bold text-slate-500">{fmtDig(Math.round(pct))}%</span>
                             </div>
                             <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
                               <div className="bg-rose-500 h-full rounded-full" style={{ width: `${Math.min(100, Math.max(5, pct))}%` }}></div>
@@ -2070,32 +2073,32 @@ function MasterReportsContent() {
                 {/* Top 4 Executive KPI Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-slate-500 block">নিট বিক্রয় আয়</span>
-                    <span className="text-lg font-black text-slate-900 font-mono block mt-1">৳ {formatBnNum(pnlMetrics.grossRevenue)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">নির্বাচিত হিসাবকাল</span>
+                    <span className="text-[11px] font-bold text-slate-500 block">{t('reports.kpiNetSalesRev')}</span>
+                    <span className="text-lg font-black text-slate-900 font-mono block mt-1">৳ {fmtNum(pnlMetrics.grossRevenue)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.kpiSelectedPeriod')}</span>
                   </div>
                   <div className="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/30 shadow-xs">
-                    <span className="text-[11px] font-bold text-emerald-800 block">মোট লাভ (Gross Profit)</span>
-                    <span className="text-lg font-black text-emerald-700 font-mono block mt-1">৳ {formatBnNum(pnlMetrics.grossProfit)}</span>
-                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">গ্রস মার্জিন: {toBengaliDigits(pnlMetrics.grossMargin)}%</span>
+                    <span className="text-[11px] font-bold text-emerald-800 block">{t('reports.kpiGrossProfit')}</span>
+                    <span className="text-lg font-black text-emerald-700 font-mono block mt-1">৳ {fmtNum(pnlMetrics.grossProfit)}</span>
+                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">{t('reports.kpiGrossMargin', { pct: fmtDig(pnlMetrics.grossMargin) })}</span>
                   </div>
                   <div className="bg-white p-4 rounded-xl border border-rose-200 bg-rose-50/30 shadow-xs">
-                    <span className="text-[11px] font-bold text-rose-800 block">পরিচালন ব্যয়</span>
-                    <span className="text-lg font-black text-rose-700 font-mono block mt-1">৳ {formatBnNum(pnlMetrics.operatingExpenses)}</span>
-                    <span className="text-[10px] text-rose-600 font-bold block mt-1">{toBengaliDigits(expenseByCategory.length)} টি খাত</span>
+                    <span className="text-[11px] font-bold text-rose-800 block">{t('reports.kpiOpExpenses')}</span>
+                    <span className="text-lg font-black text-rose-700 font-mono block mt-1">৳ {fmtNum(pnlMetrics.operatingExpenses)}</span>
+                    <span className="text-[10px] text-rose-600 font-bold block mt-1">{t('reports.categoriesCountShort', { count: fmtDig(expenseByCategory.length) })}</span>
                   </div>
                   <div className={cn(
                     "p-4 rounded-xl border shadow-xs",
                     pnlMetrics.netProfit >= 0 ? "border-teal-200 bg-teal-50/40" : "border-rose-300 bg-rose-50/60"
                   )}>
                     <span className={cn("text-[11px] font-bold block", pnlMetrics.netProfit >= 0 ? "text-teal-800" : "text-rose-800")}>
-                      নিট লাভ / লোকসান
+                      {t('reports.kpiNetProfitLoss')}
                     </span>
                     <span className={cn("text-lg font-black font-mono block mt-1", pnlMetrics.netProfit >= 0 ? "text-teal-700" : "text-rose-700")}>
-                      {pnlMetrics.netProfit >= 0 ? '+' : ''}৳ {formatBnNum(pnlMetrics.netProfit)}
+                      {pnlMetrics.netProfit >= 0 ? '+' : ''}৳ {fmtNum(pnlMetrics.netProfit)}
                     </span>
                     <span className={cn("text-[10px] font-bold block mt-1", pnlMetrics.netProfit >= 0 ? "text-teal-600" : "text-rose-600")}>
-                      নিট মার্জিন: {toBengaliDigits(pnlMetrics.netMargin)}%
+                      {t('reports.kpiNetMargin', { pct: fmtDig(pnlMetrics.netMargin) })}
                     </span>
                   </div>
                 </div>
@@ -2105,76 +2108,76 @@ function MasterReportsContent() {
                   
                   {/* Title & Period */}
                   <div className="text-center pb-4 border-b border-slate-200 space-y-1">
-                    <p className="text-xs font-black text-[#8c6b1c] uppercase tracking-wider">{shopName}</p>
-                    <h2 className="text-xl font-black text-slate-900">ব্যবসায়িক আয় বিবরণী ও আর্থিক সারসংক্ষেপ</h2>
+                    <p className="text-xs font-black text-[#8c6b1c] uppercase tracking-wider">{shopName || t('reports.myBusinessFallback')}</p>
+                    <h2 className="text-xl font-black text-slate-900">{t('reports.pnlDocTitle')}</h2>
                     <p className="text-[11px] text-slate-500 font-bold">
-                      Income Statement &amp; Owner&apos;s Equity &bull; হিসাবকাল: {formatBnDate(startDate)} হতে {formatBnDate(endDate)}
+                      {t('reports.pnlDocSubtitle', { start: fmtDate(startDate), end: fmtDate(endDate) })}
                     </p>
                   </div>
 
                   {/* Section 1: Revenue */}
                   <div className="space-y-2.5">
                     <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-200 font-black text-xs text-slate-800">
-                      <span>১. পরিচালন আয় (Operating Revenue)</span>
-                      <span>পরিমাণ (৳)</span>
+                      <span>{t('reports.pnlSec1Title')}</span>
+                      <span>{t('reports.pnlAmountCol')}</span>
                     </div>
                     <div className="pl-4 pr-3 flex justify-between items-center text-xs text-slate-700">
-                      <span>মোট পণ্য বিক্রয় আয় (Gross Sales Revenue)</span>
-                      <span className="font-mono font-bold">৳ {formatBnNum(pnlMetrics.grossRevenue)}</span>
+                      <span>{t('reports.pnlGrossSalesRev')}</span>
+                      <span className="font-mono font-bold">৳ {fmtNum(pnlMetrics.grossRevenue)}</span>
                     </div>
                     <div className="pl-4 pr-3 flex justify-between items-center text-xs font-black text-slate-900 pt-1.5 border-t border-slate-100">
-                      <span>নিট পরিচালন আয় (Net Revenue)</span>
-                      <span className="font-mono text-sm">৳ {formatBnNum(pnlMetrics.grossRevenue)}</span>
+                      <span>{t('reports.pnlNetRevenue')}</span>
+                      <span className="font-mono text-sm">৳ {fmtNum(pnlMetrics.grossRevenue)}</span>
                     </div>
                   </div>
 
                   {/* Section 2: Cost of Goods Sold */}
                   <div className="space-y-2.5">
                     <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-200 font-black text-xs text-slate-800">
-                      <span>২. বিক্রিত পণ্যের ব্যয় (Cost of Goods Sold - COGS)</span>
-                      <span>পরিমাণ (৳)</span>
+                      <span>{t('reports.pnlSec2Title')}</span>
+                      <span>{t('reports.pnlAmountCol')}</span>
                     </div>
                     <div className="pl-4 pr-3 flex justify-between items-center text-xs text-slate-700">
-                      <span>বিক্রিত পণ্যের মোট ক্রয়মূল্য (Product Purchase Cost)</span>
-                      <span className="font-mono font-bold text-rose-700">- ৳ {formatBnNum(pnlMetrics.cogs)}</span>
+                      <span>{t('reports.pnlProductPurchaseCost')}</span>
+                      <span className="font-mono font-bold text-rose-700">- ৳ {fmtNum(pnlMetrics.cogs)}</span>
                     </div>
                   </div>
 
                   {/* Section 3: Gross Profit */}
                   <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex justify-between items-center">
                     <div>
-                      <span className="font-black text-emerald-950 text-sm block">৩. মোট ব্যবসায়িক লাভ (Gross Profit)</span>
-                      <span className="text-[11px] text-emerald-700 font-semibold">বিক্রয় আয় হতে পণ্যের ক্রয়মূল্য বাদে (মার্জিন: {toBengaliDigits(pnlMetrics.grossMargin)}%)</span>
+                      <span className="font-black text-emerald-950 text-sm block">{t('reports.pnlSec3Title')}</span>
+                      <span className="text-[11px] text-emerald-700 font-semibold">{t('reports.pnlSec3Sub', { pct: fmtDig(pnlMetrics.grossMargin) })}</span>
                     </div>
                     <span className="text-xl font-black text-emerald-700 font-mono">
-                      ৳ {formatBnNum(pnlMetrics.grossProfit)}
+                      ৳ {fmtNum(pnlMetrics.grossProfit)}
                     </span>
                   </div>
 
                   {/* Section 4: Operating Expenses */}
                   <div className="space-y-2.5">
                     <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-200 font-black text-xs text-slate-800">
-                      <span>৪. পরিচালন ব্যয়সমূহ (Operating Expenses)</span>
-                      <span>পরিমাণ (৳)</span>
+                      <span>{t('reports.pnlSec4Title')}</span>
+                      <span>{t('reports.pnlAmountCol')}</span>
                     </div>
                     {pnlExpenseByCategory.length === 0 ? (
-                      <div className="pl-4 text-xs text-slate-400 font-medium">কোনো পরিচালন খরচ পাওয়া যায়নি</div>
+                      <div className="pl-4 text-xs text-slate-400 font-medium">{t('reports.pnlNoOpExpenses')}</div>
                     ) : (
                       pnlExpenseByCategory.map((c, i) => (
                         <div key={i} className="pl-4 pr-3 flex justify-between items-center text-xs text-slate-700">
-                          <span>{c.category}</span>
-                          <span className="font-mono font-medium text-slate-800">৳ {formatBnNum(c.total)}</span>
+                          <span>{td(c.category)}</span>
+                          <span className="font-mono font-medium text-slate-800">৳ {fmtNum(c.total)}</span>
                         </div>
                       ))
                     )}
                     {pnlMetrics.excludedLandedCostExpenses > 0 && (
                       <div className="pl-4 pr-3 text-[11px] text-slate-500 font-medium">
-                        * ক্রয় পরিবহন ও লেবার বাবদ ৳ {formatBnNum(pnlMetrics.excludedLandedCostExpenses)} ইতিমধ্যে পণ্যের গড় ক্রয়মূল্যে (COGS) যুক্ত থাকায় এখানে পুনরায় বাদ দেওয়া হয়নি।
+                        {t('reports.pnlLandedCostNote', { amount: fmtNum(pnlMetrics.excludedLandedCostExpenses) })}
                       </div>
                     )}
                     <div className="pl-4 pr-3 flex justify-between items-center text-xs font-black text-rose-700 pt-1.5 border-t border-slate-100">
-                      <span>মোট পরিচালন ব্যয় (Total Operating Expenses)</span>
-                      <span className="font-mono text-sm">- ৳ {formatBnNum(pnlMetrics.operatingExpenses)}</span>
+                      <span>{t('reports.pnlTotalOpExpenses')}</span>
+                      <span className="font-mono text-sm">- ৳ {fmtNum(pnlMetrics.operatingExpenses)}</span>
                     </div>
                   </div>
 
@@ -2184,15 +2187,15 @@ function MasterReportsContent() {
                     pnlMetrics.netProfit >= 0 ? "bg-gradient-to-r from-emerald-500 to-teal-600 text-white border-emerald-600" : "bg-rose-600 text-white border-rose-700"
                   )}>
                     <div>
-                      <span className="font-black text-base block">৫. নিট ব্যবসায়িক লাভ / লোকসান (Net Profit/Loss)</span>
-                      <span className="text-xs opacity-90 font-medium">গ্রস প্রফিট হতে সকল পরিচালন খরচ বাদ দেওয়ার পর (নিট মার্জিন: {toBengaliDigits(pnlMetrics.netMargin)}%)</span>
+                      <span className="font-black text-base block">{t('reports.pnlSec5Title')}</span>
+                      <span className="text-xs opacity-90 font-medium">{t('reports.pnlSec5Sub', { pct: fmtDig(pnlMetrics.netMargin) })}</span>
                     </div>
                     <div className="text-right">
                       <span className="text-2xl font-black font-mono block">
-                        {pnlMetrics.netProfit >= 0 ? '+' : ''}৳ {formatBnNum(pnlMetrics.netProfit)}
+                        {pnlMetrics.netProfit >= 0 ? '+' : ''}৳ {fmtNum(pnlMetrics.netProfit)}
                       </span>
                       <span className="text-[10px] uppercase tracking-wider font-bold opacity-80">
-                        {pnlMetrics.netProfit >= 0 ? 'নিট মুনাফা' : 'লোকসান'}
+                        {pnlMetrics.netProfit >= 0 ? t('reports.pnlNetProfitTag') : t('reports.pnlNetLossTag')}
                       </span>
                     </div>
                   </div>
@@ -2200,49 +2203,52 @@ function MasterReportsContent() {
                   {/* Section 6: Owner's Capital & Equity Reconciliation */}
                   <div className="space-y-3.5 pt-4 border-t border-slate-200">
                     <div className="flex justify-between items-center bg-indigo-50/80 p-3 rounded-lg border border-indigo-200 font-black text-xs text-indigo-950">
-                      <span>৬. মূলধন ও মালিকানা স্বত্ব সমন্বয় (Capital &amp; Owner&apos;s Equity)</span>
-                      <span>পরিমাণ (৳)</span>
+                      <span>{t('reports.pnlSec6Title')}</span>
+                      <span>{t('reports.pnlAmountCol')}</span>
                     </div>
 
                     <div className="space-y-2 text-xs">
                       <div className="pl-4 pr-3 flex justify-between items-center text-slate-700">
-                        <span>মোট জমাকৃত মূলধন (টাকা যোগ থেকে)</span>
-                        <span className="font-mono font-bold text-slate-900">৳ {formatBnNum(capitalMetrics.totalCapital)}</span>
+                        <span>{t('reports.pnlTotalCapitalRow')}</span>
+                        <span className="font-mono font-bold text-slate-900">৳ {fmtNum(capitalMetrics.totalCapital)}</span>
                       </div>
                       <div className="pl-4 pr-3 flex justify-between items-center text-slate-700">
-                        <span>{pnlMetrics.netProfit >= 0 ? '(+) নির্বাচিত হিসাবকালের নিট লাভ' : '(-) নির্বাচিত হিসাবকালের নিট লোকসান'}</span>
+                        <span>{pnlMetrics.netProfit >= 0 ? t('reports.pnlPeriodProfitRow') : t('reports.pnlPeriodLossRow')}</span>
                         <span className={cn("font-mono font-bold", pnlMetrics.netProfit >= 0 ? "text-emerald-700" : "text-rose-700")}>
-                          {pnlMetrics.netProfit >= 0 ? '+' : ''}৳ {formatBnNum(pnlMetrics.netProfit)}
+                          {pnlMetrics.netProfit >= 0 ? '+' : ''}৳ {fmtNum(pnlMetrics.netProfit)}
                         </span>
                       </div>
                       <div className="pl-4 pr-3 py-2.5 rounded-lg bg-indigo-50/60 border border-indigo-100 flex justify-between items-center font-black text-indigo-950">
-                        <span>সমন্বিত সমাপনী মূলধন (Closing Owner&apos;s Equity)</span>
-                        <span className="font-mono text-base text-indigo-800">৳ {formatBnNum(financialPosition.closingEquity)}</span>
+                        <span>{t('reports.pnlClosingEquityRow')}</span>
+                        <span className="font-mono text-base text-indigo-800">৳ {fmtNum(financialPosition.closingEquity)}</span>
                       </div>
                     </div>
 
-                    {/* Owner-wise Capital Summary (কার কত মূলধন) */}
+                    {/* Owner-wise Capital Summary */}
                     {capitalMetrics.ownerSummaries.length === 0 ? (
                       <div className="p-4 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400 font-medium">
-                        কোনো মূলধন পাওয়া যায়নি। লেনদেন পেজের &ldquo;টাকা যোগ&rdquo; বাটন থেকে মূলধন যোগ করুন।
+                        {t('reports.pnlNoCapitalHint')}
                       </div>
                     ) : (
                       <div className="space-y-2 pt-1">
-                        <h4 className="text-xs font-black text-slate-700">কার কত মূলধন (অংশীদার ভিত্তিক)</h4>
+                        <h4 className="text-xs font-black text-slate-700">{t('reports.pnlOwnerCapitalTitle')}</h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                           {capitalMetrics.ownerSummaries.map((owner, idx) => {
                             const sharePct = capitalMetrics.totalCapital > 0
                               ? Math.round((owner.total / capitalMetrics.totalCapital) * 1000) / 10
                               : 0;
+                            const displayOwnerName = owner.ownerName === '__unspecified__'
+                              ? t('reports.unspecifiedCapitalFallback')
+                              : (owner.ownerName || t('reports.ownerCapitalFallback'));
                             return (
                               <div key={idx} className="p-3.5 rounded-xl border border-indigo-100 bg-indigo-50/30 flex items-center justify-between">
                                 <div>
-                                  <span className="font-black text-slate-900 text-xs block">{owner.ownerName}</span>
-                                  <span className="text-[10px] text-indigo-600 font-bold">অংশীদারিত্ব: {toBengaliDigits(sharePct)}%</span>
+                                  <span className="font-black text-slate-900 text-xs block">{displayOwnerName}</span>
+                                  <span className="text-[10px] text-indigo-600 font-bold">{t('reports.pnlSharePct', { pct: fmtDig(sharePct) })}</span>
                                 </div>
                                 <div className="text-right">
-                                  <span className="text-sm font-black text-indigo-700 font-mono block">৳ {formatBnNum(owner.total)}</span>
-                                  <span className="text-[10px] text-slate-400 font-bold">মোট মূলধন</span>
+                                  <span className="text-sm font-black text-indigo-700 font-mono block">৳ {fmtNum(owner.total)}</span>
+                                  <span className="text-[10px] text-slate-400 font-bold">{t('reports.pnlTotalCapitalLabel')}</span>
                                 </div>
                               </div>
                             );
@@ -2255,54 +2261,54 @@ function MasterReportsContent() {
                   {/* Section 7: Assets & Liabilities Snapshot (Balance Sheet Position) */}
                   <div className="space-y-3 pt-4 border-t border-slate-200">
                     <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-200 font-black text-xs text-slate-800">
-                      <span>৭. ব্যবসার বর্তমান সম্পদ ও দায়ের সারসংক্ষেপ (Financial Position)</span>
-                      <span>লাইভ স্থিতি</span>
+                      <span>{t('reports.pnlSec7Title')}</span>
+                      <span>{t('reports.pnlLiveStatusCol')}</span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {/* Assets */}
                       <div className="p-4 rounded-xl border border-emerald-200/80 bg-emerald-50/20 space-y-2.5 text-xs">
-                        <div className="font-black text-emerald-900 border-b border-emerald-100 pb-1.5">মোট সম্পদ (Assets)</div>
+                        <div className="font-black text-emerald-900 border-b border-emerald-100 pb-1.5">{t('reports.pnlAssetsHeading')}</div>
                         <div className="flex justify-between text-slate-700">
-                          <span>হাতে নগদ (Cash in Hand)</span>
-                          <span className="font-mono font-bold">৳ {formatBnNum(financialPosition.cashInHand)}</span>
+                          <span>{t('reports.pnlCashInHand')}</span>
+                          <span className="font-mono font-bold">৳ {fmtNum(financialPosition.cashInHand)}</span>
                         </div>
                         <div className="flex justify-between text-slate-700">
-                          <span>ব্যাংক ব্যালেন্স</span>
-                          <span className="font-mono font-bold">৳ {formatBnNum(financialPosition.totalBankBalance)}</span>
+                          <span>{t('reports.pnlBankBalance')}</span>
+                          <span className="font-mono font-bold">৳ {fmtNum(financialPosition.totalBankBalance)}</span>
                         </div>
                         <div className="flex justify-between text-slate-700">
-                          <span>বর্তমান স্টক মূল্য (ক্রয়মূল্যে)</span>
-                          <span className="font-mono font-bold">৳ {formatBnNum(financialPosition.stockValue)}</span>
+                          <span>{t('reports.pnlStockAtCost')}</span>
+                          <span className="font-mono font-bold">৳ {fmtNum(financialPosition.stockValue)}</span>
                         </div>
                         <div className="flex justify-between text-slate-700">
-                          <span>কাস্টমার বাকি পাওনা (Receivable)</span>
-                          <span className="font-mono font-bold">৳ {formatBnNum(financialPosition.customerReceivable)}</span>
+                          <span>{t('reports.pnlCustomerReceivable')}</span>
+                          <span className="font-mono font-bold">৳ {fmtNum(financialPosition.customerReceivable)}</span>
                         </div>
                         <div className="flex justify-between font-black text-emerald-800 pt-1.5 border-t border-emerald-200">
-                          <span>মোট সম্পদ (Total Assets)</span>
-                          <span className="font-mono text-sm">৳ {formatBnNum(financialPosition.totalAssets)}</span>
+                          <span>{t('reports.pnlTotalAssets')}</span>
+                          <span className="font-mono text-sm">৳ {fmtNum(financialPosition.totalAssets)}</span>
                         </div>
                       </div>
 
                       {/* Liabilities & Net Worth */}
                       <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/40 space-y-2.5 text-xs">
-                        <div className="font-black text-slate-800 border-b border-slate-200 pb-1.5">মোট দায় ও নিট সম্পদ (Liabilities &amp; Net Worth)</div>
+                        <div className="font-black text-slate-800 border-b border-slate-200 pb-1.5">{t('reports.pnlLiabilitiesHeading')}</div>
                         <div className="flex justify-between text-slate-700">
-                          <span>সরবরাহকারী বাকি দেনা (Payable)</span>
-                          <span className="font-mono font-bold text-rose-700">৳ {formatBnNum(financialPosition.supplierPayable)}</span>
+                          <span>{t('reports.pnlSupplierPayable')}</span>
+                          <span className="font-mono font-bold text-rose-700">৳ {fmtNum(financialPosition.supplierPayable)}</span>
                         </div>
                         <div className="flex justify-between text-slate-700">
-                          <span>কাস্টমার অগ্রিম জমা (Advance)</span>
-                          <span className="font-mono font-bold text-rose-700">৳ {formatBnNum(financialPosition.customerAdvance)}</span>
+                          <span>{t('reports.pnlCustomerAdvance')}</span>
+                          <span className="font-mono font-bold text-rose-700">৳ {fmtNum(financialPosition.customerAdvance)}</span>
                         </div>
                         <div className="flex justify-between font-bold text-rose-800 pt-1 border-t border-slate-200">
-                          <span>মোট দায় (Total Liabilities)</span>
-                          <span className="font-mono">৳ {formatBnNum(financialPosition.totalLiabilities)}</span>
+                          <span>{t('reports.pnlTotalLiabilities')}</span>
+                          <span className="font-mono">৳ {fmtNum(financialPosition.totalLiabilities)}</span>
                         </div>
                         <div className="flex justify-between font-black text-indigo-900 pt-2 border-t border-slate-300">
-                          <span>ব্যবসার নিট মূল্য (Assets − Liabilities)</span>
-                          <span className="font-mono text-sm text-indigo-700">৳ {formatBnNum(financialPosition.netWorth)}</span>
+                          <span>{t('reports.pnlNetWorth')}</span>
+                          <span className="font-mono text-sm text-indigo-700">৳ {fmtNum(financialPosition.netWorth)}</span>
                         </div>
                       </div>
                     </div>
@@ -2320,27 +2326,27 @@ function MasterReportsContent() {
                 {/* 4 KPI Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-slate-500 block">মোট সক্রিয় পণ্য লাইন</span>
-                    <span className="text-xl font-black text-slate-900 font-mono block mt-1">{toBengaliDigits(inventoryMetrics.totalProducts)} টি</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">ক্যাটালগ পণ্যসমূহ</span>
+                    <span className="text-[11px] font-bold text-slate-500 block">{t('reports.kpiActiveProducts')}</span>
+                    <span className="text-xl font-black text-slate-900 font-mono block mt-1">{t('reports.qtyTi', { count: fmtDig(inventoryMetrics.totalProducts) })}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.kpiCatalogSub')}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-emerald-600 block">মোট স্টক ক্রয়মূল্য (Cost)</span>
-                    <span className="text-xl font-black text-slate-900 font-mono block mt-1">৳ {formatBnNum(inventoryMetrics.totalStockCost)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">ক্রয়মূল্য অনুযায়ী স্টক ভ্যালু</span>
+                    <span className="text-[11px] font-bold text-emerald-600 block">{t('reports.kpiStockCost')}</span>
+                    <span className="text-xl font-black text-slate-900 font-mono block mt-1">৳ {fmtNum(inventoryMetrics.totalStockCost)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.kpiStockCostSub')}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-sky-600 block">সম্ভাব্য বিক্রয় মূল্য (Retail)</span>
-                    <span className="text-xl font-black text-sky-700 font-mono block mt-1">৳ {formatBnNum(inventoryMetrics.totalStockRetail)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">বিক্রয়মূল্য অনুযায়ী ভ্যালু</span>
+                    <span className="text-[11px] font-bold text-sky-600 block">{t('reports.kpiStockRetail')}</span>
+                    <span className="text-xl font-black text-sky-700 font-mono block mt-1">৳ {fmtNum(inventoryMetrics.totalStockRetail)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.kpiStockRetailSub')}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/40 shadow-xs">
-                    <span className="text-[11px] font-black text-amber-900 block">প্রত্যাশিত সম্ভাব্য লাভ</span>
-                    <span className="text-xl font-black text-amber-700 font-mono block mt-1">৳ {formatBnNum(inventoryMetrics.potentialProfit)}</span>
-                    <span className="text-[10px] text-amber-600 font-bold block mt-1">স্টক বিক্রয়ে সম্ভাব্য মুনাফা</span>
+                    <span className="text-[11px] font-black text-amber-900 block">{t('reports.kpiPotentialProfit')}</span>
+                    <span className="text-xl font-black text-amber-700 font-mono block mt-1">৳ {fmtNum(inventoryMetrics.potentialProfit)}</span>
+                    <span className="text-[10px] text-amber-600 font-bold block mt-1">{t('reports.kpiPotentialProfitSub')}</span>
                   </div>
                 </div>
 
@@ -2351,7 +2357,7 @@ function MasterReportsContent() {
                       <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
                       <Input
                         type="text"
-                        placeholder="পণ্যের নাম, ব্র্যান্ড বা কোড..."
+                        placeholder={t('reports.searchStockPlaceholder')}
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
                         className="pl-9 h-9 text-xs rounded-lg bg-slate-50 border-slate-200 font-bold"
@@ -2360,31 +2366,41 @@ function MasterReportsContent() {
 
                     <Select value={stockCategoryFilter} onValueChange={(val: any) => setStockCategoryFilter(val || 'all')}>
                       <SelectTrigger className="h-9 w-40 text-xs font-bold rounded-lg bg-slate-50 border-slate-200">
-                        <SelectValue placeholder="সকল ক্যাটাগরি" />
+                        <SelectValue placeholder={t('reports.allCategories')}>
+                          {stockCategoryFilter === 'all' ? t('reports.allCategories') : td(stockCategoryFilter)}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent className="font-bengali text-xs">
-                        <SelectItem value="all">সকল ক্যাটাগরি</SelectItem>
+                        <SelectItem value="all">{t('reports.allCategories')}</SelectItem>
                         {productCategories.map(cat => (
-                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                          <SelectItem key={cat} value={cat}>{td(cat)}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
 
                     <Select value={stockStatusFilter} onValueChange={(v: any) => setStockStatusFilter(v)}>
                       <SelectTrigger className="h-9 w-36 text-xs font-bold rounded-lg bg-slate-50 border-slate-200">
-                        <SelectValue placeholder="স্টক স্ট্যাটাস" />
+                        <SelectValue placeholder={t('reports.stockStatusPlaceholder')}>
+                          {stockStatusFilter === 'all'
+                            ? t('reports.statusAllProducts')
+                            : stockStatusFilter === 'in_stock'
+                              ? t('reports.statusInStock')
+                              : stockStatusFilter === 'low_stock'
+                                ? t('reports.statusLowStockOption')
+                                : t('reports.statusOutOfStockOption')}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent className="font-bengali text-xs">
-                        <SelectItem value="all">সব পণ্য</SelectItem>
-                        <SelectItem value="in_stock">স্টকে আছে</SelectItem>
-                        <SelectItem value="low_stock">কম স্টক (≤ ৫)</SelectItem>
-                        <SelectItem value="out_of_stock">স্টক শেষ (০)</SelectItem>
+                        <SelectItem value="all">{t('reports.statusAllProducts')}</SelectItem>
+                        <SelectItem value="in_stock">{t('reports.statusInStock')}</SelectItem>
+                        <SelectItem value="low_stock">{t('reports.statusLowStockOption')}</SelectItem>
+                        <SelectItem value="out_of_stock">{t('reports.statusOutOfStockOption')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   <span className="text-xs font-bold text-slate-500">
-                    মোট {toBengaliDigits(filteredProducts.length)} টি পণ্য প্রদর্শিত হচ্ছে
+                    {t('reports.showingProductsCount', { count: fmtDig(filteredProducts.length) })}
                   </span>
                 </div>
 
@@ -2392,7 +2408,7 @@ function MasterReportsContent() {
                 <div className="md:hidden space-y-2.5">
                   {filteredProducts.length === 0 ? (
                     <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
-                      কোনো পণ্য পাওয়া যায়নি
+                      {t('reports.noProductsFound')}
                     </div>
                   ) : (
                     filteredProducts.map((p) => {
@@ -2405,7 +2421,7 @@ function MasterReportsContent() {
                             <div className="min-w-0">
                               <p className="text-sm font-black text-slate-900 truncate">{p.name}</p>
                               <p className="text-[10px] text-slate-500 font-medium">
-                                {p.category}{p.brand ? ` • ${p.brand}` : ''}
+                                {td(p.category)}{p.brand ? ` • ${p.brand}` : ''}
                               </p>
                             </div>
                             <span className={cn(
@@ -2414,18 +2430,18 @@ function MasterReportsContent() {
                               p.stock <= 5 ? "bg-amber-100 text-amber-700" :
                               "bg-emerald-50 text-emerald-700"
                             )}>
-                              {formatBnDec(p.stock, 1)} {p.unit}
+                              {fmtDec(p.stock, 1)} {td(p.unit)}
                             </span>
                           </div>
                           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
                             <div className="bg-slate-50 rounded-lg px-2.5 py-1.5">
-                              <span className="text-[10px] text-slate-500 block">ক্রয় / বিক্রয় দর</span>
-                              <span className="font-bold text-slate-800 font-mono">৳{formatBnNum(p.buyPrice)} / ৳{formatBnNum(p.sellPrice)}</span>
+                              <span className="text-[10px] text-slate-500 block">{t('reports.buySellRateLabel')}</span>
+                              <span className="font-bold text-slate-800 font-mono">৳{fmtNum(p.buyPrice)} / ৳{fmtNum(p.sellPrice)}</span>
                             </div>
                             <div className="bg-emerald-50/60 rounded-lg px-2.5 py-1.5">
-                              <span className="text-[10px] text-slate-500 block">স্টক মূল্য / লাভ</span>
-                              <span className="font-black text-slate-900 font-mono">৳{formatBnNum(costTotal)}</span>
-                              <span className="text-[10px] font-bold text-emerald-700 font-mono ml-1">(+৳{formatBnNum(potProfit)})</span>
+                              <span className="text-[10px] text-slate-500 block">{t('reports.stockValueProfitLabel')}</span>
+                              <span className="font-black text-slate-900 font-mono">৳{fmtNum(costTotal)}</span>
+                              <span className="text-[10px] font-bold text-emerald-700 font-mono ml-1">(+৳{fmtNum(potProfit)})</span>
                             </div>
                           </div>
                         </div>
@@ -2440,22 +2456,22 @@ function MasterReportsContent() {
                     <TableHeader className="bg-slate-50/80 text-[11px]">
                       <TableRow>
                         <TableHead className="w-10 text-center font-black">#</TableHead>
-                        <TableHead className="font-black">পণ্যের নাম</TableHead>
-                        <TableHead className="font-black">ক্যাটাগরি</TableHead>
-                        <TableHead className="font-black">ব্র্যান্ড</TableHead>
-                        <TableHead className="text-center font-black">বর্তমান স্টক</TableHead>
-                        <TableHead className="text-right font-black">ক্রয়মূল্য (৳)</TableHead>
-                        <TableHead className="text-right font-black">বিক্রয়মূল্য (৳)</TableHead>
-                        <TableHead className="text-right font-black">স্টক ক্রয়মূল্য (৳)</TableHead>
-                        <TableHead className="text-right font-black text-emerald-700">সম্ভাব্য লাভ (৳)</TableHead>
-                        <TableHead className="text-center font-black">স্ট্যাটাস</TableHead>
+                        <TableHead className="font-black">{t('reports.colProductName')}</TableHead>
+                        <TableHead className="font-black">{t('reports.colCategory')}</TableHead>
+                        <TableHead className="font-black">{t('reports.colBrand')}</TableHead>
+                        <TableHead className="text-center font-black">{t('reports.colCurrentStock')}</TableHead>
+                        <TableHead className="text-right font-black">{t('reports.colBuyPrice')}</TableHead>
+                        <TableHead className="text-right font-black">{t('reports.colSellPrice')}</TableHead>
+                        <TableHead className="text-right font-black">{t('reports.colStockCostVal')}</TableHead>
+                        <TableHead className="text-right font-black text-emerald-700">{t('reports.colPotentialProfit')}</TableHead>
+                        <TableHead className="text-center font-black">{t('reports.colStatus')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredProducts.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={10} className="text-center py-10 text-slate-400 font-bold text-xs">
-                            কোনো পণ্য পাওয়া যায়নি
+                            {t('reports.noProductsFound')}
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -2466,12 +2482,12 @@ function MasterReportsContent() {
 
                           return (
                             <TableRow key={p.id} className="text-xs hover:bg-slate-50/60 border-b border-slate-100">
-                              <TableCell className="text-center font-bold text-slate-400">{toBengaliDigits(idx + 1)}</TableCell>
+                              <TableCell className="text-center font-bold text-slate-400">{fmtDig(idx + 1)}</TableCell>
                               <TableCell className="font-bold text-slate-900">
                                 {p.name}
                                 {p.sku && <span className="text-[10px] text-slate-400 font-mono block">SKU: {p.sku}</span>}
                               </TableCell>
-                              <TableCell className="font-medium text-slate-600">{p.category}</TableCell>
+                              <TableCell className="font-medium text-slate-600">{td(p.category)}</TableCell>
                               <TableCell className="font-medium text-slate-600">{p.brand || '—'}</TableCell>
                               <TableCell className="text-center font-black font-mono">
                                 <span className={cn(
@@ -2480,22 +2496,22 @@ function MasterReportsContent() {
                                   p.stock <= 5 ? "bg-amber-100 text-amber-700" :
                                   "bg-emerald-50 text-emerald-700"
                                 )}>
-                                  {formatBnDec(p.stock, 1)} {p.unit}
+                                  {fmtDec(p.stock, 1)} {td(p.unit)}
                                 </span>
                               </TableCell>
-                              <TableCell className="text-right font-medium text-slate-700 font-mono">৳{formatBnNum(p.buyPrice)}</TableCell>
-                              <TableCell className="text-right font-bold text-slate-900 font-mono">৳{formatBnNum(p.sellPrice)}</TableCell>
-                              <TableCell className="text-right font-black text-slate-900 font-mono">৳{formatBnNum(costTotal)}</TableCell>
+                              <TableCell className="text-right font-medium text-slate-700 font-mono">৳{fmtNum(p.buyPrice)}</TableCell>
+                              <TableCell className="text-right font-bold text-slate-900 font-mono">৳{fmtNum(p.sellPrice)}</TableCell>
+                              <TableCell className="text-right font-black text-slate-900 font-mono">৳{fmtNum(costTotal)}</TableCell>
                               <TableCell className="text-right font-bold text-emerald-600 font-mono">
-                                +৳{formatBnNum(potProfit)}
+                                +৳{fmtNum(potProfit)}
                               </TableCell>
                               <TableCell className="text-center">
                                 {p.stock <= 0 ? (
-                                  <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">স্টক আউট</span>
+                                  <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">{t('reports.badgeStockOut')}</span>
                                 ) : p.stock <= 5 ? (
-                                  <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">কম স্টক</span>
+                                  <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">{t('reports.badgeLowStock')}</span>
                                 ) : (
-                                  <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">পর্যাপ্ত</span>
+                                  <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">{t('reports.badgeSufficient')}</span>
                                 )}
                               </TableCell>
                             </TableRow>
@@ -2516,23 +2532,23 @@ function MasterReportsContent() {
                 {/* 3 KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="bg-white p-5 rounded-xl border border-rose-200 bg-rose-50/30 shadow-xs">
-                    <span className="text-xs font-black text-rose-800 block">কাস্টমারদের কাছে মোট পাওনা (Receivables)</span>
-                    <span className="text-2xl font-black text-rose-700 font-mono block mt-1">৳ {formatBnNum(duesMetrics.totalCustomerDue)}</span>
-                    <span className="text-[11px] text-slate-500 font-bold block mt-1">{toBengaliDigits(duesMetrics.dueCustomerCount)} জন গ্রাহকের কাছে বাকি</span>
+                    <span className="text-xs font-black text-rose-800 block">{t('reports.kpiCustomerReceivables')}</span>
+                    <span className="text-2xl font-black text-rose-700 font-mono block mt-1">৳ {fmtNum(duesMetrics.totalCustomerDue)}</span>
+                    <span className="text-[11px] text-slate-500 font-bold block mt-1">{t('reports.dueCustomersSub', { count: fmtDig(duesMetrics.dueCustomerCount) })}</span>
                   </div>
 
                   <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-xs font-black text-slate-700 block">সরবরাহকারীদের মোট দেনা (Payables)</span>
-                    <span className="text-2xl font-black text-slate-900 font-mono block mt-1">৳ {formatBnNum(duesMetrics.totalSupplierDue)}</span>
-                    <span className="text-[11px] text-slate-500 font-bold block mt-1">{toBengaliDigits(duesMetrics.dueSupplierCount)} জন সাপ্লায়ারকে প্রদেয়</span>
+                    <span className="text-xs font-black text-slate-700 block">{t('reports.kpiSupplierPayables')}</span>
+                    <span className="text-2xl font-black text-slate-900 font-mono block mt-1">৳ {fmtNum(duesMetrics.totalSupplierDue)}</span>
+                    <span className="text-[11px] text-slate-500 font-bold block mt-1">{t('reports.dueSuppliersSub', { count: fmtDig(duesMetrics.dueSupplierCount) })}</span>
                   </div>
 
                   <div className="bg-white p-5 rounded-xl border border-teal-200 bg-teal-50/30 shadow-xs">
-                    <span className="text-xs font-black text-teal-800 block">নিট দেনা-পাওনা ভারসাম্য</span>
+                    <span className="text-xs font-black text-teal-800 block">{t('reports.kpiNetBalance')}</span>
                     <span className="text-2xl font-black text-teal-700 font-mono block mt-1">
-                      {duesMetrics.netReceivable >= 0 ? '+' : ''}৳ {formatBnNum(duesMetrics.netReceivable)}
+                      {duesMetrics.netReceivable >= 0 ? '+' : ''}৳ {fmtNum(duesMetrics.netReceivable)}
                     </span>
-                    <span className="text-[11px] text-teal-600 font-bold block mt-1">পাওনা হতে দেনা বাদ দিয়ে</span>
+                    <span className="text-[11px] text-teal-600 font-bold block mt-1">{t('reports.kpiNetBalanceSub')}</span>
                   </div>
                 </div>
 
@@ -2546,7 +2562,7 @@ function MasterReportsContent() {
                         duesSubTab === 'customers' ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                       )}
                     >
-                      বাকি কাস্টমারদের তালিকা ({toBengaliDigits(filteredDueCustomers.length)})
+                      {t('reports.subTabDueCustomers', { count: fmtDig(filteredDueCustomers.length) })}
                     </button>
                     <button
                       onClick={() => setDuesSubTab('suppliers')}
@@ -2555,7 +2571,7 @@ function MasterReportsContent() {
                         duesSubTab === 'suppliers' ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                       )}
                     >
-                      পাওনাদার সাপ্লায়ারদের তালিকা ({toBengaliDigits(filteredDueSuppliers.length)})
+                      {t('reports.subTabDueSuppliers', { count: fmtDig(filteredDueSuppliers.length) })}
                     </button>
                   </div>
 
@@ -2563,7 +2579,7 @@ function MasterReportsContent() {
                     <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
                     <Input
                       type="text"
-                      placeholder="নাম, ফোন বা ঠিকানা..."
+                      placeholder={t('reports.searchDuesPlaceholder')}
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
                       className="pl-9 h-8 text-xs rounded-lg bg-white border-slate-200 font-bold"
@@ -2578,7 +2594,7 @@ function MasterReportsContent() {
                   <div className="md:hidden space-y-2.5">
                     {filteredDueCustomers.length === 0 ? (
                       <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
-                        কোনো কাস্টমারের বাকি নেই
+                        {t('reports.noCustomerDues')}
                       </div>
                     ) : (
                       filteredDueCustomers.map((c) => (
@@ -2586,17 +2602,17 @@ function MasterReportsContent() {
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="text-sm font-black text-slate-900 truncate">{c.name}</p>
-                              <p className="text-[11px] font-mono text-slate-500">{toBengaliDigits(c.phone || '—')}</p>
+                              <p className="text-[11px] font-mono text-slate-500">{fmtDig(c.phone || '—')}</p>
                               {c.address && <p className="text-[10px] text-slate-400 truncate">{c.address}</p>}
                             </div>
                             <div className="text-right shrink-0">
-                              {c.totalDue > 0 && <p className="text-sm font-black text-rose-600 font-mono">৳{formatBnNum(c.totalDue)}</p>}
-                              {c.advanceBalance > 0 && <p className="text-[11px] font-bold text-emerald-600 font-mono">অগ্রিম: ৳{formatBnNum(c.advanceBalance)}</p>}
+                              {c.totalDue > 0 && <p className="text-sm font-black text-rose-600 font-mono">৳{fmtNum(c.totalDue)}</p>}
+                              {c.advanceBalance > 0 && <p className="text-[11px] font-bold text-emerald-600 font-mono">{t('reports.advanceColon')} ৳{fmtNum(c.advanceBalance)}</p>}
                             </div>
                           </div>
                           <div className="pt-2 border-t border-slate-100 flex justify-end">
                             <Link href="/customers" className="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                              লেজার দেখুন →
+                              {t('reports.viewLedgerArrow')}
                             </Link>
                           </div>
                         </div>
@@ -2608,38 +2624,38 @@ function MasterReportsContent() {
                       <TableHeader className="bg-slate-50/80 text-[11px]">
                         <TableRow>
                           <TableHead className="w-10 text-center font-black">#</TableHead>
-                          <TableHead className="font-black">কাস্টমারের নাম</TableHead>
-                          <TableHead className="font-black">মোবাইল ফোন</TableHead>
-                          <TableHead className="font-black">ঠিকানা / এরিয়া</TableHead>
-                          <TableHead className="text-right font-black text-rose-600">বর্তমান বকেয়া (৳)</TableHead>
-                          <TableHead className="text-right font-black text-emerald-600">অগ্রিম জমা (৳)</TableHead>
-                          <TableHead className="text-center font-black">লেজার</TableHead>
+                          <TableHead className="font-black">{t('reports.colCustomerFullName')}</TableHead>
+                          <TableHead className="font-black">{t('reports.colMobilePhone')}</TableHead>
+                          <TableHead className="font-black">{t('reports.colAddressArea')}</TableHead>
+                          <TableHead className="text-right font-black text-rose-600">{t('reports.colCurrentDue')}</TableHead>
+                          <TableHead className="text-right font-black text-emerald-600">{t('reports.colAdvanceDeposit')}</TableHead>
+                          <TableHead className="text-center font-black">{t('reports.colLedger')}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {filteredDueCustomers.length === 0 ? (
                           <TableRow>
                             <TableCell colSpan={7} className="text-center py-10 text-slate-400 font-bold text-xs">
-                              কোনো কাস্টমারের বাকি নেই
+                              {t('reports.noCustomerDues')}
                             </TableCell>
                           </TableRow>
                         ) : (
                           filteredDueCustomers.map((c, idx) => (
                             <TableRow key={c.id} className="text-xs hover:bg-slate-50/60 border-b border-slate-100">
-                              <TableCell className="text-center font-bold text-slate-400">{toBengaliDigits(idx + 1)}</TableCell>
+                              <TableCell className="text-center font-bold text-slate-400">{fmtDig(idx + 1)}</TableCell>
                               <TableCell className="font-bold text-slate-900">{c.name}</TableCell>
-                              <TableCell className="font-mono text-slate-600">{toBengaliDigits(c.phone || '—')}</TableCell>
+                              <TableCell className="font-mono text-slate-600">{fmtDig(c.phone || '—')}</TableCell>
                               <TableCell className="text-slate-600">{c.address || '—'}</TableCell>
                               <TableCell className="text-right font-black text-rose-600 font-mono">
-                                {c.totalDue > 0 ? `৳${formatBnNum(c.totalDue)}` : '—'}
+                                {c.totalDue > 0 ? `৳${fmtNum(c.totalDue)}` : '—'}
                               </TableCell>
                               <TableCell className="text-right font-bold text-emerald-600 font-mono">
-                                {c.advanceBalance > 0 ? `৳${formatBnNum(c.advanceBalance)}` : '—'}
+                                {c.advanceBalance > 0 ? `৳${fmtNum(c.advanceBalance)}` : '—'}
                               </TableCell>
                               <TableCell className="text-center">
                                 <Link href={`/customers`}>
                                   <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-indigo-600 hover:text-indigo-800 font-bold">
-                                    লেজার দেখুন →
+                                    {t('reports.viewLedgerArrow')}
                                   </Button>
                                 </Link>
                               </TableCell>
@@ -2659,7 +2675,7 @@ function MasterReportsContent() {
                   <div className="md:hidden space-y-2.5">
                     {filteredDueSuppliers.length === 0 ? (
                       <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400 font-bold text-xs">
-                        কোনো সাপ্লায়ারের কাছে দেনা নেই
+                        {t('reports.noSupplierDues')}
                       </div>
                     ) : (
                       filteredDueSuppliers.map((s) => (
@@ -2668,13 +2684,13 @@ function MasterReportsContent() {
                             <div className="min-w-0">
                               <p className="text-sm font-black text-slate-900 truncate">{s.name}</p>
                               {s.businessName && <p className="text-[11px] text-slate-600 truncate">{s.businessName}</p>}
-                              <p className="text-[11px] font-mono text-slate-500">{toBengaliDigits(s.phone || '—')}</p>
+                              <p className="text-[11px] font-mono text-slate-500">{fmtDig(s.phone || '—')}</p>
                             </div>
-                            <p className="text-sm font-black text-rose-600 font-mono shrink-0">৳{formatBnNum(s.totalDue)}</p>
+                            <p className="text-sm font-black text-rose-600 font-mono shrink-0">৳{fmtNum(s.totalDue)}</p>
                           </div>
                           <div className="pt-2 border-t border-slate-100 flex justify-end">
                             <Link href="/suppliers" className="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                              লেজার দেখুন →
+                              {t('reports.viewLedgerArrow')}
                             </Link>
                           </div>
                         </div>
@@ -2686,34 +2702,34 @@ function MasterReportsContent() {
                       <TableHeader className="bg-slate-50/80 text-[11px]">
                         <TableRow>
                           <TableHead className="w-10 text-center font-black">#</TableHead>
-                          <TableHead className="font-black">সরবরাহকারীর নাম</TableHead>
-                          <TableHead className="font-black">প্রতিষ্ঠান / ব্যবসা</TableHead>
-                          <TableHead className="font-black">মোবাইল ফোন</TableHead>
-                          <TableHead className="text-right font-black text-rose-600">বর্তমান প্রদেয় দেনা (৳)</TableHead>
-                          <TableHead className="text-center font-black">লেজার</TableHead>
+                          <TableHead className="font-black">{t('reports.colSupplierFullName')}</TableHead>
+                          <TableHead className="font-black">{t('reports.colBusinessOrg')}</TableHead>
+                          <TableHead className="font-black">{t('reports.colMobilePhone')}</TableHead>
+                          <TableHead className="text-right font-black text-rose-600">{t('reports.colCurrentPayable')}</TableHead>
+                          <TableHead className="text-center font-black">{t('reports.colLedger')}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {filteredDueSuppliers.length === 0 ? (
                           <TableRow>
                             <TableCell colSpan={6} className="text-center py-10 text-slate-400 font-bold text-xs">
-                              কোনো সাপ্লায়ারের কাছে দেনা নেই
+                              {t('reports.noSupplierDues')}
                             </TableCell>
                           </TableRow>
                         ) : (
                           filteredDueSuppliers.map((s, idx) => (
                             <TableRow key={s.id} className="text-xs hover:bg-slate-50/60 border-b border-slate-100">
-                              <TableCell className="text-center font-bold text-slate-400">{toBengaliDigits(idx + 1)}</TableCell>
+                              <TableCell className="text-center font-bold text-slate-400">{fmtDig(idx + 1)}</TableCell>
                               <TableCell className="font-bold text-slate-900">{s.name}</TableCell>
                               <TableCell className="text-slate-600">{s.businessName || '—'}</TableCell>
-                              <TableCell className="font-mono text-slate-600">{toBengaliDigits(s.phone || '—')}</TableCell>
+                              <TableCell className="font-mono text-slate-600">{fmtDig(s.phone || '—')}</TableCell>
                               <TableCell className="text-right font-black text-rose-600 font-mono">
-                                ৳{formatBnNum(s.totalDue)}
+                                ৳{fmtNum(s.totalDue)}
                               </TableCell>
                               <TableCell className="text-center">
                                 <Link href={`/suppliers`}>
                                   <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-indigo-600 hover:text-indigo-800 font-bold">
-                                    লেজার দেখুন →
+                                    {t('reports.viewLedgerArrow')}
                                   </Button>
                                 </Link>
                               </TableCell>
@@ -2737,7 +2753,7 @@ function MasterReportsContent() {
                 {/* Date Picker Bar for Daily Closing */}
                 <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-black text-slate-700">ক্লোজিং তারিখ নির্বাচন করুন:</span>
+                    <span className="text-xs font-black text-slate-700">{t('reports.selectClosingDate')}</span>
                     <input
                       type="date"
                       value={closingDate}
@@ -2750,44 +2766,44 @@ function MasterReportsContent() {
                       onClick={() => setClosingDate(format(new Date(), 'yyyy-MM-dd'))}
                       className="h-8 text-xs font-bold rounded-lg"
                     >
-                      আজকের দিন
+                      {t('reports.todayBtn')}
                     </Button>
                   </div>
                   <span className="text-xs font-bold text-slate-500">
-                    তারিখ: {formatBnDate(closingDate, 'dd MMMM yyyy (EEEE)')}
+                    {t('reports.dateColon', { date: fmtDate(closingDate, 'dd MMMM yyyy (EEEE)') })}
                   </span>
                 </div>
 
                 {/* 5 Cash & Bank KPI Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <span className="text-[11px] font-bold text-slate-500 block">দিনের মোট বিক্রয়</span>
-                    <span className="text-xl font-black text-slate-900 font-mono block mt-1">৳ {formatBnNum(dailyClosingMetrics.dayTotalSales)}</span>
-                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{toBengaliDigits(dailyClosingMetrics.dayOrdersCount)} টি চালান</span>
+                    <span className="text-[11px] font-bold text-slate-500 block">{t('reports.kpiDayTotalSales')}</span>
+                    <span className="text-xl font-black text-slate-900 font-mono block mt-1">৳ {fmtNum(dailyClosingMetrics.dayTotalSales)}</span>
+                    <span className="text-[10px] text-slate-400 font-bold block mt-1">{t('reports.invoicesCount', { count: fmtDig(dailyClosingMetrics.dayOrdersCount) })}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/30 shadow-xs">
-                    <span className="text-[11px] font-bold text-emerald-800 block">দিনের মোট ক্যাশ ইন (In)</span>
-                    <span className="text-xl font-black text-emerald-700 font-mono block mt-1">৳ {formatBnNum(dailyClosingMetrics.dayCashIn)}</span>
-                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">নগদ বিক্রয় আদায়</span>
+                    <span className="text-[11px] font-bold text-emerald-800 block">{t('reports.kpiDayCashIn')}</span>
+                    <span className="text-xl font-black text-emerald-700 font-mono block mt-1">৳ {fmtNum(dailyClosingMetrics.dayCashIn)}</span>
+                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">{t('reports.kpiDayCashInSub')}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-rose-200 bg-rose-50/30 shadow-xs">
-                    <span className="text-[11px] font-bold text-rose-800 block">দিনের মোট ক্যাশ আউট (Out)</span>
-                    <span className="text-xl font-black text-rose-700 font-mono block mt-1">৳ {formatBnNum(dailyClosingMetrics.dayCashOut)}</span>
-                    <span className="text-[10px] text-rose-600 font-bold block mt-1">নগদ ক্রয় ও খরচ</span>
+                    <span className="text-[11px] font-bold text-rose-800 block">{t('reports.kpiDayCashOut')}</span>
+                    <span className="text-xl font-black text-rose-700 font-mono block mt-1">৳ {fmtNum(dailyClosingMetrics.dayCashOut)}</span>
+                    <span className="text-[10px] text-rose-600 font-bold block mt-1">{t('reports.kpiDayCashOutSub')}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-teal-200 bg-teal-50/30 shadow-xs">
-                    <span className="text-[11px] font-bold text-teal-800 block">বর্তমান ক্যাশ ইন হ্যান্ড</span>
-                    <span className="text-xl font-black text-teal-700 font-mono block mt-1">৳ {formatBnNum(totalCash)}</span>
-                    <span className="text-[10px] text-teal-600 font-bold block mt-1">লাইভ ক্যাশবক্স ব্যালেন্স</span>
+                    <span className="text-[11px] font-bold text-teal-800 block">{t('reports.kpiCurrentCashInHand')}</span>
+                    <span className="text-xl font-black text-teal-700 font-mono block mt-1">৳ {fmtNum(totalCash)}</span>
+                    <span className="text-[10px] text-teal-600 font-bold block mt-1">{t('reports.kpiLiveCashboxSub')}</span>
                   </div>
 
                   <div className="bg-white p-4 rounded-xl border border-blue-200 bg-blue-50/30 shadow-xs">
-                    <span className="text-[11px] font-bold text-blue-800 block">সকল ব্যাংকে মোট ব্যালেন্স</span>
-                    <span className="text-xl font-black text-blue-700 font-mono block mt-1">৳ {formatBnNum(dailyClosingMetrics.totalBankBalance)}</span>
-                    <span className="text-[10px] text-blue-600 font-bold block mt-1">{toBengaliDigits(banks.length)} টি ব্যাংক একাউন্ট</span>
+                    <span className="text-[11px] font-bold text-blue-800 block">{t('reports.kpiTotalBankBalance')}</span>
+                    <span className="text-xl font-black text-blue-700 font-mono block mt-1">৳ {fmtNum(dailyClosingMetrics.totalBankBalance)}</span>
+                    <span className="text-[10px] text-blue-600 font-bold block mt-1">{t('reports.bankAccountsCount', { count: fmtDig(banks.length) })}</span>
                   </div>
                 </div>
 
@@ -2795,34 +2811,34 @@ function MasterReportsContent() {
                 <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="text-sm font-black text-slate-900">ব্যাংক একাউন্টসমূহ ও ব্যালেন্স বিবরণ</h3>
-                      <p className="text-xs text-slate-500 font-medium">প্রতিষ্ঠানের সাথে যুক্ত ব্যাংক একাউন্ট ও জমা</p>
+                      <h3 className="text-sm font-black text-slate-900">{t('reports.bankAccountsTitle')}</h3>
+                      <p className="text-xs text-slate-500 font-medium">{t('reports.bankAccountsSubtitle')}</p>
                     </div>
                     <Button
                       size="sm"
                       onClick={() => setBankModalOpen(true)}
                       className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5 mr-1" /> নতুন ব্যাংক যোগ করুন
+                      <Plus className="w-3.5 h-3.5 mr-1" /> {t('reports.addNewBankBtn')}
                     </Button>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {banks.length === 0 ? (
                       <div className="col-span-full py-8 text-center text-xs text-slate-400 font-bold">
-                        কোনো ব্যাংক একাউন্ট যুক্ত করা নেই
+                        {t('reports.noBanksAdded')}
                       </div>
                     ) : (
                       banks.map(b => (
                         <div key={b.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between">
                           <div className="space-y-1">
                             <span className="font-black text-slate-900 text-xs block">{b.name}</span>
-                            <span className="text-[11px] text-slate-500 font-mono block">হিসাব নং: {b.accNo || '—'}</span>
-                            {b.branch && <span className="text-[10px] text-slate-400 block">{b.branch} শাখা</span>}
+                            <span className="text-[11px] text-slate-500 font-mono block">{t('reports.accNoColon', { accNo: b.accNo || '—' })}</span>
+                            {b.branch && <span className="text-[10px] text-slate-400 block">{t('reports.branchSuffix', { branch: b.branch })}</span>}
                           </div>
                           <div className="text-right">
-                            <span className="text-base font-black text-blue-700 font-mono block">৳ {formatBnNum(b.balance)}</span>
-                            <span className="text-[10px] text-slate-400 font-bold block">বর্তমান স্থিতি</span>
+                            <span className="text-base font-black text-blue-700 font-mono block">৳ {fmtNum(b.balance)}</span>
+                            <span className="text-[10px] text-slate-400 font-bold block">{t('reports.currentBalanceLabel')}</span>
                           </div>
                         </div>
                       ))
@@ -2841,14 +2857,14 @@ function MasterReportsContent() {
       <Dialog open={bankModalOpen} onOpenChange={setBankModalOpen}>
         <DialogContent className="sm:max-w-[420px] font-bengali">
           <DialogHeader>
-            <DialogTitle className="text-base font-black text-slate-900">নতুন ব্যাংক একাউন্ট যুক্ত করুন</DialogTitle>
+            <DialogTitle className="text-base font-black text-slate-900">{t('reports.addBankModalTitle')}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveBank} className="space-y-4 pt-2">
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700">ব্যাংকের নাম <span className="text-rose-500">*</span></Label>
+              <Label className="text-xs font-bold text-slate-700">{t('reports.bankNameLabel')} <span className="text-rose-500">*</span></Label>
               <Input
                 type="text"
-                placeholder="যেমন: ডাচ-বাংলা ব্যাংক, সোনালী ব্যাংক..."
+                placeholder={t('reports.bankNamePlaceholder')}
                 value={bankName}
                 onChange={e => setBankName(e.target.value)}
                 required
@@ -2856,30 +2872,30 @@ function MasterReportsContent() {
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700">হিসাব নম্বর (Account No)</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('reports.bankAccNoLabel')}</Label>
               <Input
                 type="text"
-                placeholder="যেমন: ১২৩.১০১.XXXXX"
+                placeholder={t('reports.bankAccNoPlaceholder')}
                 value={bankAccNo}
                 onChange={e => setBankAccNo(e.target.value)}
                 className="h-9 text-xs rounded-lg font-bold"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700">শাখা (Branch)</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('reports.bankBranchLabel')}</Label>
               <Input
                 type="text"
-                placeholder="যেমন: মতিঝিল শাখা..."
+                placeholder={t('reports.bankBranchPlaceholder')}
                 value={bankBranch}
                 onChange={e => setBankBranch(e.target.value)}
                 className="h-9 text-xs rounded-lg font-bold"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-700">প্রারম্ভিক ব্যালেন্স (৳)</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('reports.bankOpeningBalanceLabel')}</Label>
               <Input
                 type="number"
-                placeholder="০"
+                placeholder={t('reports.zeroPlaceholder')}
                 value={bankBalance || ''}
                 onChange={e => setBankBalance(Number(e.target.value) || 0)}
                 className="h-9 text-xs rounded-lg font-bold"
@@ -2887,10 +2903,10 @@ function MasterReportsContent() {
             </div>
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setBankModalOpen(false)} className="rounded-lg text-xs font-bold">
-                বাতিল
+                {t('reports.cancel')}
               </Button>
               <Button type="submit" size="sm" disabled={isSubmittingBank} className="rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">
-                {isSubmittingBank ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
+                {isSubmittingBank ? t('reports.saving') : t('reports.save')}
               </Button>
             </DialogFooter>
           </form>
@@ -2900,15 +2916,20 @@ function MasterReportsContent() {
   );
 }
 
+function ReportsLoadingFallback() {
+  const { t } = useLanguage();
+  return (
+    <Shell>
+      <div className="flex items-center justify-center min-h-[60vh] font-bengali text-slate-400 font-bold text-sm">
+        {t('reports.loadingReports')}
+      </div>
+    </Shell>
+  );
+}
+
 export default function ReportsPage() {
   return (
-    <Suspense fallback={
-      <Shell>
-        <div className="flex items-center justify-center min-h-[60vh] font-bengali text-slate-400 font-bold text-sm">
-          রিপোর্ট লোড হচ্ছে...
-        </div>
-      </Shell>
-    }>
+    <Suspense fallback={<ReportsLoadingFallback />}>
       <MasterReportsContent />
     </Suspense>
   );

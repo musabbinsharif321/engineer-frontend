@@ -15,7 +15,8 @@ import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import { toBengaliDigits, toEnglishDigits, cleanLegacyBengaliText } from '@/lib/bengaliUtils';
+import { toEnglishDigits, cleanLegacyBengaliText } from '@/lib/bengaliUtils';
+import { useLanguage } from '@/lib/languageContext';
 import {
   FileSpreadsheet,
   UploadCloud,
@@ -50,6 +51,7 @@ export function DataImportModal({
   preselectedParty,
   onSuccess
 }: DataImportModalProps) {
+  const { t, td, lang, formatDigits } = useLanguage();
   const [activeType, setActiveType] = useState<ImportType>(defaultType);
   const [clearExisting, setClearExisting] = useState<boolean>(false);
   const [groupByDate, setGroupByDate] = useState<boolean>(true);
@@ -77,7 +79,7 @@ export function DataImportModal({
       let fileName = '';
 
       if (activeType === 'customers') {
-        fileName = 'কাস্টমার_বকেয়া_নমুনা_টেমপ্লেট.xlsx';
+        fileName = lang === 'en' ? 'customers_opening_due_template.xlsx' : 'কাস্টমার_বকেয়া_নমুনা_টেমপ্লেট.xlsx';
         sampleData = [
           {
             'নাম (Name)': 'আব্দুল করিম',
@@ -95,7 +97,7 @@ export function DataImportModal({
           }
         ];
       } else if (activeType === 'products') {
-        fileName = 'পণ্য_স্টক_নমুনা_টেমপ্লেট.xlsx';
+        fileName = lang === 'en' ? 'products_stock_template.xlsx' : 'পণ্য_স্টক_নমুনা_টেমপ্লেট.xlsx';
         sampleData = [
           {
             'পণ্যের নাম (Product Name)': 'BSRM রড ১৬ মিমি',
@@ -117,7 +119,7 @@ export function DataImportModal({
           }
         ];
       } else if (activeType === 'suppliers') {
-        fileName = 'সাপ্লায়ার_পাওনা_নমুনা_টেমপ্লেট.xlsx';
+        fileName = lang === 'en' ? 'suppliers_payable_template.xlsx' : 'সাপ্লায়ার_পাওনা_নমুনা_টেমপ্লেট.xlsx';
         sampleData = [
           {
             'সাপ্লায়ার নাম (Supplier Name)': 'মেসার্স মেঘনা স্টিল মিলস',
@@ -128,7 +130,7 @@ export function DataImportModal({
           }
         ];
       } else if (activeType === 'expenses') {
-        fileName = 'পূর্ববর্তী_খরচ_নমুনা_টেমপ্লেট.xlsx';
+        fileName = lang === 'en' ? 'past_expenses_template.xlsx' : 'পূর্ববর্তী_খরচ_নমুনা_টেমপ্লেট.xlsx';
         sampleData = [
           {
             'খরচের বিবরণ (Title)': 'দোকান ভাড়া - জানুয়ারি',
@@ -146,7 +148,7 @@ export function DataImportModal({
           }
         ];
       } else if (activeType === 'customer_ledger') {
-        fileName = 'কাস্টমার_লেজার_পূর্ববর্তী_হিসাব_টেমপ্লেট.xlsx';
+        fileName = lang === 'en' ? 'customer_ledger_history_template.xlsx' : 'কাস্টমার_লেজার_পূর্ববর্তী_হিসাব_টেমপ্লেট.xlsx';
         sampleData = [
           {
             'তারিখ (Date)': '2024-05-10',
@@ -194,10 +196,10 @@ export function DataImportModal({
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Template');
       XLSX.writeFile(wb, fileName);
-      toast.success('নমুনা এক্সেল টেমপ্লেট সফলভাবে ডাউনলোড হয়েছে');
+      toast.success(t('dataImport.templateDownloaded'));
     } catch (err) {
       console.error('Error downloading template:', err);
-      toast.error('টেমপ্লেট ডাউনলোড করা সম্ভব হয়নি');
+      toast.error(t('dataImport.templateDownloadError'));
     }
   };
 
@@ -404,7 +406,7 @@ export function DataImportModal({
         // Use 2D array parsing to handle custom headers, titles, and SutonnyMJ formats
         const sheetRows: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
         if (sheetRows.length === 0) {
-          toast.error('নির্বাচিত ফাইলে কোনো ডাটা পাওয়া যায়নি');
+          toast.error(t('dataImport.emptyFileError'));
           setIsProcessing(false);
           return;
         }
@@ -525,7 +527,7 @@ export function DataImportModal({
         // Standard JSON parsing for customers, suppliers, products, expenses
         const rawJson = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet, { defval: '' });
         if (rawJson.length === 0) {
-          toast.error('নির্বাচিত ফাইলে কোনো ডাটা পাওয়া যায়নি');
+          toast.error(t('dataImport.emptyFileError'));
           setIsProcessing(false);
           return;
         }
@@ -584,10 +586,10 @@ export function DataImportModal({
 
       setParsedRows(validItems);
       setPreviewData(validItems.slice(0, 15)); // First 15 for preview
-      toast.success(`${toBengaliDigits(validItems.length)} টি রো সফলভাবে লোড হয়েছে`);
+      toast.success(t('dataImport.rowsLoadedToast', { count: formatDigits(validItems.length) }));
     } catch (err) {
       console.error('File parsing error:', err);
-      toast.error('ফাইলটি পড়তে সমস্যা হয়েছে। এক্সেল ফরম্যাটটি সঠিক আছে কিনা যাচাই করুন।');
+      toast.error(t('dataImport.fileReadError'));
     } finally {
       setIsProcessing(false);
     }
@@ -596,7 +598,7 @@ export function DataImportModal({
   // 3. Submit Data to Backend
   const handleExecuteImport = async () => {
     if (parsedRows.length === 0) {
-      toast.error('ইমপোর্ট করার জন্য কোনো ডাটা নেই');
+      toast.error(t('dataImport.noDataToImport'));
       return;
     }
 
@@ -606,16 +608,24 @@ export function DataImportModal({
       if (activeType === 'customers' || activeType === 'suppliers') {
         const res = await api.parties.bulkImport(parsedRows);
         toast.success(
-          `ইমপোর্ট সফল! তৈরি: ${toBengaliDigits(res.created_count)}, আপডেট: ${toBengaliDigits(res.updated_count)}`
+          t('dataImport.partyImportSuccess', {
+            created: formatDigits(res.created_count),
+            updated: formatDigits(res.updated_count),
+          })
         );
       } else if (activeType === 'products') {
         const res = await api.inventory.bulkImport(parsedRows);
         toast.success(
-          `পণ্য ইমপোর্ট সফল! নতুন: ${toBengaliDigits(res.created_count)}, আপডেট: ${toBengaliDigits(res.updated_count)}`
+          t('dataImport.productImportSuccess', {
+            created: formatDigits(res.created_count),
+            updated: formatDigits(res.updated_count),
+          })
         );
       } else if (activeType === 'expenses') {
         const res = await api.expenses.bulkImport(parsedRows);
-        toast.success(`খরচ ইমপোর্ট সফল! মোট: ${toBengaliDigits(res.created_count)} টি রেকর্ড সংরক্ষিত`);
+        toast.success(
+          t('dataImport.expenseImportSuccess', { created: formatDigits(res.created_count) })
+        );
       } else if (activeType === 'customer_ledger') {
         const res = await api.parties.bulkImportLedger({
           party_id: preselectedParty?.id,
@@ -624,10 +634,12 @@ export function DataImportModal({
           entries: parsedRows
         });
         if (res.errors && res.errors.length > 0) {
-          toast.warning(`কিছু রো ইমপোর্ট হতে সমস্যা হয়েছে (${toBengaliDigits(res.errors.length)} টি ত্রুটি)`);
+          toast.warning(
+            t('dataImport.ledgerPartialWarning', { count: formatDigits(res.errors.length) })
+          );
         }
         toast.success(
-          `লেজার এন্ট্রি ইমপোর্ট সফল! মোট ${toBengaliDigits(res.created_count)} টি রেকর্ড খতিয়ানে যুক্ত হয়েছে।`
+          t('dataImport.ledgerImportSuccess', { created: formatDigits(res.created_count) })
         );
       }
 
@@ -635,7 +647,7 @@ export function DataImportModal({
       onOpenChange(false);
     } catch (err: any) {
       console.error('Import execution error:', err);
-      toast.error(err?.message || 'ইমপোর্ট করার সময় সার্ভারে সমস্যা হয়েছে');
+      toast.error(err?.message || t('dataImport.importServerError'));
     } finally {
       setIsSubmitting(false);
     }
@@ -643,7 +655,7 @@ export function DataImportModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] max-w-4xl max-h-[90dvh] flex flex-col p-0 overflow-hidden bg-white">
+      <DialogContent className={`w-[95vw] max-w-4xl max-h-[90dvh] flex flex-col p-0 overflow-hidden bg-white ${lang === 'en' ? 'font-sans' : 'font-bengali'}`}>
         {/* Header */}
         <DialogHeader className="px-4 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-slate-100">
           <div className="flex items-center justify-between">
@@ -653,10 +665,10 @@ export function DataImportModal({
               </div>
               <div>
                 <DialogTitle className="text-lg font-bold text-slate-900">
-                  এক্সেল / CSV ডাটা ও পূর্বের হিসাব ইমপোর্ট
+                  {t('dataImport.title')}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-slate-500">
-                  আগের খাতা বা অন্য সফটওয়্যার থেকে গ্রাহক, বকেয়া, পণ্য ও খরচের রেকর্ড এক ক্লিকে ইমপোর্ট করুন
+                  {t('dataImport.description')}
                 </DialogDescription>
               </div>
             </div>
@@ -671,7 +683,7 @@ export function DataImportModal({
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 <div>
-                  <span className="text-xs font-bold text-emerald-950">নির্দিষ্ট কাস্টমার: {preselectedParty.name}</span>
+                  <span className="text-xs font-bold text-emerald-950">{t('dataImport.specificCustomer')} {preselectedParty.name}</span>
                   {preselectedParty.phone && (
                     <span className="text-[11px] text-emerald-700 ml-1.5 font-mono">({preselectedParty.phone})</span>
                   )}
@@ -684,7 +696,7 @@ export function DataImportModal({
                   onChange={(e) => setClearExisting(e.target.checked)}
                   className="rounded border-slate-300 text-orange-600 focus:ring-orange-500 w-3.5 h-3.5"
                 />
-                <span className="text-[11px] font-medium text-slate-600">আগের আপলোড করা লেজার মুছে নতুন করে দিন</span>
+                <span className="text-[11px] font-medium text-slate-600">{t('dataImport.clearExistingLedger')}</span>
               </label>
             </div>
           )}
@@ -695,9 +707,9 @@ export function DataImportModal({
               <div className="flex items-start gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold">সফটওয়্যারের জন্য শতভাগ নিরাপদ (Zero-Impact Guarantee):</p>
+                  <p className="font-bold">{t('dataImport.zeroImpactTitle')}</p>
                   <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
-                    পূর্বের খতিয়ান ইমপোর্ট করার কারণে দোকানের বর্তমান ইনভেন্টরি স্টক (Stock), ক্যাশ ড্রয়ার বা লাইভ ব্যাংক অ্যাকাউন্ট থেকে কোনো ব্যালেন্স কাটা হবে না। এটি শুধুমাত্র গ্রাহকের পূর্বের হিসাব ও খতিয়ানের বিবরণী হিসেবে নিরাপদে সেভ হবে।
+                    {t('dataImport.zeroImpactDesc')}
                   </p>
                 </div>
               </div>
@@ -712,11 +724,11 @@ export function DataImportModal({
                     className="rounded border-amber-400 text-orange-600 focus:ring-orange-500 w-4 h-4"
                   />
                   <span className="font-bold text-amber-950 text-xs">
-                    একই তারিখের একাধিক পণ্য একটি চালানে (Single Invoice) একত্র করুন
+                    {t('dataImport.groupByDateLabel')}
                   </span>
                 </label>
                 <span className="text-[11px] text-amber-700 font-medium">
-                  {groupByDate ? '✅ একই তারিখের সব পণ্য ১টি ভাউচারে তৈরি হবে' : '❌ প্রতিটি লাইনের জন্য আলাদা আলাদা ভাউচার তৈরি হবে'}
+                  {groupByDate ? t('dataImport.groupByDateYes') : t('dataImport.groupByDateNo')}
                 </span>
               </div>
             </div>
@@ -725,15 +737,15 @@ export function DataImportModal({
           {/* Step 1: Select Type */}
           <div>
             <label className="text-xs font-bold text-slate-700 block mb-2">
-              ১. কী ধরনের ডাটা ইমপোর্ট করতে চান তা নির্বাচন করুন:
+              {t('dataImport.step1Label')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
               {[
-                { id: 'customer_ledger' as ImportType, label: 'কাস্টমার লেজার', icon: FileText, desc: 'পূর্বের চালান ও জমার খতিয়ান' },
-                { id: 'customers' as ImportType, label: 'গ্রাহক ও বকেয়া', icon: Users, desc: 'কাস্টমার ও প্রারম্ভিক বাকি' },
-                { id: 'products' as ImportType, label: 'পণ্য ও স্টক', icon: Package, desc: 'আইটেম, মূল্য ও মজুদ' },
-                { id: 'suppliers' as ImportType, label: 'সাপ্লায়ার পাওনা', icon: Truck, desc: 'মহাজনদের আগের পাওনা' },
-                { id: 'expenses' as ImportType, label: 'পূর্ববর্তী খরচ', icon: Receipt, desc: 'বিগত তারিখের খরচের তালিকা' }
+                { id: 'customer_ledger' as ImportType, label: t('dataImport.tabLedger'), icon: FileText, desc: t('dataImport.tabLedgerDesc') },
+                { id: 'customers' as ImportType, label: t('dataImport.tabCustomers'), icon: Users, desc: t('dataImport.tabCustomersDesc') },
+                { id: 'products' as ImportType, label: t('dataImport.tabProducts'), icon: Package, desc: t('dataImport.tabProductsDesc') },
+                { id: 'suppliers' as ImportType, label: t('dataImport.tabSuppliers'), icon: Truck, desc: t('dataImport.tabSuppliersDesc') },
+                { id: 'expenses' as ImportType, label: t('dataImport.tabExpenses'), icon: Receipt, desc: t('dataImport.tabExpensesDesc') }
               ].map((tab) => {
                 const Icon = tab.icon;
                 const isSelected = activeType === tab.id;
@@ -767,10 +779,10 @@ export function DataImportModal({
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 text-slate-800 font-bold text-xs">
                   <Download className="w-4 h-4 text-emerald-600" />
-                  <span>নমুনা এক্সেল ফাইল ডাউনলোড করুন</span>
+                  <span>{t('dataImport.downloadCardTitle')}</span>
                 </div>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  কলামগুলোর সঠিক নাম ও ফরম্যাট পেতে প্রথমে নমুনা ফাইলটি ডাউনলোড করে নিন। সেই ফাইলে আপনার তথ্য পেস্ট করুন।
+                  {t('dataImport.downloadCardDesc')}
                 </p>
               </div>
               <div className="pt-4">
@@ -782,7 +794,7 @@ export function DataImportModal({
                   className="w-full bg-white hover:bg-slate-100 text-xs font-bold border-slate-300 text-slate-700 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
-                  নমুনা টেমপ্লেট ডাউনলোড (.xlsx)
+                  {t('dataImport.downloadTemplateBtn')}
                 </Button>
               </div>
             </Card>
@@ -798,10 +810,10 @@ export function DataImportModal({
               />
               <UploadCloud className="w-8 h-8 text-orange-500 mb-1.5" />
               <p className="text-xs font-bold text-slate-800">
-                {file ? file.name : 'ফাইল আপলোড করতে ক্লিক করুন বা ড্র্যাগ করুন'}
+                {file ? file.name : t('dataImport.uploadPrompt')}
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                সমর্থিত ফরম্যাট: .xlsx, .xls অথবা .csv
+                {t('dataImport.supportedFormats')}
               </p>
             </Card>
           </div>
@@ -813,11 +825,11 @@ export function DataImportModal({
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   <span className="text-xs font-bold text-slate-800">
-                    ডাটা প্রিভিউ (মোট {toBengaliDigits(parsedRows.length)} টি রো লোড হয়েছে)
+                    {t('dataImport.dataPreviewTitle', { count: formatDigits(parsedRows.length) })}
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-500">
-                  প্রথম ১৫টি রো প্রদর্শিত হচ্ছে
+                  {t('dataImport.showingFirst15')}
                 </span>
               </div>
 
@@ -828,36 +840,36 @@ export function DataImportModal({
                       <TableHead className="text-xs font-bold w-10">#</TableHead>
                       {activeType === 'customer_ledger' ? (
                         <>
-                          <TableHead className="text-xs font-bold">তারিখ</TableHead>
-                          <TableHead className="text-xs font-bold">কাস্টমার</TableHead>
-                          <TableHead className="text-xs font-bold">চালান/ভাউচার নং</TableHead>
-                          <TableHead className="text-xs font-bold">বিবরণ / পণ্য</TableHead>
-                          <TableHead className="text-xs font-bold text-right">পরিমাণ</TableHead>
-                          <TableHead className="text-xs font-bold text-right">দর</TableHead>
-                          <TableHead className="text-xs font-bold text-right">ডেবিট (বিক্রয়)</TableHead>
-                          <TableHead className="text-xs font-bold text-right">ক্রেডিট (জমা)</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colDate')}</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colCustomer')}</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colInvoiceVoucher')}</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colDescProduct')}</TableHead>
+                          <TableHead className="text-xs font-bold text-right">{t('dataImport.colQty')}</TableHead>
+                          <TableHead className="text-xs font-bold text-right">{t('dataImport.colRate')}</TableHead>
+                          <TableHead className="text-xs font-bold text-right">{t('dataImport.colDebitSale')}</TableHead>
+                          <TableHead className="text-xs font-bold text-right">{t('dataImport.colCreditPaid')}</TableHead>
                         </>
                       ) : activeType === 'customers' || activeType === 'suppliers' ? (
                         <>
-                          <TableHead className="text-xs font-bold">নাম / বিবরণ</TableHead>
-                          <TableHead className="text-xs font-bold">মোবাইল</TableHead>
-                          <TableHead className="text-xs font-bold">প্রতিষ্ঠান</TableHead>
-                          <TableHead className="text-xs font-bold text-right">পূর্বের বকেয়া/পাওনা</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colNameDesc')}</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colPhone')}</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colBusiness')}</TableHead>
+                          <TableHead className="text-xs font-bold text-right">{t('dataImport.colOpeningDue')}</TableHead>
                         </>
                       ) : activeType === 'products' ? (
                         <>
-                          <TableHead className="text-xs font-bold">নাম / বিবরণ</TableHead>
-                          <TableHead className="text-xs font-bold">ক্যাটাগরি</TableHead>
-                          <TableHead className="text-xs font-bold text-right">মজুদ (Stock)</TableHead>
-                          <TableHead className="text-xs font-bold text-right">ক্রয়মূল্য</TableHead>
-                          <TableHead className="text-xs font-bold text-right">বিক্রয়মূল্য</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colNameDesc')}</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colCategory')}</TableHead>
+                          <TableHead className="text-xs font-bold text-right">{t('dataImport.colStock')}</TableHead>
+                          <TableHead className="text-xs font-bold text-right">{t('dataImport.colBuyPrice')}</TableHead>
+                          <TableHead className="text-xs font-bold text-right">{t('dataImport.colSellPrice')}</TableHead>
                         </>
                       ) : (
                         <>
-                          <TableHead className="text-xs font-bold">নাম / বিবরণ</TableHead>
-                          <TableHead className="text-xs font-bold">ক্যাটাগরি</TableHead>
-                          <TableHead className="text-xs font-bold">তারিখ</TableHead>
-                          <TableHead className="text-xs font-bold text-right">টাকা</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colNameDesc')}</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colCategory')}</TableHead>
+                          <TableHead className="text-xs font-bold">{t('dataImport.colDate')}</TableHead>
+                          <TableHead className="text-xs font-bold text-right">{t('dataImport.colAmount')}</TableHead>
                         </>
                       )}
                     </TableRow>
@@ -865,7 +877,7 @@ export function DataImportModal({
                   <TableBody>
                     {previewData.map((row, idx) => (
                       <TableRow key={idx} className="hover:bg-slate-50/70 text-xs">
-                        <TableCell className="font-mono text-slate-400">{idx + 1}</TableCell>
+                        <TableCell className="font-mono text-slate-400">{formatDigits(idx + 1)}</TableCell>
                         {activeType === 'customer_ledger' ? (
                           <>
                             <TableCell className="font-mono text-slate-600 whitespace-nowrap">{row.date}</TableCell>
@@ -873,16 +885,16 @@ export function DataImportModal({
                             <TableCell className="font-mono text-slate-600">{row.invoice_no || '—'}</TableCell>
                             <TableCell className="text-slate-800">{row.description}</TableCell>
                             <TableCell className="text-right text-slate-600">
-                              {row.quantity > 0 ? `${toBengaliDigits(row.quantity)} ${row.unit || ''}` : '—'}
+                              {row.quantity > 0 ? `${formatDigits(row.quantity)} ${row.unit ? td(row.unit) : ''}` : '—'}
                             </TableCell>
                             <TableCell className="text-right text-slate-600">
-                              {row.rate > 0 ? `৳${toBengaliDigits(row.rate)}` : '—'}
+                              {row.rate > 0 ? `৳${formatDigits(row.rate)}` : '—'}
                             </TableCell>
                             <TableCell className="text-right font-bold text-slate-900">
-                              {row.debit > 0 ? `৳${toBengaliDigits(row.debit.toLocaleString('en-IN'))}` : '—'}
+                              {row.debit > 0 ? `৳${formatDigits(row.debit.toLocaleString('en-IN'))}` : '—'}
                             </TableCell>
                             <TableCell className="text-right font-bold text-emerald-600">
-                              {row.credit > 0 ? `৳${toBengaliDigits(row.credit.toLocaleString('en-IN'))}` : '—'}
+                              {row.credit > 0 ? `৳${formatDigits(row.credit.toLocaleString('en-IN'))}` : '—'}
                             </TableCell>
                           </>
                         ) : activeType === 'customers' || activeType === 'suppliers' ? (
@@ -891,30 +903,30 @@ export function DataImportModal({
                             <TableCell className="font-mono text-slate-600">{row.phone || '—'}</TableCell>
                             <TableCell className="text-slate-600">{row.business_name || '—'}</TableCell>
                             <TableCell className="text-right font-bold text-orange-600">
-                              ৳{toBengaliDigits(row.total_due?.toLocaleString('en-IN') || '০')}
+                              ৳{formatDigits(row.total_due?.toLocaleString('en-IN') || '0')}
                             </TableCell>
                           </>
                         ) : activeType === 'products' ? (
                           <>
                             <TableCell className="font-medium text-slate-900">{row.name}</TableCell>
-                            <TableCell className="text-slate-600">{row.category_name}</TableCell>
+                            <TableCell className="text-slate-600">{td(row.category_name)}</TableCell>
                             <TableCell className="text-right font-bold text-slate-800">
-                              {toBengaliDigits(row.stock)} {row.unit}
+                              {formatDigits(row.stock)} {td(row.unit)}
                             </TableCell>
                             <TableCell className="text-right text-slate-600">
-                              ৳{toBengaliDigits(row.purchase_price)}
+                              ৳{formatDigits(row.purchase_price)}
                             </TableCell>
                             <TableCell className="text-right font-bold text-emerald-600">
-                              ৳{toBengaliDigits(row.sell_price)}
+                              ৳{formatDigits(row.sell_price)}
                             </TableCell>
                           </>
                         ) : (
                           <>
                             <TableCell className="font-medium text-slate-900">{row.title}</TableCell>
-                            <TableCell className="text-slate-600">{row.category_name}</TableCell>
+                            <TableCell className="text-slate-600">{td(row.category_name)}</TableCell>
                             <TableCell className="font-mono text-slate-600">{row.date}</TableCell>
                             <TableCell className="text-right font-bold text-rose-600">
-                              ৳{toBengaliDigits(row.amount?.toLocaleString('en-IN') || '০')}
+                              ৳{formatDigits(row.amount?.toLocaleString('en-IN') || '0')}
                             </TableCell>
                           </>
                         )}
@@ -937,7 +949,7 @@ export function DataImportModal({
             disabled={isSubmitting}
             className="text-xs text-slate-600 hover:text-slate-900"
           >
-            বাতিল
+            {t('dataImport.cancel')}
           </Button>
 
           <div className="flex items-center gap-2">
@@ -955,7 +967,7 @@ export function DataImportModal({
                 disabled={isSubmitting}
                 className="text-xs"
               >
-                রিসেট
+                {t('dataImport.reset')}
               </Button>
             )}
 
@@ -969,12 +981,12 @@ export function DataImportModal({
               {isSubmitting ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                  ইমপোর্ট হচ্ছে...
+                  {t('dataImport.importing')}
                 </>
               ) : (
                 <>
                   <ArrowRight className="w-3.5 h-3.5 mr-1.5" />
-                  ইমপোর্ট সম্পন্ন করুন ({toBengaliDigits(parsedRows.length)})
+                  {t('dataImport.completeImport', { count: formatDigits(parsedRows.length) })}
                 </>
               )}
             </Button>

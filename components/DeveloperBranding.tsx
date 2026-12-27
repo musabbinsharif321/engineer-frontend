@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { DEVELOPER_LOGO_BASE64 } from '@/lib/developerLogo';
 import { getSoftwarePromoInfo, SoftwarePromoInfo } from '@/lib/printUtils';
-import { toBengaliDigits } from '@/lib/bengaliUtils';
+import { formatDigits } from '@/lib/bengaliUtils';
+import { useTranslation } from '@/lib/languageContext';
+import { translate } from '@/lib/i18n';
 import { ShieldCheck, Phone, Globe, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -19,9 +21,11 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
   showContactButtons = true,
 }) => {
   const [promo] = useState<Required<SoftwarePromoInfo>>(() => getSoftwarePromoInfo());
+  const { t, lang, isEn, effectivePrintLang } = useTranslation();
 
-  const phoneBn = toBengaliDigits(promo.softwarePhone || '01349345353');
   const rawPhone = promo.softwarePhone || '01349345353';
+  const displayPhone = formatDigits(rawPhone, variant === 'print' ? effectivePrintLang : lang);
+  const printT = (key: Parameters<typeof translate>[1]) => translate(effectivePrintLang, key);
   const cleanPhoneNum = rawPhone.replace(/[^0-9]/g, '');
   const waPhone = cleanPhoneNum.startsWith('0') ? `88${cleanPhoneNum}` : cleanPhoneNum;
 
@@ -49,7 +53,7 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
             SYS
           </span>
           <span className="text-slate-500 font-normal">
-            সফটওয়্যার পরিচালনায়: <strong className="font-semibold text-slate-600">{promo.softwareCompany}</strong>
+            {printT('branding.poweredBy')} <strong className="font-semibold text-slate-600">{promo.softwareCompany}</strong>
           </span>
         </div>
 
@@ -61,7 +65,7 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
             </>
           )}
           <span className="text-slate-500 font-normal">
-            হটলাইন: <strong className="font-semibold text-slate-600">{phoneBn}</strong>
+            {printT('branding.hotline')} <strong className="font-semibold text-slate-600">{displayPhone}</strong>
           </span>
         </div>
       </div>
@@ -73,7 +77,8 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
     return (
       <div 
         className={cn(
-          "w-full bg-slate-50/80 border border-slate-200/80 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-bengali print:hidden",
+          'w-full bg-slate-50/80 border border-slate-200/80 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs print:hidden',
+          isEn ? 'font-sans' : 'font-bengali',
           className
         )}
       >
@@ -88,11 +93,11 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
             <p className="font-black text-slate-900 leading-tight flex items-center gap-1.5">
               <span>{promo.softwareCompany}</span>
               <span className="text-[9px] font-bold bg-blue-100 text-blue-800 px-1.5 py-0.2 rounded-md">
-                সফটওয়্যার প্রোভাইডার
+                {t('branding.softwareProvider')}
               </span>
             </p>
             <p className="text-[11px] text-slate-500 font-semibold mt-0.5">
-              হটলাইন: <strong className="text-slate-800 font-bold">{phoneBn}</strong>
+              {t('branding.hotline')} <strong className="text-slate-800 font-bold">{displayPhone}</strong>
               {promo.softwareWebsite && ` • ${promo.softwareWebsite}`}
             </p>
           </div>
@@ -104,7 +109,7 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
               href={`tel:${cleanPhoneNum}`} 
               className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs transition-all"
             >
-              <Phone className="w-3 h-3" /> কল করুন
+              <Phone className="w-3 h-3" /> {t('branding.callNow')}
             </a>
             <a 
               href={`https://wa.me/${waPhone}`} 
@@ -112,7 +117,7 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
               rel="noreferrer"
               className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-black text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs transition-all"
             >
-              <MessageSquare className="w-3 h-3" /> হোয়াটসঅ্যাপ
+              <MessageSquare className="w-3 h-3" /> {t('branding.whatsapp')}
             </a>
           </div>
         )}
@@ -124,7 +129,8 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
   return (
     <div 
       className={cn(
-        "w-full bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-800 font-bengali overflow-hidden relative print:hidden animate-in fade-in duration-300",
+        'w-full bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-800 overflow-hidden relative print:hidden animate-in fade-in duration-300',
+        isEn ? 'font-sans' : 'font-bengali',
         className
       )}
     >
@@ -158,19 +164,19 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
               </h3>
               <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                ভেরিফাইড সফটওয়্যার টিম
+                {t('branding.verifiedTeam')}
               </span>
             </div>
 
             <p className="text-xs text-slate-300 font-medium">
-              দোকান ম্যানেজমেন্ট, হিসাব খাতা ও স্টক ইনভেন্টরি সফটওয়্যারের সার্বিক নিয়ন্ত্রণ ও কারিগরি সহায়তায়।
+              {t('branding.supportTagline')}
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs text-slate-300 font-mono">
               <span className="flex items-center gap-1 text-emerald-400 font-bold">
                 <Phone className="w-3.5 h-3.5" />
-                <span>{phoneBn}</span>
-                <span className="text-slate-400 font-sans text-[11px]">({rawPhone})</span>
+                <span>{displayPhone}</span>
+                {!isEn && <span className="text-slate-400 font-sans text-[11px]">({rawPhone})</span>}
               </span>
 
               {promo.softwareWebsite && (
@@ -193,7 +199,7 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-950/40 transition-all cursor-pointer"
             >
               <Phone className="w-3.5 h-3.5" />
-              <span>কল করুন</span>
+              <span>{t('branding.callNow')}</span>
             </a>
 
             <a
@@ -203,7 +209,7 @@ export const DeveloperBranding: React.FC<DeveloperBrandingProps> = ({
               className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 border border-white/20 shadow-xs transition-all cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
-              <span>হোয়াটসঅ্যাপ</span>
+              <span>{t('branding.whatsapp')}</span>
             </a>
           </div>
         )}

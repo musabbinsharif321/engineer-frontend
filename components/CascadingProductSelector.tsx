@@ -9,7 +9,8 @@ import { cn } from '@/lib/utils';
 
 import { toast } from 'sonner';
 import { Search } from 'lucide-react';
-import { toBengaliDigits, toEnglishDigits, formatProductName } from '@/lib/bengaliUtils';
+import { formatDigits, toEnglishDigits, formatProductName } from '@/lib/bengaliUtils';
+import { useLanguage } from '@/lib/languageContext';
 
 export interface ProductInventoryItem {
   id: string;
@@ -123,7 +124,7 @@ export function CascadingProductSelector({
   showPriceField,
   onlyInStock = false,
   autoLoadPrice = false,
-  priceLabel = 'একক মূল্য (৳)',
+  priceLabel,
   itemPrice,
   onPriceChange,
   showTotalPriceField = false,
@@ -140,49 +141,62 @@ export function CascadingProductSelector({
   onAddCartItem,
   itemUnit,
   onUnitChange,
-  buttonLabel = '+ যোগ করুন',
+  buttonLabel,
   className,
   purchaseType,
   allowedCategories,
 }: CascadingProductSelectorProps) {
+  const { lang, t, td } = useLanguage();
+  const resolvedPriceLabel = priceLabel || t('productSelector.unitPriceLabel');
+  const resolvedButtonLabel = buttonLabel || t('productSelector.addButtonLabel');
   const isPurchaseMode = showTotalPriceField || showSellPriceField || !!purchaseType;
   const [enteredTotal, setEnteredTotal] = useState<number | ''>('');
 
   // Local text states to preserve '.' and trailing decimals while typing
+  const [prevLang, setPrevLang] = useState(lang);
   const [prevItemQty, setPrevItemQty] = useState<number>(itemQty);
-  const [qtyInput, setQtyInput] = useState<string>(() => (itemQty ? toBengaliDigits(itemQty) : ''));
+  const [qtyInput, setQtyInput] = useState<string>(() => (itemQty ? formatDigits(itemQty, lang) : ''));
 
-  if (itemQty !== prevItemQty) {
-    setPrevItemQty(itemQty);
+  if (itemQty !== prevItemQty || lang !== prevLang) {
+    if (itemQty !== prevItemQty) setPrevItemQty(itemQty);
     const currentNum = parseFloat(toEnglishDigits(qtyInput).replace(/[^0-9.]/g, '')) || 0;
     const propNum = Number(itemQty) || 0;
-    if (propNum !== currentNum || (propNum === 0 && qtyInput !== '' && qtyInput !== '০')) {
-      setQtyInput(itemQty ? toBengaliDigits(itemQty) : '');
+    if (lang !== prevLang) {
+      setQtyInput(qtyInput ? formatDigits(toEnglishDigits(qtyInput), lang) : '');
+    } else if (propNum !== currentNum || (propNum === 0 && qtyInput !== '' && qtyInput !== '০' && qtyInput !== '0')) {
+      setQtyInput(itemQty ? formatDigits(itemQty, lang) : '');
     }
   }
 
   const [prevItemPrice, setPrevItemPrice] = useState<number>(itemPrice);
-  const [priceInput, setPriceInput] = useState<string>(() => (itemPrice ? toBengaliDigits(itemPrice) : ''));
+  const [priceInput, setPriceInput] = useState<string>(() => (itemPrice ? formatDigits(itemPrice, lang) : ''));
 
-  if (itemPrice !== prevItemPrice) {
-    setPrevItemPrice(itemPrice);
+  if (itemPrice !== prevItemPrice || lang !== prevLang) {
+    if (itemPrice !== prevItemPrice) setPrevItemPrice(itemPrice);
     const currentNum = parseFloat(toEnglishDigits(priceInput).replace(/[^0-9.]/g, '')) || 0;
     const propNum = Number(itemPrice) || 0;
-    if (propNum !== currentNum || (propNum === 0 && priceInput !== '' && priceInput !== '০')) {
-      setPriceInput(itemPrice ? toBengaliDigits(itemPrice) : '');
+    if (lang !== prevLang) {
+      setPriceInput(priceInput ? formatDigits(toEnglishDigits(priceInput), lang) : '');
+    } else if (propNum !== currentNum || (propNum === 0 && priceInput !== '' && priceInput !== '০' && priceInput !== '0')) {
+      setPriceInput(itemPrice ? formatDigits(itemPrice, lang) : '');
     }
   }
 
   const [prevEnteredTotal, setPrevEnteredTotal] = useState<number | ''>(enteredTotal);
-  const [totalInput, setTotalInput] = useState<string>(() => (enteredTotal !== '' ? toBengaliDigits(enteredTotal) : ''));
+  const [totalInput, setTotalInput] = useState<string>(() => (enteredTotal !== '' ? formatDigits(enteredTotal, lang) : ''));
 
-  if (enteredTotal !== prevEnteredTotal) {
-    setPrevEnteredTotal(enteredTotal);
+  if (enteredTotal !== prevEnteredTotal || lang !== prevLang) {
+    if (enteredTotal !== prevEnteredTotal) setPrevEnteredTotal(enteredTotal);
     const currentNum = parseFloat(toEnglishDigits(totalInput).replace(/[^0-9.]/g, '')) || 0;
     const stateNum = enteredTotal !== '' ? Number(enteredTotal) : 0;
-    if (stateNum !== currentNum || (enteredTotal === '' && totalInput !== '')) {
-      setTotalInput(enteredTotal !== '' ? toBengaliDigits(enteredTotal) : '');
+    if (lang !== prevLang) {
+      setTotalInput(totalInput ? formatDigits(toEnglishDigits(totalInput), lang) : '');
+    } else if (stateNum !== currentNum || (enteredTotal === '' && totalInput !== '')) {
+      setTotalInput(enteredTotal !== '' ? formatDigits(enteredTotal, lang) : '');
     }
+  }
+  if (lang !== prevLang) {
+    setPrevLang(lang);
   }
 
   const categoriesToDisplay = useMemo<string[]>(() => {
@@ -717,18 +731,18 @@ export function CascadingProductSelector({
   }, [category, activeMm, activeBrand, otherProductId, customName, matchedProductInfo, autoLoadPrice, effectiveEnableCementType, effectiveCementType]);
 
   return (
-    <div className={cn('p-4 bg-slate-50 border border-slate-200/90 rounded-2xl space-y-4 font-bengali', className)}>
+    <div className={cn('p-4 bg-slate-50 border border-slate-200/90 rounded-2xl space-y-4', lang === 'en' ? 'font-sans' : 'font-bengali', className)}>
       {/* 1. Category Selection Row */}
       <div className="space-y-1.5">
         <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-          <span>১. পণ্যের ধরন নির্বাচন করুন (Category)</span>
+          <span>{t('productSelector.step1Category')}</span>
           {matchedProductInfo.stock > 0 ? (
             <span className="text-[11px] font-black text-emerald-600 bg-emerald-100 px-2 py-0.5 rounded-md">
-              বর্তমান স্টক: {toBengaliDigits(matchedProductInfo.stock)} {matchedProductInfo.unit}
+              {t('productSelector.currentStock')} {formatDigits(matchedProductInfo.stock, lang)} {td(matchedProductInfo.unit)}
             </span>
           ) : (
             <span className="text-[11px] font-black text-rose-600 bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-md">
-              ⚠️ স্টকে নেই (স্টক: ০ {matchedProductInfo.unit})
+              {t('productSelector.outOfStockBadge', { zero: formatDigits(0, lang), unit: td(matchedProductInfo.unit) })}
             </span>
           )}
         </Label>
@@ -754,7 +768,7 @@ export function CascadingProductSelector({
                 {cat === 'অন্যান্য' && '📦'}
                 {cat === 'সব পণ্য' && '🛒'}
                 {!['রড', 'সিমেন্ট', 'রিং', 'অন্যান্য', 'সব পণ্য'].includes(cat) && '🏷️'}
-                <span>{cat}</span>
+                <span>{td(cat)}</span>
               </button>
             );
           })}
@@ -767,7 +781,7 @@ export function CascadingProductSelector({
         {category === 'রড' && (
           <>
             <div className="sm:col-span-7 space-y-1">
-              <Label className="text-[11px] font-bold text-slate-600">২. কোম্পানি / ব্র্যান্ড (Brand)</Label>
+              <Label className="text-[11px] font-bold text-slate-600">{t('productSelector.step2RodBrand')}</Label>
               <Select 
                 value={activeBrand} 
                 onValueChange={(val: string | null) => {
@@ -781,9 +795,9 @@ export function CascadingProductSelector({
                 <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 text-xs font-bold">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="font-bengali text-xs font-bold">
+                <SelectContent className={cn('text-xs font-bold', lang === 'en' ? 'font-sans' : 'font-bengali')}>
                   {availableRodBrands.length === 0 ? (
-                    <SelectItem value="_none" disabled>স্টকে কোনো ব্র্যান্ড নেই</SelectItem>
+                    <SelectItem value="_none" disabled>{t('productSelector.noBrandInStock')}</SelectItem>
                   ) : (
                     availableRodBrands.map((b) => (
                       <SelectItem key={b} value={b}>{b}</SelectItem>
@@ -794,7 +808,7 @@ export function CascadingProductSelector({
             </div>
 
             <div className="sm:col-span-5 space-y-1">
-              <Label className="text-[11px] font-bold text-slate-600">৩. মিলি (mm / Size)</Label>
+              <Label className="text-[11px] font-bold text-slate-600">{t('productSelector.step3RodMm')}</Label>
               <Select 
                 value={activeMm} 
                 onValueChange={(val: string | null) => {
@@ -806,14 +820,14 @@ export function CascadingProductSelector({
                 }}
               >
                 <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 text-xs font-bold">
-                  <SelectValue />
+                  <SelectValue>{activeMm ? td(activeMm) : ''}</SelectValue>
                 </SelectTrigger>
-                <SelectContent className="font-bengali text-xs font-bold">
+                <SelectContent className={cn('text-xs font-bold', lang === 'en' ? 'font-sans' : 'font-bengali')}>
                   {availableRodMms.length === 0 ? (
-                    <SelectItem value="_none" disabled>স্টকে কোনো মিলি/সাইজ নেই</SelectItem>
+                    <SelectItem value="_none" disabled>{t('productSelector.noMmInStock')}</SelectItem>
                   ) : (
                     availableRodMms.map((mm) => (
-                      <SelectItem key={mm} value={mm}>{mm}</SelectItem>
+                      <SelectItem key={mm} value={mm}>{td(mm)}</SelectItem>
                     ))
                   )}
                 </SelectContent>
@@ -826,7 +840,7 @@ export function CascadingProductSelector({
         {category === 'সিমেন্ট' && (
           <>
             <div className={cn(enableCementType ? "sm:col-span-7" : "sm:col-span-7", "space-y-1")}>
-              <Label className="text-[11px] font-bold text-slate-600">২. সিমেন্ট ব্র্যান্ড (Brand)</Label>
+              <Label className="text-[11px] font-bold text-slate-600">{t('productSelector.step2CementBrand')}</Label>
               <Select 
                 value={activeBrand} 
                 onValueChange={(val: string | null) => {
@@ -840,9 +854,9 @@ export function CascadingProductSelector({
                 <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 text-xs font-bold">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="font-bengali text-xs font-bold">
+                <SelectContent className={cn('text-xs font-bold', lang === 'en' ? 'font-sans' : 'font-bengali')}>
                   {availableCementBrands.length === 0 ? (
-                    <SelectItem value="_none" disabled>স্টকে কোনো সিমেন্ট ব্র্যান্ড নেই</SelectItem>
+                    <SelectItem value="_none" disabled>{t('productSelector.noCementBrandInStock')}</SelectItem>
                   ) : (
                     availableCementBrands.map((b) => (
                       <SelectItem key={b} value={b}>{b}</SelectItem>
@@ -855,12 +869,12 @@ export function CascadingProductSelector({
             <div className="sm:col-span-5 space-y-1">
               <div className="flex items-center justify-between">
                 <Label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5 select-none">
-                  <span>৩. সিমেন্ট টাইপ</span>
+                  <span>{t('productSelector.step3CementType')}</span>
                   <span className={cn(
                     "text-[10px] px-1.5 py-0.2 rounded font-black tracking-wide transition-colors",
                     effectiveCementType === 'PCC' ? "bg-emerald-100 text-emerald-800 border border-emerald-300" : "bg-blue-100 text-blue-800 border border-blue-300"
                   )}>
-                    {effectiveCementType === 'PCC' ? 'PCC (ডিফল্ট)' : 'OPC'}
+                    {effectiveCementType === 'PCC' ? t('productSelector.pccDefault') : 'OPC'}
                   </span>
                 </Label>
 
@@ -874,7 +888,7 @@ export function CascadingProductSelector({
                     onPriceChange(0);
                     if (onSellPriceChange) onSellPriceChange(0);
                   }}
-                  title="PCC ও OPC এর মধ্যে সুইচ করুন"
+                  title={t('productSelector.switchPccOpcTitle')}
                 >
                   <span className={cn(
                     "text-[11px] font-black transition-colors",
@@ -928,10 +942,10 @@ export function CascadingProductSelector({
                       ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-700 shadow-md shadow-emerald-500/20 scale-[1.01]"
                       : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                   )}
-                  title="PCC নির্বাচন করুন (ডিফল্ট)"
+                  title={t('productSelector.selectPccTitle')}
                 >
                   <span>PCC</span>
-                  {effectiveCementType === 'PCC' && <span className="text-[10px] font-bold">✓ (ডিফল্ট)</span>}
+                  {effectiveCementType === 'PCC' && <span className="text-[10px] font-bold">{t('productSelector.defaultBadge')}</span>}
                 </button>
 
                 {/* OPC Button (Right) */}
@@ -949,7 +963,7 @@ export function CascadingProductSelector({
                       ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-700 shadow-md shadow-blue-500/20 scale-[1.01]"
                       : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                   )}
-                  title="OPC নির্বাচন করুন"
+                  title={t('productSelector.selectOpcTitle')}
                 >
                   <span>OPC</span>
                   {effectiveCementType === 'OPC' && <span className="text-[10px] font-bold">✓</span>}
@@ -963,7 +977,7 @@ export function CascadingProductSelector({
         {category === 'রিং' && (
           <>
             <div className="sm:col-span-5 space-y-1">
-              <Label className="text-[11px] font-bold text-slate-600">২. রিং সাইজ (Size)</Label>
+              <Label className="text-[11px] font-bold text-slate-600">{t('productSelector.step2RingSize')}</Label>
               <Select 
                 value={activeMm} 
                 onValueChange={(val: string | null) => {
@@ -977,9 +991,9 @@ export function CascadingProductSelector({
                 <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 text-xs font-bold">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="font-bengali text-xs font-bold">
+                <SelectContent className={cn('text-xs font-bold', lang === 'en' ? 'font-sans' : 'font-bengali')}>
                   {availableRingSizes.length === 0 ? (
-                    <SelectItem value="_none" disabled>স্টকে কোনো রিং সাইজ নেই</SelectItem>
+                    <SelectItem value="_none" disabled>{t('productSelector.noRingSizeInStock')}</SelectItem>
                   ) : (
                     availableRingSizes.map((sz) => (
                       <SelectItem key={sz} value={sz}>{sz}</SelectItem>
@@ -990,7 +1004,7 @@ export function CascadingProductSelector({
             </div>
 
             <div className="sm:col-span-7 space-y-1">
-              <Label className="text-[11px] font-bold text-slate-600">৩. রিং গেজ / ক্যাটাগরি</Label>
+              <Label className="text-[11px] font-bold text-slate-600">{t('productSelector.step3RingGauge')}</Label>
               <Select 
                 value={activeBrand} 
                 onValueChange={(val: string | null) => {
@@ -1002,14 +1016,14 @@ export function CascadingProductSelector({
                 }}
               >
                 <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 text-xs font-bold">
-                  <SelectValue />
+                  <SelectValue>{activeBrand ? td(activeBrand) : ''}</SelectValue>
                 </SelectTrigger>
-                <SelectContent className="font-bengali text-xs font-bold">
+                <SelectContent className={cn('text-xs font-bold', lang === 'en' ? 'font-sans' : 'font-bengali')}>
                   {availableRingBrands.length === 0 ? (
-                    <SelectItem value="_none" disabled>স্টকে কোনো রিং গেজ নেই</SelectItem>
+                    <SelectItem value="_none" disabled>{t('productSelector.noRingGaugeInStock')}</SelectItem>
                   ) : (
                     availableRingBrands.map((rb) => (
-                      <SelectItem key={rb} value={rb}>{rb}</SelectItem>
+                      <SelectItem key={rb} value={rb}>{td(rb)}</SelectItem>
                     ))
                   )}
                 </SelectContent>
@@ -1025,10 +1039,10 @@ export function CascadingProductSelector({
         {isGeneralCategory && (
           <div className="sm:col-span-12 space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label className="text-[11px] font-bold text-slate-700">২. পণ্য নির্বাচন করুন</Label>
+              <Label className="text-[11px] font-bold text-slate-700">{t('productSelector.step2SelectProduct')}</Label>
               {onlyInStock && (
                 <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  শুধুমাত্র স্টকে থাকা পণ্য দেখানো হচ্ছে
+                  {t('productSelector.onlyInStockBadge')}
                 </span>
               )}
             </div>
@@ -1037,10 +1051,10 @@ export function CascadingProductSelector({
               <div className="sm:col-span-4 relative">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                 <Input
-                  placeholder="নাম বা কোড লিখে ফিল্টার করুন..."
+                  placeholder={t('productSelector.filterPlaceholder')}
                   value={generalSearch}
                   onChange={e => setGeneralSearch(e.target.value)}
-                  className="pl-8 h-10 text-xs font-bengali rounded-xl bg-white border-slate-200"
+                  className={cn('pl-8 h-10 text-xs rounded-xl bg-white border-slate-200', lang === 'en' ? 'font-sans' : 'font-bengali')}
                 />
               </div>
 
@@ -1060,13 +1074,13 @@ export function CascadingProductSelector({
                     }
                   }}
                 >
-                  <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 text-xs font-bold font-bengali">
-                    <SelectValue placeholder="ড্রপডাউন থেকে পণ্য নির্বাচন করুন..." />
+                  <SelectTrigger className={cn('rounded-xl h-10 bg-white border-slate-200 text-xs font-bold', lang === 'en' ? 'font-sans' : 'font-bengali')}>
+                    <SelectValue placeholder={t('productSelector.selectDropdownPlaceholder')} />
                   </SelectTrigger>
-                  <SelectContent className="font-bengali text-xs font-bold max-h-60">
+                  <SelectContent className={cn('text-xs font-bold max-h-60', lang === 'en' ? 'font-sans' : 'font-bengali')}>
                     {filteredGeneralProducts.length === 0 ? (
                       <SelectItem value="_empty" disabled>
-                        {onlyInStock ? 'স্টকে কোনো পণ্য পাওয়া যায়নি' : 'কোনো পণ্য পাওয়া যায়নি'}
+                        {onlyInStock ? t('productSelector.noProductInStock') : t('productSelector.noProductFound')}
                       </SelectItem>
                     ) : (
                       filteredGeneralProducts.map((p) => (
@@ -1075,11 +1089,11 @@ export function CascadingProductSelector({
                           {p.brand ? <span className="text-slate-400 font-normal"> ({p.brand})</span> : ''}
                           <span className="text-emerald-700 ml-2 font-bold">
                             {isPurchaseMode 
-                              ? `— কেনা: ৳${p.buyPrice || 0}/${p.unit || 'পিস'}` 
-                              : `— বিক্রয়: ৳${p.sellPrice || 0}/${p.unit || 'পিস'}`}
+                              ? `— ${t('productSelector.buyPrefix')} ৳${formatDigits(p.buyPrice || 0, lang)}/${td(p.unit || 'পিস')}` 
+                              : `— ${t('productSelector.sellPrefix')} ৳${formatDigits(p.sellPrice || 0, lang)}/${td(p.unit || 'পিস')}`}
                           </span>
                           <span className="text-slate-500 ml-2 font-normal">
-                            [স্টক: {toBengaliDigits(p.stock || 0)} {p.unit || 'পিস'}]
+                            [{t('productSelector.stockPrefix')} {formatDigits(p.stock || 0, lang)} {td(p.unit || 'পিস')}]
                           </span>
                         </SelectItem>
                       ))
@@ -1097,14 +1111,14 @@ export function CascadingProductSelector({
         {/* Quantity Field */}
         <div className={cn(isPurchaseMode ? 'sm:col-span-3' : 'sm:col-span-4', 'space-y-1')}>
           <div className="flex items-center justify-between">
-            <Label className="text-[11px] font-bold text-slate-600">পরিমাণ ({matchedProductInfo.unit})</Label>
+            <Label className="text-[11px] font-bold text-slate-600">{t('productSelector.qtyLabel', { unit: td(matchedProductInfo.unit) })}</Label>
             {matchedProductInfo.productId && (
               <span className={cn(
                 "text-[10px] font-black px-2 py-0.5 rounded-md flex items-center gap-1",
                 matchedProductInfo.stock > 0 ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"
               )}>
-                <span>স্টক:</span>
-                <span>{toBengaliDigits(matchedProductInfo.stock.toLocaleString('en-IN'))} {matchedProductInfo.unit}</span>
+                <span>{t('productSelector.stockPrefix')}</span>
+                <span>{formatDigits(matchedProductInfo.stock.toLocaleString('en-IN'), lang)} {td(matchedProductInfo.unit)}</span>
               </span>
             )}
           </div>
@@ -1122,7 +1136,7 @@ export function CascadingProductSelector({
                 setQtyInput('');
                 onQtyChange('' as any);
               } else {
-                setQtyInput(toBengaliDigits(cleanEn));
+                setQtyInput(formatDigits(cleanEn, lang));
                 const parsed = parseFloat(cleanEn);
                 const newQty = isNaN(parsed) ? ('' as any) : parsed;
                 onQtyChange(newQty);
@@ -1139,19 +1153,19 @@ export function CascadingProductSelector({
               const parsed = parseFloat(enStr);
               if (isNaN(parsed) || parsed <= 0) {
                 if (itemQty) {
-                  setQtyInput(toBengaliDigits(itemQty));
+                  setQtyInput(formatDigits(itemQty, lang));
                 } else {
                   setQtyInput('');
                 }
               } else {
                 const clean = Math.round(parsed * 100) / 100;
-                setQtyInput(toBengaliDigits(clean));
+                setQtyInput(formatDigits(clean, lang));
                 onQtyChange(clean);
               }
             }}
             onFocus={(e) => e.target.select()}
-            placeholder="পরিমাণ লিখুন"
-            className="rounded-xl h-10 bg-white text-center font-bold text-xs font-bengali tracking-wide"
+            placeholder={t('productSelector.qtyPlaceholder')}
+            className={cn('rounded-xl h-10 bg-white text-center font-bold text-xs tracking-wide', lang === 'en' ? 'font-sans' : 'font-bengali')}
           />
         </div>
 
@@ -1159,8 +1173,8 @@ export function CascadingProductSelector({
         {isPurchaseMode && (
           <div className="sm:col-span-4 space-y-1">
             <Label className="text-[11px] font-black text-indigo-700 flex items-center justify-between">
-              <span>মোট ক্রয় মূল্য (৳)</span>
-              <span className="text-[9px] font-bold text-indigo-500">(ইনভয়েস মোট টাকা)</span>
+              <span>{t('productSelector.totalBuyPriceLabel')}</span>
+              <span className="text-[9px] font-bold text-indigo-500">{t('productSelector.invoiceTotalHint')}</span>
             </Label>
             <Input
               type="text"
@@ -1178,7 +1192,7 @@ export function CascadingProductSelector({
                   onPriceChange(0);
                   if (onTotalPriceChange) onTotalPriceChange(0);
                 } else {
-                  setTotalInput(toBengaliDigits(cleanEn));
+                  setTotalInput(formatDigits(cleanEn, lang));
                   const parsed = parseFloat(cleanEn);
                   const newTotal = isNaN(parsed) ? '' : parsed;
                   setEnteredTotal(newTotal);
@@ -1197,19 +1211,19 @@ export function CascadingProductSelector({
                 const parsed = parseFloat(enStr);
                 if (isNaN(parsed) || parsed <= 0) {
                   if (enteredTotal !== '') {
-                    setTotalInput(toBengaliDigits(enteredTotal));
+                    setTotalInput(formatDigits(enteredTotal, lang));
                   } else {
                     setTotalInput('');
                   }
                 } else {
                   const clean = Math.round(parsed * 100) / 100;
-                  setTotalInput(toBengaliDigits(clean));
+                  setTotalInput(formatDigits(clean, lang));
                   setEnteredTotal(clean);
                 }
               }}
               onFocus={(e) => e.target.select()}
-              placeholder="মোট টাকা লিখুন"
-              className="rounded-xl h-10 bg-indigo-50/70 border-indigo-200 text-center font-black text-xs text-indigo-700 focus:bg-white transition-colors font-bengali tracking-wide"
+              placeholder={t('productSelector.totalAmountPlaceholder')}
+              className={cn('rounded-xl h-10 bg-indigo-50/70 border-indigo-200 text-center font-black text-xs text-indigo-700 focus:bg-white transition-colors tracking-wide', lang === 'en' ? 'font-sans' : 'font-bengali')}
             />
           </div>
         )}
@@ -1217,7 +1231,7 @@ export function CascadingProductSelector({
         {/* Primary Price Field (Only in Non-Purchase / Sales mode) */}
         {showPriceField && !isPurchaseMode && (
           <div className="sm:col-span-4 space-y-1">
-            <Label className="text-[11px] font-bold text-slate-600">{priceLabel}</Label>
+            <Label className="text-[11px] font-bold text-slate-600">{resolvedPriceLabel}</Label>
             <Input
               type="text"
               inputMode="decimal"
@@ -1232,7 +1246,7 @@ export function CascadingProductSelector({
                   setPriceInput('');
                   onPriceChange('' as any);
                 } else {
-                  setPriceInput(toBengaliDigits(cleanEn));
+                  setPriceInput(formatDigits(cleanEn, lang));
                   const parsed = parseFloat(cleanEn);
                   onPriceChange(isNaN(parsed) ? ('' as any) : parsed);
                 }
@@ -1242,19 +1256,19 @@ export function CascadingProductSelector({
                 const parsed = parseFloat(enStr);
                 if (isNaN(parsed) || parsed <= 0) {
                   if (itemPrice) {
-                    setPriceInput(toBengaliDigits(itemPrice));
+                    setPriceInput(formatDigits(itemPrice, lang));
                   } else {
                     setPriceInput('');
                   }
                 } else {
                   const clean = Math.round(parsed * 100) / 100;
-                  setPriceInput(toBengaliDigits(clean));
+                  setPriceInput(formatDigits(clean, lang));
                   onPriceChange(clean);
                 }
               }}
               onFocus={(e) => e.target.select()}
-              placeholder="০.০০"
-              className="rounded-xl h-10 bg-white text-center font-bold text-xs text-orange-600 font-bengali tracking-wide"
+              placeholder={t('productSelector.zeroPricePlaceholder')}
+              className={cn('rounded-xl h-10 bg-white text-center font-bold text-xs text-orange-600 tracking-wide', lang === 'en' ? 'font-sans' : 'font-bengali')}
             />
           </div>
         )}
@@ -1262,7 +1276,7 @@ export function CascadingProductSelector({
         {/* Sell Price Field (For Purchase Invoice) */}
         {showSellPriceField && onSellPriceChange && (
           <div className="sm:col-span-2 space-y-1">
-            <Label className="text-[11px] font-bold text-slate-600">বিক্রয় মূল্য (৳)</Label>
+            <Label className="text-[11px] font-bold text-slate-600">{t('productSelector.sellPriceLabel')}</Label>
             <Input
               type="number"
               min="0"
@@ -1286,7 +1300,7 @@ export function CascadingProductSelector({
         {/* Stock Alert Limit Field (For Purchase Invoice) */}
         {showAlertLimitField && onAlertLimitChange && (
           <div className="sm:col-span-1 space-y-1">
-            <Label className="text-[11px] font-bold text-slate-600">অ্যালার্ট</Label>
+            <Label className="text-[11px] font-bold text-slate-600">{t('productSelector.alertLabel')}</Label>
             <Input
               type="number"
               min="0"
@@ -1314,11 +1328,11 @@ export function CascadingProductSelector({
             onClick={() => {
               if (onlyInStock) {
                 if (matchedProductInfo.stock <= 0) {
-                  toast.error('এই পণ্যটি বর্তমানে স্টকে নেই!');
+                  toast.error(t('productSelector.outOfStockError'));
                   return;
                 }
                 if (itemQty > matchedProductInfo.stock) {
-                  toast.error(`⚠️ স্টকে মাত্র ${matchedProductInfo.stock} ${matchedProductInfo.unit} রয়েছে! এর বেশি বিক্রি/নেওয়া সম্ভব নয়।`);
+                  toast.error(t('productSelector.exceedsStockError', { stock: formatDigits(matchedProductInfo.stock, lang), unit: td(matchedProductInfo.unit) }));
                   return;
                 }
               }
@@ -1327,7 +1341,7 @@ export function CascadingProductSelector({
             }}
             className="w-full bg-gradient-to-r from-[#b88e2d] to-[#d4af37] hover:from-[#a37c22] hover:to-[#be9b2d] text-white h-10 rounded-xl font-bold text-xs shadow-xs"
           >
-            {buttonLabel}
+            {resolvedButtonLabel}
           </Button>
         </div>
       </div>
@@ -1335,27 +1349,27 @@ export function CascadingProductSelector({
       {/* Selected Item Summary Pill */}
       <div className="flex items-center justify-between text-xs bg-white p-2.5 rounded-xl border border-slate-200/80 flex-wrap gap-2">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-slate-400 font-bold">আইটেম সারসংক্ষেপ:</span>
-          <span className="font-black text-slate-900">{matchedProductInfo.name || 'পণ্য নির্বাচন করুন'}</span>
-          <span className="text-slate-500 font-bold">({toBengaliDigits(itemQty || 0)} {matchedProductInfo.unit})</span>
+          <span className="text-slate-400 font-bold">{t('productSelector.itemSummary')}</span>
+          <span className="font-black text-slate-900">{matchedProductInfo.name || t('productSelector.selectProductFallback')}</span>
+          <span className="text-slate-500 font-bold">({formatDigits(itemQty || 0, lang)} {td(matchedProductInfo.unit)})</span>
           {matchedProductInfo.productId && (
             <span className={cn(
               "text-[11px] font-bold px-2 py-0.5 rounded-md border",
               matchedProductInfo.stock > 0 ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"
             )}>
-              বর্তমান মজুত: <strong>{toBengaliDigits(matchedProductInfo.stock.toLocaleString('en-IN'))} {matchedProductInfo.unit}</strong>
+              {t('productSelector.currentInventory')} <strong>{formatDigits(matchedProductInfo.stock.toLocaleString('en-IN'), lang)} {td(matchedProductInfo.unit)}</strong>
             </span>
           )}
         </div>
         <div className="flex items-center gap-3">
           {(isPurchaseMode ? (enteredTotal !== '' || (itemPrice > 0 && itemQty > 0)) : showPriceField) && (
             <span className="font-black text-indigo-700">
-              মোট: ৳{toBengaliDigits(((enteredTotal !== '' && Number(enteredTotal) > 0) ? Number(enteredTotal) : (itemQty * (itemPrice || 0))).toLocaleString('en-IN'))}
+              {t('productSelector.totalLabel')} ৳{formatDigits(((enteredTotal !== '' && Number(enteredTotal) > 0) ? Number(enteredTotal) : (itemQty * (itemPrice || 0))).toLocaleString('en-IN'), lang)}
             </span>
           )}
           {showSellPriceField && itemSellPrice > 0 && (
             <span className="font-bold text-emerald-600">
-              (বিক্রয়: ৳{toBengaliDigits(itemSellPrice.toLocaleString('en-IN'))}/{matchedProductInfo.unit})
+              ({t('productSelector.sellPrefix')} ৳{formatDigits(itemSellPrice.toLocaleString('en-IN'), lang)}/{td(matchedProductInfo.unit)})
             </span>
           )}
         </div>

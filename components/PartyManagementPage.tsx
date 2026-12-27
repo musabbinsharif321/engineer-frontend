@@ -47,11 +47,12 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { bdLocationData } from '@/lib/bangladeshData';
+import { bdLocationData, getBdLocationLabel } from '@/lib/bangladeshData';
 import { BengaliDateRangePicker } from '@/components/ui/BengaliDateRangePicker';
 import { BengaliDatePicker } from '@/components/ui/BengaliDatePicker';
 import { TableRowActionMenu } from '@/components/TableRowActionMenu';
 import { useAuth } from '@/lib/authContext';
+import { useLanguage } from '@/lib/languageContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -116,6 +117,7 @@ import { useSearchParams } from 'next/navigation';
 
 export default function PartyManagementPage({ type }: PartyManagementPageProps) {
   const { canModifyData } = useAuth();
+  const { t, td, lang, isBn, formatDigits } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const editIdParam = searchParams ? searchParams.get('edit') : null;
@@ -123,6 +125,51 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
   const isCustomer = type === 'customer';
   const isSupplier = type === 'supplier';
   const isEngineer = type === 'engineer';
+
+  const fmtNum = (n: number) => formatDigits(n.toLocaleString(isBn ? 'en-IN' : 'en-US'));
+  const fmtDate = (dateVal: Date | string | undefined | null, pattern: string = 'dd MMMM yyyy') => {
+    if (!dateVal) return '';
+    try {
+      const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal;
+      if (isNaN(d.getTime())) return String(dateVal);
+      return formatDigits(format(d, pattern, isBn ? { locale: bn } : undefined));
+    } catch {
+      return String(dateVal);
+    }
+  };
+  const getPartyTypeLabel = (val: string) => {
+    const map: Record<string, string> = {
+      'সব': t('parties.allTypes'),
+      'সিভিল ইঞ্জিনিয়ার': t('parties.roleCivilEngineer'),
+      'স্ট্রাকচারাল ইঞ্জিনিয়ার': t('parties.roleStructuralEngineer'),
+      'ডিপ্লোমা ইঞ্জিনিয়ার': t('parties.roleDiplomaEngineer'),
+      'আর্কিটেক্ট': t('parties.roleArchitect'),
+      'কনসালটেন্ট': t('parties.roleConsultant'),
+      'সাইট সুপারভাইজার': t('parties.roleSiteSupervisor'),
+      'কন্ট্রাকটর': isEngineer ? t('parties.roleContractorHead') : t('parties.typeContractor'),
+      'খুচরা গ্রাহক': t('parties.typeRetailCustomer'),
+      'পাইকারি গ্রাহক': t('parties.typeWholesaleCustomer'),
+      'সাধারণ সরবরাহকারী': t('parties.suppGeneral'),
+      'পাইকারি সরবরাহকারী': t('parties.suppWholesale'),
+      'কোম্পানি ডিলার': t('parties.suppCompanyDealer'),
+      'রড ও সিমেন্ট': t('parties.suppRodCement'),
+      'অন্যান্য': t('parties.suppOther'),
+    };
+    return map[val] || td(val);
+  };
+  const getIdTypeLabel = (val: string) => {
+    const map: Record<string, string> = {
+      'IEB মেম্বারশিপ': t('parties.idIeb'),
+      'রাজউক লাইসেন্স': t('parties.idRajuk'),
+      'জাতীয় পরিচয়পত্র': t('parties.idNid'),
+      'NID': t('parties.idNid'),
+      'ট্রেড লাইসেন্স': t('parties.idTradeLicense'),
+      'পাসপোর্ট': t('parties.idPassport'),
+      'জন্ম নিবন্ধন': t('parties.idBirthCert'),
+      'অন্যান্য': t('parties.idOther'),
+    };
+    return map[val] || val;
+  };
 
   const [parties, setParties] = useState<Party[]>([]);
   const [loading, setLoading] = useState(true);
@@ -245,8 +292,8 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
       businessName: p.businessName || '',
       name: p.name || '',
       customerType: p.customerType || p.supplyType || (isEngineer ? 'সিভিল ইঞ্জিনিয়ার' : isCustomer ? 'খুচরা গ্রাহক' : 'রড'),
-      phone: p.phone ? toBnDigits(p.phone) : '',
-      altPhone: p.altPhone ? toBnDigits(p.altPhone) : '',
+      phone: p.phone ? formatDigits(p.phone) : '',
+      altPhone: p.altPhone ? formatDigits(p.altPhone) : '',
       email: p.email || '',
       country: p.country || 'বাংলাদেশ',
       division: p.division || 'ঢাকা',
@@ -269,7 +316,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
       photoUrl: p.photoUrl || ''
     });
     setIsAddOpen(true);
-  }, [isCustomer, isEngineer]);
+  }, [isCustomer, isEngineer, formatDigits]);
 
   const fetchParties = useCallback(async () => {
     try {
@@ -447,13 +494,13 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 2 * 1024 * 1024) {
-        toast.error('ছবি ফাইল সাইজ ২MB এর নিচে হতে হবে');
+        toast.error(t('parties.imgSizeError'));
         return;
       }
       const reader = new FileReader();
       reader.onloadend = () => {
         setFormData((prev) => ({ ...prev, photoUrl: reader.result as string }));
-        toast.success('ছবি আপলোড সম্পন্ন হয়েছে');
+        toast.success(t('parties.imgUploadSuccess'));
       };
       reader.readAsDataURL(file);
     }
@@ -462,11 +509,11 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim()) {
-      toast.error(isEngineer ? 'ইঞ্জিনিয়ারের নাম পূরণ করুন' : isCustomer ? 'গ্রাহকের নাম পূরণ করুন' : 'কোম্পানি বা প্রতিনিধির নাম পূরণ করুন');
+      toast.error(isEngineer ? t('parties.nameRequiredEngineer') : isCustomer ? t('parties.nameRequiredCustomer') : t('parties.nameRequiredSupplier'));
       return;
     }
     if (!formData.phone.trim()) {
-      toast.error('মোবাইল নম্বর পূরণ করুন');
+      toast.error(t('parties.phoneRequired'));
       return;
     }
 
@@ -519,28 +566,28 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
     try {
       if (editing) {
         await api.parties.update(editing.id, payload);
-        toast.success(isEngineer ? 'ইঞ্জিনিয়ারের তথ্য আপডেট হয়েছে' : isCustomer ? 'গ্রাহকের তথ্য আপডেট হয়েছে' : 'সরবরাহকারীর তথ্য আপডেট হয়েছে');
+        toast.success(isEngineer ? t('parties.updatedEngineer') : isCustomer ? t('parties.updatedCustomer') : t('parties.updatedSupplier'));
       } else {
         await api.parties.create(payload);
-        toast.success(isEngineer ? 'নতুন ইঞ্জিনিয়ার নিবন্ধিত হয়েছে' : isCustomer ? 'নতুন গ্রাহক নিবন্ধিত হয়েছে' : 'নতুন সরবরাহকারী নিবন্ধিত হয়েছে');
+        toast.success(isEngineer ? t('parties.createdEngineer') : isCustomer ? t('parties.createdCustomer') : t('parties.createdSupplier'));
       }
       setIsAddOpen(false);
       resetForm();
       fetchParties();
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || 'তথ্য সংরক্ষণ করা সম্ভব হয়নি');
+      toast.error(err?.message || t('parties.saveError'));
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm(isEngineer ? 'এই ইঞ্জিনিয়ারের তথ্য মুছে ফেলবেন?' : isCustomer ? 'এই গ্রাহকের তথ্য মুছে ফেলবেন?' : 'এই সরবরাহকারীর তথ্য মুছে ফেলবেন?')) return;
+    if (!confirm(isEngineer ? t('parties.deleteConfirmEngineer') : isCustomer ? t('parties.deleteConfirmCustomer') : t('parties.deleteConfirmSupplier'))) return;
     try {
       await api.parties.delete(id);
-      toast.success('তথ্য মুছে ফেলা হয়েছে');
+      toast.success(t('parties.deleteSuccess'));
       fetchParties();
     } catch {
-      toast.error('মুছে ফেলা সম্ভব হয়নি');
+      toast.error(t('parties.deleteError'));
     }
   };
 
@@ -618,10 +665,10 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              {isEngineer ? 'ইঞ্জিনিয়ার' : isCustomer ? 'কাস্টমার' : 'সরবরাহকারী'}
+              {isEngineer ? t('parties.engineer') : isCustomer ? t('parties.customer') : t('parties.supplier')}
             </h1>
             <p className="text-xs text-slate-400 font-medium mt-0.5">
-              হোম &gt; {isEngineer ? 'ইঞ্জিনিয়ার' : isCustomer ? 'কাস্টমার' : 'সরবরাহকারী'}
+              {t('parties.home')} &gt; {isEngineer ? t('parties.engineer') : isCustomer ? t('parties.customer') : t('parties.supplier')}
             </p>
           </div>
 
@@ -632,7 +679,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                 className="h-9 px-3.5 sm:px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl sm:rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer sm:order-last"
               >
                 <Plus className="w-4 h-4" />
-                <span>{isEngineer ? 'নতুন ইঞ্জিনিয়ার' : isCustomer ? 'নতুন কাস্টমার' : 'নতুন সরবরাহকারী'}</span>
+                <span>{isEngineer ? t('parties.addNewEngineer') : isCustomer ? t('parties.addNewCustomer') : t('parties.addNewSupplier')}</span>
               </Button>
             )}
 
@@ -640,14 +687,14 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
               <Link href="/customers/dues">
                 <Button variant="outline" className="h-9 px-3 sm:px-3.5 border-rose-200 text-rose-600 bg-rose-50/50 hover:bg-rose-100/50 font-bold text-xs rounded-xl sm:rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer">
                   <Receipt className="w-3.5 h-3.5 text-rose-600" />
-                  <span>বাকী তালিকা</span>
+                  <span>{t('parties.dueListBtn')}</span>
                 </Button>
               </Link>
             )}
 
             <Button variant="outline" className="h-9 px-3 sm:px-3.5 border-slate-200 text-blue-600 bg-white hover:bg-slate-50 font-bold text-xs rounded-xl sm:rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer">
               <Receipt className="w-3.5 h-3.5 text-blue-600" />
-              <span>রিপোর্ট এক্সপোর্ট</span>
+              <span>{t('parties.exportReportBtn')}</span>
             </Button>
 
             {canModifyData && (
@@ -657,7 +704,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                 className="h-9 px-3 sm:px-3.5 border-orange-200 text-orange-700 bg-orange-50/50 hover:bg-orange-100/50 font-bold text-xs rounded-xl sm:rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-orange-600" />
-                <span>এক্সেল ইমপোর্ট</span>
+                <span>{t('parties.excelImportBtn')}</span>
               </Button>
             )}
           </div>
@@ -666,59 +713,59 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
         {/* 2. 4 TOP METRIC CARDS */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           
-          {/* CARD 1: সর্বমোট কাস্টমার/সরবরাহকারী/ইঞ্জিনিয়ার */}
+          {/* CARD 1 */}
           <div className="bg-white border border-blue-100 rounded-2xl sm:rounded-md p-3 sm:p-4 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-md bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
               <Users className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? 'সর্বমোট ইঞ্জিনিয়ার' : isCustomer ? 'সর্বমোট কাস্টমার' : 'সর্বমোট সরবরাহকারী'}</p>
+              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? t('parties.totalEngineers') : isCustomer ? t('parties.totalCustomers') : t('parties.totalSuppliers')}</p>
               <p className="text-base sm:text-xl font-black text-slate-900 mt-0.5 truncate">
-                {toBnDigits(parties.length)} <span className="text-[11px] sm:text-xs font-medium text-slate-500">জন</span>
+                {formatDigits(parties.length)} {t('parties.unitPerson') && <span className="text-[11px] sm:text-xs font-medium text-slate-500">{t('parties.unitPerson')}</span>}
               </p>
-              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? 'তালিকাভুক্ত ইঞ্জিনিয়ার' : isCustomer ? 'সকল কাস্টমারের সংখ্যা' : 'সকল সরবরাহকারীর সংখ্যা'}</p>
+              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? t('parties.totalEngineersSub') : isCustomer ? t('parties.totalCustomersSub') : t('parties.totalSuppliersSub')}</p>
             </div>
           </div>
 
-          {/* CARD 2: সক্রিয় কাস্টমার/সরবরাহকারী/প্রজেক্ট */}
+          {/* CARD 2 */}
           <div className="bg-white border border-emerald-100 rounded-2xl sm:rounded-md p-3 sm:p-4 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
               <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? 'সক্রিয় প্রজেক্ট / সাইট' : isCustomer ? 'সক্রিয় কাস্টমার' : 'সক্রিয় সরবরাহকারী'}</p>
+              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? t('parties.activeProjects') : isCustomer ? t('parties.activeCustomers') : t('parties.activeSuppliers')}</p>
               <p className="text-base sm:text-xl font-black text-slate-900 mt-0.5 truncate">
-                {toBnDigits(parties.length)} <span className="text-[11px] sm:text-xs font-medium text-slate-500">{isEngineer ? 'টি' : 'জন'}</span>
+                {formatDigits(parties.length)} {(isEngineer ? t('parties.unitItem') : t('parties.unitPerson')) && <span className="text-[11px] sm:text-xs font-medium text-slate-500">{isEngineer ? t('parties.unitItem') : t('parties.unitPerson')}</span>}
               </p>
-              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? 'চলমান কনস্ট্রাকশন' : 'লেনদেন করেছেন'}</p>
+              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? t('parties.activeProjectsSub') : t('parties.activePartiesSub')}</p>
             </div>
           </div>
 
-          {/* CARD 3: মোট বাকি/পাওনা */}
+          {/* CARD 3 */}
           <div className="bg-white border border-amber-100 rounded-2xl sm:rounded-md p-3 sm:p-4 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-md bg-rose-50 text-rose-600 flex items-center justify-center flex-shrink-0 font-bold text-base sm:text-lg">
               ৳
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? 'মোট কমিশন / পাওনা' : 'মোট বাকি'}</p>
+              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? t('parties.totalCommissionDueLabel') : t('parties.totalDueLabel')}</p>
               <p className="text-base sm:text-xl font-black text-rose-600 mt-0.5 truncate">
-                ৳ {toBnDigits(totalDue.toLocaleString('en-IN'))}
+                ৳ {fmtNum(totalDue)}
               </p>
-              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? 'ইঞ্জিনিয়ারদের পাওনা ব্যালেন্স' : isCustomer ? 'সকল কাস্টমারের বাকি' : 'সকল পাওয়া পাওনা'}</p>
+              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">{isEngineer ? t('parties.totalEngineerDueSub') : isCustomer ? t('parties.totalCustomerDueSub') : t('parties.totalSupplierDueSub')}</p>
             </div>
           </div>
 
-          {/* CARD 4: মোট অগ্রিম জমা */}
+          {/* CARD 4 */}
           <div className="bg-white border border-emerald-100 rounded-2xl sm:rounded-md p-3 sm:p-4 shadow-2xs flex items-center gap-2.5 sm:gap-3.5 min-w-0">
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
               <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? 'মোট অগ্রিম কমিশন' : 'মোট অগ্রিম জমা'}</p>
+              <p className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">{isEngineer ? t('parties.totalAdvanceCommissionLabel') : t('parties.totalAdvanceLabel')}</p>
               <p className="text-base sm:text-xl font-black text-emerald-600 mt-0.5 truncate">
-                ৳ {toBnDigits(totalAdvance.toLocaleString('en-IN'))}
+                ৳ {fmtNum(totalAdvance)}
               </p>
-              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">গ্রাহকদের অগ্রিম জমার পরিমাণ</p>
+              <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5">{t('parties.totalAdvanceSub')}</p>
             </div>
           </div>
 
@@ -733,7 +780,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
             <div className="relative flex-1 min-w-[240px]">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
-                placeholder={isEngineer ? "ইঞ্জিনিয়ারের নাম, পদবী, মোবাইল, ফার্ম বা কাজের এলাকা দিয়ে খুঁজুন..." : isCustomer ? "কাস্টমার নাম, মোবাইল, বা ইমেইল দিয়ে খুঁজুন..." : "কোম্পানি বা সরবরাহকারীর নাম, ফোন দিয়ে খুঁজুন..."}
+                placeholder={isEngineer ? t('parties.searchEngineerPlaceholder') : isCustomer ? t('parties.searchCustomerPlaceholder') : t('parties.searchSupplierPlaceholder')}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
@@ -748,7 +795,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
               )}
             </div>
 
-            {/* Bengali Date Range Filter */}
+            {/* Date Range Filter */}
             <BengaliDateRangePicker
               startDate={startDate}
               endDate={endDate}
@@ -756,16 +803,16 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                 setStartDate(start);
                 setEndDate(end);
               }}
-              placeholder="যোগদানের তারিখ ফিল্টার"
+              placeholder={t('parties.joinedDateFilterPlaceholder')}
               compact={false}
             />
 
             {/* Quick Status/Due Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
               {[
-                { id: 'সব', label: isEngineer ? 'সব ইঞ্জিনিয়ার' : isCustomer ? 'সব কাস্টমার' : 'সব সরবরাহকারী' },
-                { id: 'বকেয়া আছে', label: isEngineer ? 'পাওনা আছে' : 'বকেয়া আছে' },
-                { id: 'পরিশোধিত', label: 'হিসাব পরিষ্কার' },
+                { id: 'সব', label: isEngineer ? t('parties.allEngineers') : isCustomer ? t('parties.allCustomers') : t('parties.allSuppliers') },
+                { id: 'বকেয়া আছে', label: isEngineer ? t('parties.hasReceivable') : t('parties.hasDue') },
+                { id: 'পরিশোধিত', label: t('parties.accountClear') },
               ].map(p => (
                 <button
                   key={p.id}
@@ -791,7 +838,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                 className="h-10 px-3.5 rounded-md border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5"
               >
                 <Filter className="w-3.5 h-3.5 text-blue-600" />
-                <span>আরও ফিল্টার</span>
+                <span>{t('parties.moreFilters')}</span>
                 {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </Button>
 
@@ -801,7 +848,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   size="sm"
                   onClick={handleResetFilters}
                   className="h-10 px-2.5 rounded-md text-rose-600 hover:bg-rose-50 font-bold text-xs flex items-center gap-1"
-                  title="ফিল্টার রিসেট করুন"
+                  title={t('parties.resetFiltersTitle')}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </Button>
@@ -815,36 +862,36 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
               
               {/* Type Selector */}
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-600">পদবী / শ্রেণী / ধরন</Label>
+                <Label className="text-[11px] font-bold text-slate-600">{t('parties.typeFilterLabel')}</Label>
                 <Select value={filterType} onValueChange={(val) => setFilterType(val || 'সব')}>
                   <SelectTrigger className="w-full h-9 bg-slate-50/50 border-slate-200 rounded-md text-xs font-bold">
-                    <SelectValue placeholder="সকল ধরন" />
+                    <SelectValue>{getPartyTypeLabel(filterType)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent className="font-bengali text-xs font-bold">
-                    <SelectItem value="সব">সকল ধরন</SelectItem>
+                    <SelectItem value="সব">{t('parties.allTypes')}</SelectItem>
                     {isEngineer ? (
                       <>
-                        <SelectItem value="সিভিল ইঞ্জিনিয়ার">সিভিল ইঞ্জিনিয়ার</SelectItem>
-                        <SelectItem value="স্ট্রাকচারাল ইঞ্জিনিয়ার">স্ট্রাকচারাল ইঞ্জিনিয়ার</SelectItem>
-                        <SelectItem value="ডিপ্লোমা ইঞ্জিনিয়ার">ডিপ্লোমা ইঞ্জিনিয়ার</SelectItem>
-                        <SelectItem value="আর্কিটেক্ট">আর্কিটেক্ট / স্থপতি</SelectItem>
-                        <SelectItem value="কনসালটেন্ট">কনসালটেন্ট</SelectItem>
-                        <SelectItem value="সাইট সুপারভাইজার">সাইট সুপারভাইজার</SelectItem>
-                        <SelectItem value="কন্ট্রাকটর">কন্ট্রাকটর / হেড মিস্ত্রি</SelectItem>
+                        <SelectItem value="সিভিল ইঞ্জিনিয়ার">{t('parties.roleCivilEngineer')}</SelectItem>
+                        <SelectItem value="স্ট্রাকচারাল ইঞ্জিনিয়ার">{t('parties.roleStructuralEngineer')}</SelectItem>
+                        <SelectItem value="ডিপ্লোমা ইঞ্জিনিয়ার">{t('parties.roleDiplomaEngineer')}</SelectItem>
+                        <SelectItem value="আর্কিটেক্ট">{t('parties.roleArchitect')}</SelectItem>
+                        <SelectItem value="কনসালটেন্ট">{t('parties.roleConsultant')}</SelectItem>
+                        <SelectItem value="সাইট সুপারভাইজার">{t('parties.roleSiteSupervisor')}</SelectItem>
+                        <SelectItem value="কন্ট্রাকটর">{t('parties.roleContractorHead')}</SelectItem>
                       </>
                     ) : isCustomer ? (
                       <>
-                        <SelectItem value="খুচরা গ্রাহক">খুচরা ক্রেতা</SelectItem>
-                        <SelectItem value="কন্ট্রাকটর">ঠিকাদার</SelectItem>
-                        <SelectItem value="পাইকারি গ্রাহক">পাইকারি</SelectItem>
+                        <SelectItem value="খুচরা গ্রাহক">{t('parties.typeRetailBuyer')}</SelectItem>
+                        <SelectItem value="কন্ট্রাকটর">{t('parties.typeContractor')}</SelectItem>
+                        <SelectItem value="পাইকারি গ্রাহক">{t('parties.typeWholesale')}</SelectItem>
                       </>
                     ) : (
                       <>
-                        <SelectItem value="সাধারণ সরবরাহকারী">সাধারণ সরবরাহকারী</SelectItem>
-                        <SelectItem value="পাইকারি সরবরাহকারী">পাইকারি সরবরাহকারী</SelectItem>
-                        <SelectItem value="কোম্পানি ডিলার">কোম্পানি ডিলার</SelectItem>
-                        <SelectItem value="রড ও সিমেন্ট">রড ও নির্মাণ সামগ্রী</SelectItem>
-                        <SelectItem value="অন্যান্য">অন্যান্য</SelectItem>
+                        <SelectItem value="সাধারণ সরবরাহকারী">{t('parties.suppGeneral')}</SelectItem>
+                        <SelectItem value="পাইকারি সরবরাহকারী">{t('parties.suppWholesale')}</SelectItem>
+                        <SelectItem value="কোম্পানি ডিলার">{t('parties.suppCompanyDealer')}</SelectItem>
+                        <SelectItem value="রড ও সিমেন্ট">{t('parties.suppRodCement')}</SelectItem>
+                        <SelectItem value="অন্যান্য">{t('parties.suppOther')}</SelectItem>
                       </>
                     )}
                   </SelectContent>
@@ -853,15 +900,17 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
               {/* Division Selector */}
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-600">বিভাগ</Label>
+                <Label className="text-[11px] font-bold text-slate-600">{t('parties.divisionLabel')}</Label>
                 <Select value={filterDivision} onValueChange={(val) => setFilterDivision(val || 'সব')}>
                   <SelectTrigger className="w-full h-9 bg-slate-50/50 border-slate-200 rounded-md text-xs font-bold">
-                    <SelectValue placeholder="সকল বিভাগ" />
+                    <SelectValue>
+                      {filterDivision === 'সব' ? t('parties.allDivisions') : getBdLocationLabel(filterDivision, lang)}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="font-bengali text-xs font-bold">
-                    <SelectItem value="সব">সকল বিভাগ</SelectItem>
-                    {Object.keys(bdLocationData).map((div) => (
-                      <SelectItem key={div} value={div}>{div}</SelectItem>
+                    <SelectItem value="সব">{t('parties.allDivisions')}</SelectItem>
+                    {bdLocationData.map((div) => (
+                      <SelectItem key={div.name} value={div.name}>{getBdLocationLabel(div.name, lang)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -869,17 +918,17 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
               {/* Due Range */}
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-600">বকেয়া / পাওনার পরিমাণ (৳)</Label>
+                <Label className="text-[11px] font-bold text-slate-600">{t('parties.dueRangeLabel')}</Label>
                 <div className="flex items-center gap-1.5">
                   <Input
-                    placeholder="সর্বনিম্ন"
+                    placeholder={t('parties.minPlaceholder')}
                     value={minDue}
                     onChange={e => setMinDue(e.target.value)}
                     className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
                   />
                   <span className="text-slate-300 text-xs">-</span>
                   <Input
-                    placeholder="সর্বোচ্চ"
+                    placeholder={t('parties.maxPlaceholder')}
                     value={maxDue}
                     onChange={e => setMaxDue(e.target.value)}
                     className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -920,16 +969,22 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                 <div className="w-14 h-14 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
                   {isEngineer ? <HardHat className="w-7 h-7" /> : <Users className="w-7 h-7" />}
                 </div>
-                <h3 className="text-base font-bold text-slate-800 mb-1">কোনো {isEngineer ? 'ইঞ্জিনিয়ারের' : isCustomer ? 'কাস্টমারের' : 'সরবরাহকারীর'} তথ্য পাওয়া যায়নি</h3>
+                <h3 className="text-base font-bold text-slate-800 mb-1">
+                  {t('parties.noDataFoundTitle', {
+                    role: isEngineer ? t('parties.engineerPossessive') : isCustomer ? t('parties.customerPossessive') : t('parties.supplierPossessive'),
+                  })}
+                </h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
                   {search || startDate || endDate || filterType !== 'সব' || filterDue !== 'সব' || minDue || maxDue || filterDivision !== 'সব'
-                    ? 'আপনার ফিল্টারের শর্ত অনুযায়ী কোনো তথ্য মেলেনি। ফিল্টার রিসেট করে আবার চেষ্টা করুন।'
-                    : `এখনই আপনার প্রথম ${isEngineer ? 'ইঞ্জিনিয়ার' : isCustomer ? 'কাস্টমার' : 'সরবরাহকারী'} যোগ করুন।`}
+                    ? t('parties.noDataFilteredDesc')
+                    : t('parties.noDataEmptyDesc', {
+                        role: isEngineer ? t('parties.engineer') : isCustomer ? t('parties.customer') : t('parties.supplier'),
+                      })}
                 </p>
                 {canModifyData && (
                   <Button onClick={handleOpenAdd} className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer">
                     <Plus className="w-4 h-4 mr-1.5" />
-                    নতুন যোগ করুন
+                    {t('parties.addNewBtn')}
                   </Button>
                 )}
               </Card>
@@ -964,10 +1019,10 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                     /* eslint-disable-next-line @next/next/no-img-element */
                                     <img src={p.photoUrl} alt={p.name} className="w-full h-full object-cover" />
                                   ) : (
-                                    <span>{p.name?.charAt(0) || 'ই'}</span>
+                                    <span>{p.name?.charAt(0) || 'E'}</span>
                                   )}
                                 </div>
-                                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" title="সক্রিয়" />
+                                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" title={t('parties.activeBadge')} />
                               </div>
 
                               <div className="min-w-0">
@@ -976,7 +1031,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                 </h3>
                                 <p className="text-[11px] text-slate-500 font-medium truncate flex items-center gap-1 mt-0.5">
                                   <span className="inline-block px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 font-bold text-[10px] border border-blue-100">
-                                    {engRole}
+                                    {getPartyTypeLabel(engRole)}
                                   </span>
                                   {p.businessName && (
                                     <span className="truncate text-slate-400">• {p.businessName}</span>
@@ -1002,16 +1057,16 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               href={`tel:${p.phone}`}
                               onClick={(e) => e.stopPropagation()}
                               className="font-bold text-slate-700 hover:text-blue-600 flex items-center gap-1.5 transition-colors truncate"
-                              title="ফোন কল করুন"
+                              title={t('parties.callPhoneTitle')}
                             >
                               <Phone className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                              <span className="tracking-wide">{toBnDigits(p.phone)}</span>
+                              <span className="tracking-wide">{formatDigits(p.phone)}</span>
                             </a>
 
                             {(p.district || p.thana || p.address) && (
                               <span className="text-[11px] text-slate-500 font-medium truncate max-w-[140px] text-right flex items-center gap-1">
                                 <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                                {[p.thana, p.district].filter(Boolean).join(', ') || p.address}
+                                {[p.thana, p.district].filter(Boolean).map(loc => getBdLocationLabel(loc!, lang)).join(', ') || p.address}
                               </span>
                             )}
                           </div>
@@ -1019,11 +1074,11 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           {/* Commission Rates (Compact Pill) */}
                           {hasCommission && (
                             <div className="flex items-center justify-between gap-2 text-[11px] bg-blue-50/50 rounded-lg px-2.5 py-1.5 border border-blue-100/80">
-                              <span className="text-slate-500 font-medium">কমিশন রেট:</span>
+                              <span className="text-slate-500 font-medium">{t('parties.commissionRateLabel')}</span>
                               <div className="flex items-center gap-2 font-bold text-blue-800">
-                                {p.rodCommissionRate ? <span>রড: ৳{toBnDigits(p.rodCommissionRate)}/কেজি</span> : null}
+                                {p.rodCommissionRate ? <span>{t('parties.rodRateText', { rate: formatDigits(p.rodCommissionRate) })}</span> : null}
                                 {p.rodCommissionRate && p.cementCommissionRate ? <span className="text-blue-300">|</span> : null}
-                                {p.cementCommissionRate ? <span>সিমেন্ট: ৳{toBnDigits(p.cementCommissionRate)}/বস্তা</span> : null}
+                                {p.cementCommissionRate ? <span>{t('parties.cementRateText', { rate: formatDigits(p.cementCommissionRate) })}</span> : null}
                               </div>
                             </div>
                           )}
@@ -1032,10 +1087,10 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 flex items-center justify-between">
                             <div>
                               <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                                মোট কমিশন পাওনা
+                                {t('parties.totalCommissionPayable')}
                               </p>
                               <p className="text-base font-black text-emerald-700 mt-0.5">
-                                ৳ {toBnDigits((p.totalDue || 0).toLocaleString('en-IN'))}
+                                ৳ {fmtNum(p.totalDue || 0)}
                               </p>
                             </div>
 
@@ -1045,7 +1100,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                 ? "bg-emerald-100/70 text-emerald-800 border-emerald-300"
                                 : "bg-slate-200/60 text-slate-600 border-slate-300"
                             )}>
-                              {(p.totalDue || 0) > 0 ? 'পাওনা রয়েছে' : 'পরিশোধিত'}
+                              {(p.totalDue || 0) > 0 ? t('parties.statusHasReceivable') : t('parties.statusPaid')}
                             </span>
                           </div>
                         </div>
@@ -1058,14 +1113,14 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                             variant="outline"
                             className="flex-1 h-8.5 text-xs font-bold text-blue-700 bg-blue-50/60 hover:bg-blue-600 hover:text-white border-blue-200 rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer"
                           >
-                            <span>প্রোফাইল ও হিসাব</span>
+                            <span>{t('parties.profileAndAccountBtn')}</span>
                             <ArrowRight className="w-3 h-3" />
                           </Button>
 
                           <a
                             href={`tel:${p.phone}`}
                             className="h-8.5 w-8.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
-                            title="ফোন কল করুন"
+                            title={t('parties.callPhoneTitle')}
                           >
                             <Phone className="w-3.5 h-3.5" />
                           </a>
@@ -1075,7 +1130,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               type="button"
                               onClick={() => openEdit(p)}
                               className="h-8.5 w-8.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50 text-slate-700 hover:text-amber-600 flex items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
-                              title="তথ্য সম্পাদনা"
+                              title={t('parties.editInfoTitle')}
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
@@ -1110,10 +1165,10 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                   /* eslint-disable-next-line @next/next/no-img-element */
                                   <img src={p.photoUrl} alt={p.name} className="w-full h-full object-cover" />
                                 ) : (
-                                  <span>{p.name?.charAt(0) || 'ক'}</span>
+                                  <span>{p.name?.charAt(0) || 'P'}</span>
                                 )}
                               </div>
-                              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white" title="সক্রিয়" />
+                              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white" title={t('parties.activeBadge')} />
                             </div>
 
                             <div className="min-w-0">
@@ -1127,7 +1182,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                 </p>
                               ) : (
                                 <p className="text-xs text-slate-400 font-medium flex items-center gap-1 mt-0.5 truncate">
-                                  <span>{isCustomer ? 'কাস্টমার' : 'সরবরাহকারী'}</span>
+                                  <span>{isCustomer ? t('parties.customer') : t('parties.supplier')}</span>
                                 </p>
                               )}
                             </div>
@@ -1156,7 +1211,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                 ? "bg-purple-50 text-purple-700 border-purple-200"
                                 : "bg-emerald-50 text-emerald-700 border-emerald-200"
                             )}>
-                              {isContractor ? 'ঠিকাদার' : isWholesale ? 'পাইকারি' : 'খুচরা ক্রেতা'}
+                              {isContractor ? t('parties.typeContractor') : isWholesale ? t('parties.typeWholesale') : t('parties.typeRetailBuyer')}
                             </span>
                           ) : (
                             <span className={cn(
@@ -1167,43 +1222,43 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                 ? "bg-purple-50 text-purple-700 border-purple-200"
                                 : "bg-amber-50 text-amber-800 border-amber-200"
                             )}>
-                              {suppType}
+                              {getPartyTypeLabel(suppType)}
                             </span>
                           )}
 
                           <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-bold text-[10px] px-2 py-0.5 rounded-md ml-auto">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            সক্রিয়
+                            {t('parties.activeBadge')}
                           </span>
                         </div>
 
                         {/* Contact & Location Details */}
                         <div className="space-y-1.5 text-xs text-slate-600 bg-slate-50/60 rounded-lg p-2.5 border border-slate-100">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-slate-400 font-medium text-[11px]">মোবাইল:</span>
+                            <span className="text-slate-400 font-medium text-[11px]">{t('parties.mobileColon')}</span>
                             <a
                               href={`tel:${p.phone}`}
                               onClick={(e) => e.stopPropagation()}
                               className="font-bold text-slate-800 hover:text-blue-600 flex items-center gap-1 tracking-wider"
                             >
                               <Phone className="w-3 h-3 text-blue-600" />
-                              <span>{toBnDigits(p.phone)}</span>
+                              <span>{formatDigits(p.phone)}</span>
                             </a>
                           </div>
 
                           {(p.address || p.district) && (
                             <div className="flex items-start justify-between gap-2 text-[11px]">
-                              <span className="text-slate-400 font-medium shrink-0">ঠিকানা:</span>
+                              <span className="text-slate-400 font-medium shrink-0">{t('parties.addressColon')}</span>
                               <span className="text-right font-medium text-slate-700 truncate max-w-[190px]">
-                                {[p.thana, p.district].filter(Boolean).join(', ') || p.address}
+                                {[p.thana, p.district].filter(Boolean).map(loc => getBdLocationLabel(loc!, lang)).join(', ') || p.address}
                               </span>
                             </div>
                           )}
 
                           {p.joinedDate && (
                             <div className="flex items-center justify-between gap-2 text-[11px]">
-                              <span className="text-slate-400 font-medium">যোগদান:</span>
-                              <span className="font-medium text-slate-700">{formatBnDate(p.joinedDate, 'dd MMMM yyyy')}</span>
+                              <span className="text-slate-400 font-medium">{t('parties.joinedColon')}</span>
+                              <span className="font-medium text-slate-700">{fmtDate(p.joinedDate, 'dd MMMM yyyy')}</span>
                             </div>
                           )}
                         </div>
@@ -1220,8 +1275,8 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           <div>
                             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                               {(p.advanceBalance || 0) > 0 || (p.totalDue || 0) < 0 
-                                ? 'অগ্রিম জমা' 
-                                : (isCustomer ? 'মোট বকেয়া' : 'মোট প্রদেয়')}
+                                ? t('parties.statusAdvance') 
+                                : (isCustomer ? t('parties.totalDueCardLabel') : t('parties.totalPayableLabel'))}
                             </p>
                             <p className={cn(
                               "text-base font-black tracking-tight mt-0.5",
@@ -1232,10 +1287,10 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                 : "text-slate-700"
                             )}>
                               {(p.advanceBalance || 0) > 0
-                                ? `৳ ${toBnDigits((p.advanceBalance || 0).toLocaleString('en-IN'))}`
+                                ? `৳ ${fmtNum(p.advanceBalance || 0)}`
                                 : (p.totalDue || 0) < 0
-                                ? `৳ ${toBnDigits(Math.abs(p.totalDue || 0).toLocaleString('en-IN'))}`
-                                : `৳ ${toBnDigits((p.totalDue || 0).toLocaleString('en-IN'))}`
+                                ? `৳ ${fmtNum(Math.abs(p.totalDue || 0))}`
+                                : `৳ ${fmtNum(p.totalDue || 0)}`
                               }
                             </p>
                           </div>
@@ -1249,7 +1304,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                 ? "bg-rose-100 text-rose-800"
                                 : "bg-slate-100 text-slate-600"
                             )}>
-                              {(p.advanceBalance || 0) > 0 || (p.totalDue || 0) < 0 ? 'অগ্রিম জমা' : (p.totalDue || 0) > 0 ? 'বকেয়া বাকি' : 'পরিশোধিত'}
+                              {(p.advanceBalance || 0) > 0 || (p.totalDue || 0) < 0 ? t('parties.statusAdvance') : (p.totalDue || 0) > 0 ? t('parties.statusDue') : t('parties.statusPaid')}
                             </span>
                           </div>
                         </div>
@@ -1262,14 +1317,14 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           onClick={() => router.push(profileRoute)}
                           className="flex-1 h-8.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <span>প্রোফাইল ও লেজার</span>
+                          <span>{t('parties.profileAndLedgerBtn')}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </Button>
 
                         <a
                           href={`tel:${p.phone}`}
                           className="h-8.5 w-8.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex items-center justify-center transition-colors cursor-pointer"
-                          title="কল করুন"
+                          title={t('parties.callShortTitle')}
                         >
                           <Phone className="w-3.5 h-3.5" />
                         </a>
@@ -1279,7 +1334,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                             type="button"
                             onClick={() => openEdit(p)}
                             className="h-8.5 w-8.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50 text-slate-700 hover:text-amber-600 flex items-center justify-center transition-colors cursor-pointer"
-                            title="তথ্য সম্পাদনা"
+                            title={t('parties.editInfoTitle')}
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -1294,7 +1349,11 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
             {/* Pagination Footer for Card View */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs font-semibold text-slate-500 bg-white border border-slate-200/80 rounded-md p-3 shadow-2xs">
               <div>
-                মোট <strong className="text-slate-900 font-bold">{toBnDigits(filtered.length)}</strong> জন {isEngineer ? 'ইঞ্জিনিয়ারের' : isCustomer ? 'কাস্টমারের' : 'সরবরাহকারীর'} মধ্যে {filtered.length === 0 ? '০' : `${toBnDigits(startIndex + 1)} থেকে ${toBnDigits(endIndex)}`} দেখানো হচ্ছে
+                {t('parties.paginationSummary', {
+                  total: formatDigits(filtered.length),
+                  role: isEngineer ? t('parties.engineerPossessive') : isCustomer ? t('parties.customerPossessive') : t('parties.supplierPossessive'),
+                  range: filtered.length === 0 ? formatDigits(0) : t('parties.rangeFormat', { start: formatDigits(startIndex + 1), end: formatDigits(endIndex) }),
+                })}
               </div>
 
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -1304,7 +1363,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   disabled={validCurrentPage <= 1}
                   onClick={() => setCurrentPage(1)}
                   className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600 disabled:opacity-40"
-                  title="প্রথম পেজ"
+                  title={t('parties.firstPageTitle')}
                 >
                   «
                 </Button>
@@ -1314,7 +1373,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   disabled={validCurrentPage <= 1}
                   onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                   className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600 disabled:opacity-40"
-                  title="পূর্ববর্তী পেজ"
+                  title={t('parties.prevPageTitle')}
                 >
                   ‹
                 </Button>
@@ -1337,7 +1396,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               : "border-slate-200 text-slate-600 hover:bg-slate-100"
                           )}
                         >
-                          {toBnDigits(page)}
+                          {formatDigits(page)}
                         </Button>
                       </React.Fragment>
                     );
@@ -1349,7 +1408,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   disabled={validCurrentPage >= totalPages}
                   onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                   className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600 disabled:opacity-40"
-                  title="পরবর্তী পেজ"
+                  title={t('parties.nextPageTitle')}
                 >
                   ›
                 </Button>
@@ -1359,7 +1418,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   disabled={validCurrentPage >= totalPages}
                   onClick={() => setCurrentPage(totalPages)}
                   className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600 disabled:opacity-40"
-                  title="শেষ পেজ"
+                  title={t('parties.lastPageTitle')}
                 >
                   »
                 </Button>
@@ -1372,13 +1431,13 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   }}
                 >
                   <SelectTrigger className="w-24 h-7 rounded-lg border-slate-200 text-xs font-bold ml-2">
-                    <SelectValue />
+                    <SelectValue>{t('parties.perPageOption', { count: formatDigits(pageSize) })}</SelectValue>
                   </SelectTrigger>
                   <SelectContent className="font-bengali text-xs">
-                    <SelectItem value="10">১০ / পেজ</SelectItem>
-                    <SelectItem value="25">২৫ / পেজ</SelectItem>
-                    <SelectItem value="50">৫০ / পেজ</SelectItem>
-                    <SelectItem value="100">১০০ / পেজ</SelectItem>
+                    <SelectItem value="10">{t('parties.perPageOption', { count: formatDigits(10) })}</SelectItem>
+                    <SelectItem value="25">{t('parties.perPageOption', { count: formatDigits(25) })}</SelectItem>
+                    <SelectItem value="50">{t('parties.perPageOption', { count: formatDigits(50) })}</SelectItem>
+                    <SelectItem value="100">{t('parties.perPageOption', { count: formatDigits(100) })}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1391,9 +1450,9 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
             {/* Mobile Card List (md:hidden) */}
             <div className="md:hidden space-y-2.5">
               {loading ? (
-                <div className="text-center py-12 text-slate-400 font-bold text-xs">লোড হচ্ছে...</div>
+                <div className="text-center py-12 text-slate-400 font-bold text-xs">{t('parties.loading')}</div>
               ) : filtered.length === 0 ? (
-                <div className="text-center py-12 text-slate-400 font-bold text-xs">কোনো তথ্য পাওয়া যায়নি</div>
+                <div className="text-center py-12 text-slate-400 font-bold text-xs">{t('parties.noDataTable')}</div>
               ) : (
                 paginatedParties.map((p) => {
                   const isWholesale = p.customerType === 'পাইকারি গ্রাহক';
@@ -1415,13 +1474,13 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               /* eslint-disable-next-line @next/next/no-img-element */
                               <img src={p.photoUrl} alt="" className="w-full h-full object-cover" />
                             ) : (
-                              p.name?.charAt(0) || 'ই'
+                              p.name?.charAt(0) || 'P'
                             )}
                           </div>
                           <div className="min-w-0">
                             <p className="font-black text-slate-900 text-sm truncate">{p.name}</p>
                             <p className="text-[11px] text-slate-500 font-semibold truncate">
-                              {p.phone ? toBnDigits(p.phone) : 'ফোন নেই'}
+                              {p.phone ? formatDigits(p.phone) : t('parties.noPhone')}
                               {p.businessName ? ` • ${p.businessName}` : ''}
                             </p>
                           </div>
@@ -1441,14 +1500,14 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                       <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
                         <span className="inline-block font-bold text-[11px] px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">
                           {isEngineer
-                            ? engRole
+                            ? getPartyTypeLabel(engRole)
                             : isCustomer
-                            ? (isContractor ? 'ঠিকাদার' : isWholesale ? 'পাইকারি' : 'খুচরা ক্রেতা')
-                            : suppType}
+                            ? (isContractor ? t('parties.typeContractor') : isWholesale ? t('parties.typeWholesale') : t('parties.typeRetailBuyer'))
+                            : getPartyTypeLabel(suppType)}
                         </span>
                         <div className="text-right">
                           <span className="text-[10px] text-slate-400 font-semibold block">
-                            {isEngineer ? 'পাওনা / ব্যালেন্স' : 'মোট বকেয়া'}
+                            {isEngineer ? t('parties.mobileDueBalance') : t('parties.totalDueCardLabel')}
                           </span>
                           <span className={cn(
                             "font-black text-sm",
@@ -1457,10 +1516,10 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               : (p.totalDue || 0) < 0 ? "text-emerald-600" : "text-rose-600"
                           )}>
                             {isEngineer
-                              ? `৳ ${toBnDigits((p.totalDue || 0).toLocaleString('en-IN'))}`
+                              ? `৳ ${fmtNum(p.totalDue || 0)}`
                               : (p.totalDue || 0) < 0
-                                ? `-৳ ${toBnDigits(Math.abs(p.totalDue || 0).toLocaleString('en-IN'))}`
-                                : `৳ ${toBnDigits((p.totalDue || 0).toLocaleString('en-IN'))}`
+                                ? `-৳ ${fmtNum(Math.abs(p.totalDue || 0))}`
+                                : `৳ ${fmtNum(p.totalDue || 0)}`
                             }
                           </span>
                         </div>
@@ -1476,33 +1535,33 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
               <Table>
                 <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                   <TableRow className="text-xs text-slate-700 font-black">
-                    <TableHead className="py-3 px-4 text-left font-black text-slate-900 w-12">ক্রমিক</TableHead>
-<TableHead className="py-3 px-4 text-left font-black text-slate-900">
-                      {isEngineer ? 'ইঞ্জিনিয়ারের নাম ও ডিগ্রি' : isCustomer ? 'কাস্টমারের নাম' : 'কোম্পানি / সরবরাহকারী'}
-                    </TableHead>
-                    <TableHead className="py-3 px-4 text-left font-black text-slate-900">মোবাইল নম্বর</TableHead>
+                    <TableHead className="py-3 px-4 text-left font-black text-slate-900 w-12">{t('parties.colSl')}</TableHead>
                     <TableHead className="py-3 px-4 text-left font-black text-slate-900">
-                      {isEngineer ? 'পদবী / ক্যাটাগরি' : isCustomer ? 'গ্রুপ' : 'সরবরাহের ধরন'}
+                      {isEngineer ? t('parties.colEngineerName') : isCustomer ? t('parties.colCustomerName') : t('parties.colSupplierName')}
+                    </TableHead>
+                    <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('parties.colMobile')}</TableHead>
+                    <TableHead className="py-3 px-4 text-left font-black text-slate-900">
+                      {isEngineer ? t('parties.colDesignation') : isCustomer ? t('parties.colGroup') : t('parties.colSupplyType')}
                     </TableHead>
                     <TableHead className="py-3 px-4 text-right font-black text-slate-900">
-                      {isEngineer ? 'মোট পাওনা / ব্যালেন্স' : 'মোট বকেয়া'}
+                      {isEngineer ? t('parties.colTotalPayableBalance') : t('parties.colTotalDue')}
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-left font-black text-slate-900">যুক্ত হওয়ার তারিখ</TableHead>
-                    <TableHead className="py-3 px-4 text-center font-black text-slate-900">স্ট্যাটাস</TableHead>
-                    <TableHead className="py-3 px-4 text-center font-black text-slate-900">অ্যাকশন</TableHead>
+                    <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('parties.colJoinedDate')}</TableHead>
+                    <TableHead className="py-3 px-4 text-center font-black text-slate-900">{t('parties.colStatus')}</TableHead>
+                    <TableHead className="py-3 px-4 text-center font-black text-slate-900">{t('parties.colAction')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="text-xs font-bold text-slate-800 divide-y divide-slate-100">
                   {loading ? (
                     <TableRow>
                       <TableCell colSpan={8} className="text-center py-12 text-slate-400 font-bold">
-                        লোড হচ্ছে...
+                        {t('parties.loading')}
                       </TableCell>
                     </TableRow>
                   ) : filtered.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={8} className="text-center py-12 text-slate-400 font-bold">
-                        কোনো তথ্য পাওয়া যায়নি
+                        {t('parties.noDataTable')}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -1520,7 +1579,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           className="hover:bg-slate-50/70 transition-colors cursor-pointer"
                         >
                           <TableCell className="py-3.5 px-4 text-left text-slate-500 font-mono font-bold">
-                            {toBnDigits(String(startIndex + idx + 1).padStart(2, '0'))}
+                            {formatDigits(String(startIndex + idx + 1).padStart(2, '0'))}
                           </TableCell>
 
                           <TableCell className="py-3.5 px-4 text-left">
@@ -1530,18 +1589,18 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                   /* eslint-disable-next-line @next/next/no-img-element */
                                   <img src={p.photoUrl} alt="" className="w-full h-full rounded-full object-cover" />
                                 ) : (
-                                  p.name?.charAt(0) || 'ই'
+                                  p.name?.charAt(0) || 'P'
                                 )}
                               </div>
                               <div>
                                 <p className="font-bold text-slate-900 text-xs">{p.name}</p>
-                                <p className="text-[11px] text-slate-400 font-medium">{p.businessName ? `${p.businessName} • ` : ''}{p.email ? p.email : (p.phone ? toBnDigits(p.phone) : '')}</p>
+                                <p className="text-[11px] text-slate-400 font-medium">{p.businessName ? `${p.businessName} • ` : ''}{p.email ? p.email : (p.phone ? formatDigits(p.phone) : '')}</p>
                               </div>
                             </div>
                           </TableCell>
 
                           <TableCell className="py-3.5 px-4 text-left text-slate-700 font-medium">
-                            {toBnDigits(p.phone)}
+                            {formatDigits(p.phone)}
                           </TableCell>
 
                           <TableCell className="py-3.5 px-4 text-left">
@@ -1557,12 +1616,12 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                     ? "bg-cyan-100/80 text-cyan-700"
                                     : "bg-blue-100/80 text-blue-700"
                                 )}>
-                                  {engRole}
+                                  {getPartyTypeLabel(engRole)}
                                 </span>
                                 {((p.rodCommissionRate || 0) > 0 || (p.cementCommissionRate || 0) > 0) && (
                                   <div className="text-[10px] text-emerald-800 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 inline-flex flex-wrap gap-1">
-                                    {p.rodCommissionRate ? <span>রড: ৳{toBnDigits(p.rodCommissionRate)}/কেজি</span> : null}
-                                    {p.cementCommissionRate ? <span>সিমেন্ট: ৳{toBnDigits(p.cementCommissionRate)}/বস্তা</span> : null}
+                                    {p.rodCommissionRate ? <span>{t('parties.rodRateText', { rate: formatDigits(p.rodCommissionRate) })}</span> : null}
+                                    {p.cementCommissionRate ? <span>{t('parties.cementRateText', { rate: formatDigits(p.cementCommissionRate) })}</span> : null}
                                   </div>
                                 )}
                               </div>
@@ -1575,7 +1634,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                   ? "bg-purple-100/80 text-purple-700"
                                   : "bg-emerald-100/80 text-emerald-700"
                               )}>
-                                {isContractor ? 'ঠিকাদার' : isWholesale ? 'পাইকারি' : 'খুচরা ক্রেতা'}
+                                {isContractor ? t('parties.typeContractor') : isWholesale ? t('parties.typeWholesale') : t('parties.typeRetailBuyer')}
                               </span>
                             ) : (
                               <span className={cn(
@@ -1588,7 +1647,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                   ? "bg-slate-100/80 text-slate-700"
                                   : "bg-amber-100/80 text-amber-800"
                               )}>
-                                {suppType}
+                                {getPartyTypeLabel(suppType)}
                               </span>
                             )}
                           </TableCell>
@@ -1600,21 +1659,21 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               : (p.totalDue || 0) < 0 ? "text-emerald-600" : "text-rose-600"
                           )}>
                             {isEngineer
-                              ? `৳ ${toBnDigits((p.totalDue || 0).toLocaleString('en-IN'))}`
+                              ? `৳ ${fmtNum(p.totalDue || 0)}`
                               : (p.totalDue || 0) < 0
-                                ? `-৳ ${toBnDigits(Math.abs(p.totalDue || 0).toLocaleString('en-IN'))}`
-                                : `৳ ${toBnDigits((p.totalDue || 0).toLocaleString('en-IN'))}`
+                                ? `-৳ ${fmtNum(Math.abs(p.totalDue || 0))}`
+                                : `৳ ${fmtNum(p.totalDue || 0)}`
                             }
                           </TableCell>
 
                           <TableCell className="py-3.5 px-4 text-left">
-                            <p className="text-slate-700 font-medium text-[11px]">{p.joinedDate ? formatBnDate(p.joinedDate, 'dd MMMM yyyy') : '—'}</p>
+                            <p className="text-slate-700 font-medium text-[11px]">{p.joinedDate ? fmtDate(p.joinedDate, 'dd MMMM yyyy') : '—'}</p>
                           </TableCell>
 
                           <TableCell className="py-3.5 px-4 text-center">
                             <span className="inline-flex items-center gap-1 bg-emerald-100/80 text-emerald-700 font-bold text-[11px] px-2.5 py-0.5 rounded-md">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                              সক্রিয়
+                              {t('parties.activeBadge')}
                             </span>
                           </TableCell>
 
@@ -1638,7 +1697,11 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
             {/* Pagination Footer */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs font-semibold text-slate-500">
               <div>
-                মোট <strong className="text-slate-900 font-bold">{toBnDigits(filtered.length)}</strong> জন {isEngineer ? 'ইঞ্জিনিয়ারের' : isCustomer ? 'কাস্টমারের' : 'সরবরাহকারীর'} মধ্যে {filtered.length === 0 ? '০' : `${toBnDigits(startIndex + 1)} থেকে ${toBnDigits(endIndex)}`} দেখানো হচ্ছে
+                {t('parties.paginationSummary', {
+                  total: formatDigits(filtered.length),
+                  role: isEngineer ? t('parties.engineerPossessive') : isCustomer ? t('parties.customerPossessive') : t('parties.supplierPossessive'),
+                  range: filtered.length === 0 ? formatDigits(0) : t('parties.rangeFormat', { start: formatDigits(startIndex + 1), end: formatDigits(endIndex) }),
+                })}
               </div>
 
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -1648,7 +1711,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   disabled={validCurrentPage <= 1}
                   onClick={() => setCurrentPage(1)}
                   className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600 disabled:opacity-40"
-                  title="প্রথম পেজ"
+                  title={t('parties.firstPageTitle')}
                 >
                   «
                 </Button>
@@ -1658,7 +1721,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   disabled={validCurrentPage <= 1}
                   onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                   className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600 disabled:opacity-40"
-                  title="পূর্ববর্তী পেজ"
+                  title={t('parties.prevPageTitle')}
                 >
                   ‹
                 </Button>
@@ -1681,7 +1744,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               : "border-slate-200 text-slate-600 hover:bg-slate-100"
                           )}
                         >
-                          {toBnDigits(page)}
+                          {formatDigits(page)}
                         </Button>
                       </React.Fragment>
                     );
@@ -1693,7 +1756,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   disabled={validCurrentPage >= totalPages}
                   onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                   className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600 disabled:opacity-40"
-                  title="পরবর্তী পেজ"
+                  title={t('parties.nextPageTitle')}
                 >
                   ›
                 </Button>
@@ -1703,7 +1766,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   disabled={validCurrentPage >= totalPages}
                   onClick={() => setCurrentPage(totalPages)}
                   className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600 disabled:opacity-40"
-                  title="শেষ পেজ"
+                  title={t('parties.lastPageTitle')}
                 >
                   »
                 </Button>
@@ -1716,13 +1779,13 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   }}
                 >
                   <SelectTrigger className="w-24 h-7 rounded-lg border-slate-200 text-xs font-bold ml-2">
-                    <SelectValue />
+                    <SelectValue>{t('parties.perPageOption', { count: formatDigits(pageSize) })}</SelectValue>
                   </SelectTrigger>
                   <SelectContent className="font-bengali text-xs">
-                    <SelectItem value="10">১০ / পেজ</SelectItem>
-                    <SelectItem value="25">২৫ / পেজ</SelectItem>
-                    <SelectItem value="50">৫০ / পেজ</SelectItem>
-                    <SelectItem value="100">১০০ / পেজ</SelectItem>
+                    <SelectItem value="10">{t('parties.perPageOption', { count: formatDigits(10) })}</SelectItem>
+                    <SelectItem value="25">{t('parties.perPageOption', { count: formatDigits(25) })}</SelectItem>
+                    <SelectItem value="50">{t('parties.perPageOption', { count: formatDigits(50) })}</SelectItem>
+                    <SelectItem value="100">{t('parties.perPageOption', { count: formatDigits(100) })}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1745,18 +1808,18 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   size="icon"
                   onClick={() => { setIsAddOpen(false); resetForm(); }}
                   className="w-9 h-9 rounded-md bg-blue-100 hover:bg-blue-200 text-blue-700 font-bold shadow-xs flex-shrink-0 transition-colors"
-                  title="তালিকায় ফিরে যান"
+                  title={t('parties.backToListTitle')}
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </Button>
                 <div>
                   <span className="text-[10px] font-black tracking-widest text-blue-600 uppercase block">
-                    {isEngineer ? 'ইঞ্জিনিয়ার ব্যবস্থাপনা' : isCustomer ? 'কাস্টমার ব্যবস্থাপনা' : 'সরবরাহকারী ব্যবস্থাপনা'}
+                    {isEngineer ? t('parties.mgmtEngineer') : isCustomer ? t('parties.mgmtCustomer') : t('parties.mgmtSupplier')}
                   </span>
                   <h1 className="text-lg font-black text-slate-900 tracking-tight leading-none">
                     {editing
-                      ? isEngineer ? 'ইঞ্জিনিয়ারের তথ্য সম্পাদনা করুন' : isCustomer ? 'গ্রাহকের তথ্য সম্পাদনা করুন' : 'সরবরাহকারীর তথ্য সম্পাদনা করুন'
-                      : isEngineer ? 'নতুন ইঞ্জিনিয়ার নিবন্ধন করুন' : isCustomer ? 'নতুন গ্রাহক যোগ করুন' : 'নতুন কোম্পানি / সরবরাহকারী যোগ করুন'}
+                      ? isEngineer ? t('parties.editTitleEngineer') : isCustomer ? t('parties.editTitleCustomer') : t('parties.editTitleSupplier')
+                      : isEngineer ? t('parties.createTitleEngineer') : isCustomer ? t('parties.createTitleCustomer') : t('parties.createTitleSupplier')}
                   </h1>
                 </div>
               </div>
@@ -1766,7 +1829,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                 size="icon" 
                 onClick={() => { setIsAddOpen(false); resetForm(); }}
                 className="h-9 w-9 rounded-md hover:bg-rose-50 hover:text-rose-600 text-slate-500 transition-colors"
-                title="বন্ধ করুন"
+                title={t('parties.closeTitle')}
               >
                 <X className="w-5 h-5" />
               </Button>
@@ -1779,21 +1842,21 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                 {/* --- LEFT COLUMN (WIDE ~75%) --- */}
                 <div className="lg:col-span-9 space-y-5">
                   
-                  {/* STEP 1: ❶ প্রাথমিক ও পেশাগত তথ্য */}
+                  {/* STEP 1 */}
                   <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                     <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                       <span className="w-6 h-6 rounded-md bg-blue-600 text-white font-black text-xs flex items-center justify-center shadow-xs">
-                        ১
+                        {formatDigits(1)}
                       </span>
                       <h2 className="text-sm font-black text-slate-900 tracking-wide">
-                        {isEngineer ? 'প্রাথমিক ও পেশাগত তথ্য' : 'প্রাথমিক তথ্য'}
+                        {isEngineer ? t('parties.step1EngineerTitle') : t('parties.step1BasicTitle')}
                       </h2>
                     </div>
 
                     <div className={cn("grid grid-cols-1 gap-3 text-xs font-bold text-slate-700", (isCustomer || isEngineer) ? "md:grid-cols-3" : "md:grid-cols-2")}>
                       <div className="space-y-1">
                         <Label className="text-xs font-bold text-slate-700">
-                          {isEngineer ? 'ইঞ্জিনিয়ারের পুরো নাম' : isCustomer ? 'গ্রাহকের নাম' : 'কোম্পানি / প্রতিনিধির নাম'} <span className="text-rose-500">*</span>
+                          {isEngineer ? t('parties.nameLabelEngineer') : isCustomer ? t('parties.nameLabelCustomer') : t('parties.nameLabelSupplier')} <span className="text-rose-500">*</span>
                         </Label>
                         <Input
                           required
@@ -1807,7 +1870,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                       {(isCustomer || isEngineer) && (
                         <div className="space-y-1">
                           <Label className="text-xs font-bold text-slate-700">
-                            {isEngineer ? 'ফার্ম / কনস্ট্রাকশন কোম্পানি / অফিসের নাম' : 'ব্যবসা / প্রতিষ্ঠানের নাম'} <span className="text-xs font-normal text-slate-400">(ঐচ্ছিক)</span>
+                            {isEngineer ? t('parties.businessLabelEngineer') : t('parties.businessLabelCustomer')} <span className="text-xs font-normal text-slate-400">{t('parties.optionalTag')}</span>
                           </Label>
                           <Input
                             value={formData.businessName}
@@ -1820,7 +1883,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
                       <div className="space-y-1">
                         <Label className="text-xs font-bold text-slate-700">
-                          {isEngineer ? 'পদবী / ক্যাটাগরি' : isCustomer ? 'গ্রাহকের ধরন (ঐচ্ছিক)' : 'সরবরাহের ধরন / ক্যাটাগরি (ঐচ্ছিক)'}
+                          {isEngineer ? t('parties.typeLabelEngineer') : isCustomer ? t('parties.typeLabelCustomer') : t('parties.typeLabelSupplier')}
                         </Label>
                         <Select
                           value={formData.customerType}
@@ -1829,32 +1892,32 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           }
                         >
                           <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 font-bold">
-                            <SelectValue placeholder="" />
+                            <SelectValue>{getPartyTypeLabel(formData.customerType)}</SelectValue>
                           </SelectTrigger>
                           <SelectContent className="font-bengali text-xs">
                             {isEngineer ? (
                               <>
-                                <SelectItem value="সিভিল ইঞ্জিনিয়ার">📐 সিভিল ইঞ্জিনিয়ার</SelectItem>
-                                <SelectItem value="স্ট্রাকচারাল ইঞ্জিনিয়ার">🏛️ স্ট্রাকচারাল ইঞ্জিনিয়ার</SelectItem>
-                                <SelectItem value="ডিপ্লোমা ইঞ্জিনিয়ার">🏗️ ডিপ্লোমা ইঞ্জিনিয়ার</SelectItem>
-                                <SelectItem value="আর্কিটেক্ট">🎨 আর্কিটেক্ট / স্থপতি</SelectItem>
-                                <SelectItem value="কনসালটেন্ট">💼 কনসালটেন্ট</SelectItem>
-                                <SelectItem value="সাইট সুপারভাইজার">👷‍♂️ সাইট সুপারভাইজার</SelectItem>
-                                <SelectItem value="কন্ট্রাকটর">🛠️ ঠিকাদার / হেড মিস্ত্রি</SelectItem>
+                                <SelectItem value="সিভিল ইঞ্জিনিয়ার">📐 {t('parties.roleCivilEngineer')}</SelectItem>
+                                <SelectItem value="স্ট্রাকচারাল ইঞ্জিনিয়ার">🏛️ {t('parties.roleStructuralEngineer')}</SelectItem>
+                                <SelectItem value="ডিপ্লোমা ইঞ্জিনিয়ার">🏗️ {t('parties.roleDiplomaEngineer')}</SelectItem>
+                                <SelectItem value="আর্কিটেক্ট">🎨 {t('parties.roleArchitect')}</SelectItem>
+                                <SelectItem value="কনসালটেন্ট">💼 {t('parties.roleConsultant')}</SelectItem>
+                                <SelectItem value="সাইট সুপারভাইজার">👷‍♂️ {t('parties.roleSiteSupervisor')}</SelectItem>
+                                <SelectItem value="কন্ট্রাকটর">🛠️ {t('parties.roleContractorMaster')}</SelectItem>
                               </>
                             ) : isCustomer ? (
                               <>
-                                <SelectItem value="খুচরা গ্রাহক">খুচরা গ্রাহক</SelectItem>
-                                <SelectItem value="পাইকারি গ্রাহক">পাইকারি গ্রাহক</SelectItem>
-                                <SelectItem value="কন্ট্রাকটর">কন্ট্রাকটর / ডেভেলপার</SelectItem>
+                                <SelectItem value="খুচরা গ্রাহক">{t('parties.typeRetailCustomer')}</SelectItem>
+                                <SelectItem value="পাইকারি গ্রাহক">{t('parties.typeWholesaleCustomer')}</SelectItem>
+                                <SelectItem value="কন্ট্রাকটর">{t('parties.typeContractorDev')}</SelectItem>
                               </>
                             ) : (
                               <>
-                                <SelectItem value="সাধারণ সরবরাহকারী">📦 সাধারণ সরবরাহকারী (General)</SelectItem>
-                                <SelectItem value="পাইকারি সরবরাহকারী">🏬 পাইকারি সরবরাহকারী (Wholesale)</SelectItem>
-                                <SelectItem value="কোম্পানি ডিলার">🏢 কোম্পানি ডিলার / পরিবেশক</SelectItem>
-                                <SelectItem value="রড ও সিমেন্ট">🧱 রড ও নির্মাণ সামগ্রী সরবরাহকারী</SelectItem>
-                                <SelectItem value="অন্যান্য">✨ অন্যান্য</SelectItem>
+                                <SelectItem value="সাধারণ সরবরাহকারী">📦 {t('parties.suppGeneral')}</SelectItem>
+                                <SelectItem value="পাইকারি সরবরাহকারী">🏬 {t('parties.suppWholesale')}</SelectItem>
+                                <SelectItem value="কোম্পানি ডিলার">🏢 {t('parties.suppCompanyDistributor')}</SelectItem>
+                                <SelectItem value="রড ও সিমেন্ট">🧱 {t('parties.suppRodCementSupplier')}</SelectItem>
+                                <SelectItem value="অন্যান্য">✨ {t('parties.suppOther')}</SelectItem>
                               </>
                             )}
                           </SelectContent>
@@ -1866,14 +1929,14 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
                           <Label className="text-xs font-bold text-slate-700">
-                            মোবাইল নম্বর <span className="text-rose-500">*</span>
+                            {t('parties.mobileNumberLabel')} <span className="text-rose-500">*</span>
                           </Label>
                           <button
                             type="button"
-                            onClick={() => setFormData((prev) => ({ ...prev, altPhone: prev.altPhone ? '' : '01' }))}
+                            onClick={() => setFormData((prev) => ({ ...prev, altPhone: prev.altPhone ? '' : formatDigits('01') }))}
                             className="text-[11px] font-bold text-orange-600 hover:underline flex items-center gap-1"
                           >
-                            + অতিরিক্ত নম্বর
+                            {t('parties.addExtraPhoneBtn')}
                           </button>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1884,10 +1947,10 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               value={formData.phone}
                               maxLength={11}
                               onChange={(e) => {
-                                const val = toBnDigits(e.target.value).replace(/[^০-৯]/g, '').slice(0, 11);
-                                setFormData({ ...formData, phone: val });
+                                const digits = toEnglishDigits(e.target.value).replace(/[^0-9]/g, '').slice(0, 11);
+                                setFormData({ ...formData, phone: formatDigits(digits) });
                               }}
-                              placeholder="০১৭১..."
+                              placeholder={t('parties.phonePlaceholder')}
                               className="rounded-xl h-10 bg-white border-slate-200 pr-9 font-bold font-bengali text-sm tracking-wide"
                             />
                           </div>
@@ -1898,10 +1961,10 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                 value={formData.altPhone}
                                 maxLength={11}
                                 onChange={(e) => {
-                                  const val = toBnDigits(e.target.value).replace(/[^০-৯]/g, '').slice(0, 11);
-                                  setFormData({ ...formData, altPhone: val });
+                                  const digits = toEnglishDigits(e.target.value).replace(/[^0-9]/g, '').slice(0, 11);
+                                  setFormData({ ...formData, altPhone: formatDigits(digits) });
                                 }}
-                                placeholder="০১৭১..."
+                                placeholder={t('parties.phonePlaceholder')}
                                 className="rounded-xl h-10 bg-white border-slate-200 pr-9 font-bold font-bengali text-sm tracking-wide"
                               />
                             </div>
@@ -1910,7 +1973,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                       </div>
 
                       <div className="space-y-1">
-                        <Label className="text-xs font-bold text-slate-700">ইমেইল ঠিকানা (ঐচ্ছিক)</Label>
+                        <Label className="text-xs font-bold text-slate-700">{t('parties.emailOptionalLabel')}</Label>
                         <div className="relative">
                           <Mail className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                           <Input
@@ -1925,21 +1988,21 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                     </div>
                   </div>
 
-                  {/* STEP 2: ❷ ঠিকানা ও প্রজেক্ট তথ্য */}
+                  {/* STEP 2 */}
                   <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                     <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                       <span className="w-6 h-6 rounded-full bg-orange-500 text-white font-black text-xs flex items-center justify-center shadow-xs">
-                        ২
+                        {formatDigits(2)}
                       </span>
                       <h2 className="text-sm font-black text-slate-900 tracking-wide">
-                        {isEngineer ? 'ঠিকানা ও চলমান সাইট / প্রজেক্টের তথ্য' : 'ঠিকানা ও অবস্থান তথ্য (ঐচ্ছিক)'}
+                        {isEngineer ? t('parties.step2EngineerTitle') : t('parties.step2AddressTitle')}
                       </h2>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-bold text-slate-700">
                       <div className="space-y-1">
                         <Label className="text-xs font-bold text-slate-700">
-                          দেশ
+                          {t('parties.countryLabel')}
                         </Label>
                         <Select
                           value={formData.country}
@@ -1948,18 +2011,20 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           }
                         >
                           <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 font-bold">
-                            <SelectValue />
+                            <SelectValue>
+                              {formData.country === 'আন্তর্জাতিক' ? t('parties.countryInternational') : t('parties.countryBangladesh')}
+                            </SelectValue>
                           </SelectTrigger>
                           <SelectContent className="font-bengali text-xs">
-                            <SelectItem value="বাংলাদেশ">বাংলাদেশ</SelectItem>
-                            <SelectItem value="আন্তর্জাতিক">আন্তর্জাতিক</SelectItem>
+                            <SelectItem value="বাংলাদেশ">{t('parties.countryBangladesh')}</SelectItem>
+                            <SelectItem value="আন্তর্জাতিক">{t('parties.countryInternational')}</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
 
                       <div className="space-y-1">
                         <Label className="text-xs font-bold text-slate-700">
-                          বিভাগ
+                          {t('parties.divisionLabel')}
                         </Label>
                         <Select
                           value={formData.division}
@@ -1980,12 +2045,14 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           }}
                         >
                           <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 font-bold">
-                            <SelectValue placeholder="বিভাগ নির্বাচন করুন" />
+                            <SelectValue>
+                              {formData.division ? getBdLocationLabel(formData.division, lang) : t('parties.selectDivisionPlaceholder')}
+                            </SelectValue>
                           </SelectTrigger>
                           <SelectContent className="font-bengali text-xs">
                             {bdLocationData.map((d) => (
                               <SelectItem key={d.name} value={d.name}>
-                                {d.name}
+                                {getBdLocationLabel(d.name, lang)}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -1993,7 +2060,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                       </div>
 
                       <div className="space-y-1">
-                        <Label className="text-xs font-bold text-slate-700">জেলা</Label>
+                        <Label className="text-xs font-bold text-slate-700">{t('parties.districtLabel')}</Label>
                         <Select
                           value={formData.district}
                           onValueChange={(val: string | null) => {
@@ -2008,12 +2075,14 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           }}
                         >
                           <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 font-bold">
-                            <SelectValue placeholder="জেলা নির্বাচন করুন" />
+                            <SelectValue>
+                              {formData.district ? getBdLocationLabel(formData.district, lang) : t('parties.selectDistrictPlaceholder')}
+                            </SelectValue>
                           </SelectTrigger>
                           <SelectContent className="font-bengali text-xs">
                             {availableDistricts.map((dst) => (
                               <SelectItem key={dst.name} value={dst.name}>
-                                {dst.name}
+                                {getBdLocationLabel(dst.name, lang)}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -2023,18 +2092,20 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs font-bold text-slate-700">
                       <div className="space-y-1">
-                        <Label className="text-xs font-bold text-slate-700">উপজেলা / থানা</Label>
+                        <Label className="text-xs font-bold text-slate-700">{t('parties.thanaLabel')}</Label>
                         <Select
                           value={formData.thana}
                           onValueChange={(val: string | null) => setFormData({ ...formData, thana: val || '' })}
                         >
                           <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 font-bold">
-                            <SelectValue placeholder="থানা নির্বাচন করুন" />
+                            <SelectValue>
+                              {formData.thana ? getBdLocationLabel(formData.thana, lang) : t('parties.selectThanaPlaceholder')}
+                            </SelectValue>
                           </SelectTrigger>
                           <SelectContent className="font-bengali text-xs">
                             {availableThanas.map((th) => (
                               <SelectItem key={th} value={th}>
-                                {th}
+                                {getBdLocationLabel(th, lang)}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -2043,7 +2114,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
                       <div className="md:col-span-2 space-y-1">
                         <Label className="text-xs font-bold text-slate-700">
-                          {isEngineer ? 'বিস্তারিত চেম্বার / অফিসের ঠিকানা' : 'বিস্তারিত ঠিকানা (বিল্ডিং / রোড / এলাকা)'}
+                          {isEngineer ? t('parties.engineerAddressLabel') : t('parties.detailedAddressLabel')}
                         </Label>
                         <Input
                           value={formData.address}
@@ -2054,7 +2125,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                       </div>
 
                       <div className="space-y-1">
-                        <Label className="text-xs font-bold text-slate-700">পোস্ট কোড</Label>
+                        <Label className="text-xs font-bold text-slate-700">{t('parties.postcodeLabel')}</Label>
                         <Input
                           value={formData.postcode}
                           onChange={(e) => setFormData({ ...formData, postcode: e.target.value })}
@@ -2065,44 +2136,44 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                     </div>
                   </div>
 
-                  {/* STEP 3: ❸ আর্থিক পলিসি, কমিশন ও পরিচয়পত্র */}
+                  {/* STEP 3 */}
                   <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                     <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                       <span className="w-6 h-6 rounded-md bg-blue-600 text-white font-black text-xs flex items-center justify-center shadow-xs">
-                        ৩
+                        {formatDigits(3)}
                       </span>
                       <h2 className="text-sm font-black text-slate-900 tracking-wide">
-                        {isEngineer ? 'কমিশন পলিসি, আইডি ও হিসাবের শর্তাবলী' : 'আর্থিক পলিসি ও পরিচয়পত্র'}
+                        {isEngineer ? t('parties.step3EngineerTitle') : t('parties.step3FinancialTitle')}
                       </h2>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-bold text-slate-700">
                       <div className="space-y-1">
-                        <Label className="text-xs font-bold text-slate-700">পরিচয়পত্রের ধরন</Label>
+                        <Label className="text-xs font-bold text-slate-700">{t('parties.idTypeLabel')}</Label>
                         <Select
                           value={formData.idType}
                           onValueChange={(val: string | null) => setFormData({ ...formData, idType: val || (isEngineer ? 'IEB মেম্বারশিপ' : 'জাতীয় পরিচয়পত্র') })}
                         >
                           <SelectTrigger className="rounded-xl h-10 bg-white border-slate-200 font-bold">
-                            <SelectValue />
+                            <SelectValue>{getIdTypeLabel(formData.idType)}</SelectValue>
                           </SelectTrigger>
                           <SelectContent className="font-bengali text-xs">
                             {isEngineer ? (
                               <>
-                                <SelectItem value="IEB মেম্বারশিপ">IEB মেম্বারশিপ কার্ড</SelectItem>
-                                <SelectItem value="রাজউক লাইসেন্স">রাজউক লাইসেন্স</SelectItem>
-                                <SelectItem value="জাতীয় পরিচয়পত্র">জাতীয় পরিচয়পত্র (এনআইডি)</SelectItem>
-                                <SelectItem value="ট্রেড লাইসেন্স">ট্রেড লাইসেন্স</SelectItem>
-                                <SelectItem value="পাসপোর্ট">পাসপোর্ট</SelectItem>
-                                <SelectItem value="অন্যান্য">অন্যান্য পরিচয়পত্র</SelectItem>
+                                <SelectItem value="IEB মেম্বারশিপ">{t('parties.idIeb')}</SelectItem>
+                                <SelectItem value="রাজউক লাইসেন্স">{t('parties.idRajuk')}</SelectItem>
+                                <SelectItem value="জাতীয় পরিচয়পত্র">{t('parties.idNid')}</SelectItem>
+                                <SelectItem value="ট্রেড লাইসেন্স">{t('parties.idTradeLicense')}</SelectItem>
+                                <SelectItem value="পাসপোর্ট">{t('parties.idPassport')}</SelectItem>
+                                <SelectItem value="অন্যান্য">{t('parties.idOther')}</SelectItem>
                               </>
                             ) : (
                               <>
-                                <SelectItem value="জাতীয় পরিচয়পত্র">জাতীয় পরিচয়পত্র (এনআইডি)</SelectItem>
-                                <SelectItem value="ট্রেড লাইসেন্স">ট্রেড লাইসেন্স</SelectItem>
-                                <SelectItem value="পাসপোর্ট">পাসপোর্ট</SelectItem>
-                                <SelectItem value="জন্ম নিবন্ধন">জন্ম নিবন্ধন</SelectItem>
-                                <SelectItem value="অন্যান্য">অন্যান্য পরিচয়পত্র</SelectItem>
+                                <SelectItem value="জাতীয় পরিচয়পত্র">{t('parties.idNid')}</SelectItem>
+                                <SelectItem value="ট্রেড লাইসেন্স">{t('parties.idTradeLicense')}</SelectItem>
+                                <SelectItem value="পাসপোর্ট">{t('parties.idPassport')}</SelectItem>
+                                <SelectItem value="জন্ম নিবন্ধন">{t('parties.idBirthCert')}</SelectItem>
+                                <SelectItem value="অন্যান্য">{t('parties.idOther')}</SelectItem>
                               </>
                             )}
                           </SelectContent>
@@ -2111,7 +2182,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
                       <div className="space-y-1">
                         <Label className="text-xs font-bold text-slate-700">
-                          {isEngineer ? 'মেম্বারশিপ / লাইসেন্স / এনআইডি নম্বর' : 'পরিচয়পত্র / লাইসেন্স নম্বর'}
+                          {isEngineer ? t('parties.engineerIdNumberLabel') : t('parties.idNumberLabel')}
                         </Label>
                         <Input
                           value={formData.nid}
@@ -2122,7 +2193,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                       </div>
 
                       <div className="space-y-1">
-                        <Label className="text-xs font-bold text-slate-700">ই-টিন (টিন) নম্বর</Label>
+                        <Label className="text-xs font-bold text-slate-700">{t('parties.etinLabel')}</Label>
                         <Input
                           value={formData.tinNumber}
                           onChange={(e) => setFormData({ ...formData, tinNumber: e.target.value })}
@@ -2136,7 +2207,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
                           <Label className="text-xs font-bold text-slate-700">
-                            {isEngineer ? 'প্রারম্ভিক কমিশন (৳)' : 'প্রারম্ভিক ব্যালেন্স (৳)'}
+                            {isEngineer ? t('parties.openingCommissionLabel') : t('parties.openingBalanceLabel')}
                           </Label>
                           {!isEngineer && (
                             <div className="flex items-center gap-2 text-[10px] font-bold">
@@ -2148,7 +2219,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                   onChange={() => setFormData({ ...formData, openingBalanceType: 'due' })} 
                                   className="accent-rose-600" 
                                 />
-                                <span className={formData.openingBalanceType === 'due' ? 'text-rose-600 font-black' : 'text-slate-400'}>বকেয়া</span>
+                                <span className={formData.openingBalanceType === 'due' ? 'text-rose-600 font-black' : 'text-slate-400'}>{t('parties.dueRadio')}</span>
                               </label>
                               <label className="flex items-center gap-1 cursor-pointer">
                                 <input 
@@ -2158,7 +2229,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                                   onChange={() => setFormData({ ...formData, openingBalanceType: 'advance' })} 
                                   className="accent-emerald-600" 
                                 />
-                                <span className={formData.openingBalanceType === 'advance' ? 'text-emerald-600 font-black' : 'text-slate-400'}>অগ্রিম</span>
+                                <span className={formData.openingBalanceType === 'advance' ? 'text-emerald-600 font-black' : 'text-slate-400'}>{t('parties.advanceRadio')}</span>
                               </label>
                             </div>
                           )}
@@ -2170,7 +2241,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           onChange={(e) =>
                             setFormData({ ...formData, openingBalance: e.target.value })
                           }
-                          placeholder="০.০০"
+                          placeholder={formatDigits('0.00')}
                           className={cn(
                             "rounded-xl h-10 bg-white border-slate-200 font-black transition-colors",
                             formData.openingBalanceType === 'advance' ? "text-emerald-600 focus:border-emerald-500" : "text-rose-600 focus:border-rose-500"
@@ -2180,7 +2251,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
                       <div className="space-y-1">
                         <Label className="text-xs font-bold text-slate-700">
-                          {isEngineer ? 'সর্বোচ্চ পাওনা লিমিট (৳)' : 'বাকি বা ঋণের সীমা (৳)'}
+                          {isEngineer ? t('parties.maxPayableLimitLabel') : t('parties.creditLimitLabel')}
                         </Label>
                         <Input
                           type="text"
@@ -2196,7 +2267,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
                       <div className="space-y-1">
                         <Label className="text-xs font-bold text-slate-700">
-                          {isEngineer ? 'রেফারেল কমিশন হার (%)' : 'স্পেশাল কমিশন / ছাড় (%)'}
+                          {isEngineer ? t('parties.referralCommissionLabel') : t('parties.specialDiscountLabel')}
                         </Label>
                         <Input
                           type="text"
@@ -2210,9 +2281,9 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                         />
                       </div>
 
-                      {/* Pure Bengali Date Selector */}
+                      {/* Date Selector */}
                       <div className="space-y-1">
-                        <Label className="text-xs font-bold text-slate-700">যুক্ত হওয়ার তারিখ</Label>
+                        <Label className="text-xs font-bold text-slate-700">{t('parties.joinedDateLabel')}</Label>
                         <BengaliDatePicker
                           value={formData.joinedDate}
                           onChange={(val) => setFormData({ ...formData, joinedDate: val })}
@@ -2230,9 +2301,9 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                             👷‍♂️
                           </div>
                           <div>
-                            <h4 className="text-xs font-black text-orange-950">পণ্যভিত্তিক বিক্রয় কমিশন রেট (রড ও সিমেন্ট)</h4>
+                            <h4 className="text-xs font-black text-orange-950">{t('parties.engCommBoxTitle')}</h4>
                             <p className="text-[11px] text-orange-700 font-semibold">
-                              চালান/ইনভয়েস তৈরির সময় কাস্টমার যত কেজি রড বা যত বস্তা সিমেন্ট নিবে, সেই পরিমাণের উপর স্বয়ংক্রিয়ভাবে কমিশন হিসাব হবে।
+                              {t('parties.engCommBoxDesc')}
                             </p>
                           </div>
                         </div>
@@ -2241,8 +2312,8 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                           {/* Rod Commission (Per KG) */}
                           <div className="space-y-1.5 bg-white p-3.5 rounded-xl border border-orange-200/80 shadow-2xs">
                             <Label className="text-xs font-black text-slate-800 flex items-center justify-between">
-                              <span>রড কমিশন রেট <span className="text-orange-600 font-bold">(প্রতি কেজি)</span></span>
-                              <span className="text-[10px] bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded font-bold">৳ / কেজি</span>
+                              <span>{t('parties.rodCommRateLabel')} <span className="text-orange-600 font-bold">{t('parties.perKgParen')}</span></span>
+                              <span className="text-[10px] bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded font-bold">{t('parties.tkPerKg')}</span>
                             </Label>
                             <div className="relative">
                               <Input
@@ -2256,15 +2327,15 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-black text-xs">৳</span>
                             </div>
                             <p className="text-[10px] text-slate-500 font-medium">
-                              ১ টন রড বিক্রি হলে কমিশন হবে: <strong className="text-orange-700 font-bold font-mono">৳ {(Number(toEnglishDigits(formData.rodCommissionRate) || 0) * 1000).toLocaleString('en-IN')}</strong>
+                              {t('parties.rodCommPreview')} <strong className="text-orange-700 font-bold font-mono">৳ {fmtNum(Number(toEnglishDigits(formData.rodCommissionRate) || 0) * 1000)}</strong>
                             </p>
                           </div>
 
                           {/* Cement Commission (Per Bag) */}
                           <div className="space-y-1.5 bg-white p-3.5 rounded-xl border border-orange-200/80 shadow-2xs">
                             <Label className="text-xs font-black text-slate-800 flex items-center justify-between">
-                              <span>সিমেন্ট কমিশন রেট <span className="text-orange-600 font-bold">(প্রতি বস্তা)</span></span>
-                              <span className="text-[10px] bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded font-bold">৳ / বস্তা</span>
+                              <span>{t('parties.cementCommRateLabel')} <span className="text-orange-600 font-bold">{t('parties.perBagParen')}</span></span>
+                              <span className="text-[10px] bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded font-bold">{t('parties.tkPerBag')}</span>
                             </Label>
                             <div className="relative">
                               <Input
@@ -2278,7 +2349,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-black text-xs">৳</span>
                             </div>
                             <p className="text-[10px] text-slate-500 font-medium">
-                              ১০০ বস্তা সিমেন্ট বিক্রি হলে কমিশন হবে: <strong className="text-orange-700 font-bold font-mono">৳ {(Number(formData.cementCommissionRate || 0) * 100).toLocaleString('en-IN')}</strong>
+                              {t('parties.cementCommPreview')} <strong className="text-orange-700 font-bold font-mono">৳ {fmtNum(Number(toEnglishDigits(formData.cementCommissionRate) || 0) * 100)}</strong>
                             </p>
                           </div>
                         </div>
@@ -2287,7 +2358,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
                     <div className="space-y-1 pt-1">
                       <Label className="text-xs font-bold text-slate-700">
-                        {isEngineer ? 'চলমান সাইট / প্রজেক্ট বা চুক্তির বিশেষ নোট' : 'বিশেষ মন্তব্য / নোট'}
+                        {isEngineer ? t('parties.engineerNoteLabel') : t('parties.specialNoteLabel')}
                       </Label>
                       <Input
                         value={formData.note}
@@ -2304,14 +2375,14 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   {/* CARD 1: LOGO / PHOTO UPLOAD */}
                   <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3 text-center">
                     <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-left">
-                      {isEngineer ? 'ইঞ্জিনিয়ারের ছবি' : isCustomer ? 'গ্রাহকের ছবি / লোগো' : 'কোম্পানির লোগো / ছবি'}
+                      {isEngineer ? t('parties.photoTitleEngineer') : isCustomer ? t('parties.photoTitleCustomer') : t('parties.photoTitleSupplier')}
                     </h2>
 
                     <div className="flex flex-col items-center gap-2.5">
                       <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-slate-50 border-2 border-blue-200 flex items-center justify-center shadow-inner group">
                         {formData.photoUrl ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
-                          <img src={formData.photoUrl} alt="লোগো / ছবি" className="w-full h-full object-cover" />
+                          <img src={formData.photoUrl} alt={t('parties.photoAlt')} className="w-full h-full object-cover" />
                         ) : isEngineer ? (
                           <Users className="w-9 h-9 text-blue-400" />
                         ) : isCustomer ? (
@@ -2323,13 +2394,13 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
                       <div className="space-y-1.5 w-full">
                         <p className="text-[10px] text-slate-400 font-bold leading-tight">
-                          {isEngineer ? 'প্রোফাইল ছবি আপলোড করুন' : 'ছবি বা লোগো আপলোড করুন'}
+                          {isEngineer ? t('parties.uploadProfilePhotoHint') : t('parties.uploadPhotoLogoHint')}
                           <br />
-                          <span className="text-[9px] text-slate-400 font-semibold">জেপিজি বা পিএনজি (সর্বোচ্চ ২ মেগাবাইট)</span>
+                          <span className="text-[9px] text-slate-400 font-semibold">{t('parties.photoFormatHint')}</span>
                         </p>
 
                         <label className="cursor-pointer w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors">
-                          <Camera className="w-3.5 h-3.5" /> {formData.photoUrl ? 'ছবি পরিবর্তন করুন' : 'ছবি আপলোড করুন'}
+                          <Camera className="w-3.5 h-3.5" /> {formData.photoUrl ? t('parties.changePhotoBtn') : t('parties.uploadPhotoBtn')}
                           <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
                         </label>
 
@@ -2340,7 +2411,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                               onClick={() => setFormData((prev) => ({ ...prev, photoUrl: '' }))}
                               className="text-[11px] text-rose-600 font-bold hover:underline"
                             >
-                              ছবি মুছুন
+                              {t('parties.removePhotoBtn')}
                             </button>
                           </div>
                         )}
@@ -2350,31 +2421,33 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
 
                   {/* CARD 2: QUICK INFO */}
                   <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3 text-xs font-bold text-slate-700">
-                    <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">দ্রুত তথ্য</h2>
+                    <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('parties.quickInfoTitle')}</h2>
 
                     <div className="space-y-2.5 pt-0.5 text-[11px]">
                       <div className="flex justify-between items-center">
                         <span className="text-slate-500 font-semibold">
-                          {isEngineer ? 'ইঞ্জিনিয়ার আইডি' : isCustomer ? 'গ্রাহক আইডি' : 'কোম্পানি আইডি'}
+                          {isEngineer ? t('parties.idLabelEngineer') : isCustomer ? t('parties.idLabelCustomer') : t('parties.idLabelSupplier')}
                         </span>
                         <span className="font-mono bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-[10px] font-bold">
-                          {isEngineer ? (editing ? `ইঞ্জি-${toBnDigits(editing.id)}` : 'স্বয়ংক্রিয় তৈরি') : isCustomer ? (editing ? `গ্রাহক-${toBnDigits(editing.id)}` : 'স্বয়ংক্রিয় তৈরি') : (editing ? `সরবরাহকারী-${toBnDigits(editing.id)}` : 'স্বয়ংক্রিয় তৈরি')}
+                          {editing
+                            ? `${isEngineer ? t('parties.idPrefixEngineer') : isCustomer ? t('parties.idPrefixCustomer') : t('parties.idPrefixSupplier')}-${formatDigits(editing.id)}`
+                            : t('parties.autoGenerated')}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-center">
-                        <span className="text-slate-500 font-semibold">স্ট্যাটাস</span>
+                        <span className="text-slate-500 font-semibold">{t('parties.statusLabel')}</span>
                         <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                          সক্রিয়
+                          {t('parties.activeBadge')}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-center">
                         <span className="text-slate-500 font-semibold">
-                          {isEngineer ? 'পদবী' : isCustomer ? 'গ্রাহকের ধরন' : 'সরবরাহের ধরন'}
+                          {isEngineer ? t('parties.typeShortEngineer') : isCustomer ? t('parties.typeShortCustomer') : t('parties.typeShortSupplier')}
                         </span>
                         <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                          {formData.customerType || (isEngineer ? 'সিভিল ইঞ্জিনিয়ার' : isCustomer ? 'খুচরা গ্রাহক' : 'রড')}
+                          {getPartyTypeLabel(formData.customerType || (isEngineer ? 'সিভিল ইঞ্জিনিয়ার' : isCustomer ? 'খুচরা গ্রাহক' : 'রড'))}
                         </span>
                       </div>
                     </div>
@@ -2387,7 +2460,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                 <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                   <Lightbulb className="w-4 h-4 text-blue-600 flex-shrink-0" />
                   <span>
-                    💡 {isEngineer ? 'ইঞ্জিনিয়ারের তথ্য সংরক্ষণের পূর্বে সঠিকতা যাচাই করে নিন।' : isCustomer ? 'গ্রাহকের তথ্য সংরক্ষণের পূর্বে সঠিকতা যাচাই করে নিন।' : 'কোম্পানির তথ্য সংরক্ষণের পূর্বে যাচাই করে নিন।'}
+                    {isEngineer ? t('parties.verifyTipEngineer') : isCustomer ? t('parties.verifyTipCustomer') : t('parties.verifyTipSupplier')}
                   </span>
                 </div>
 
@@ -2398,7 +2471,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                     onClick={() => { setIsAddOpen(false); resetForm(); }}
                     className="rounded-xl h-11 px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50 cursor-pointer"
                   >
-                    বাতিল করুন
+                    {t('parties.cancelBtn')}
                   </Button>
 
                   <Button
@@ -2406,7 +2479,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                     className="bg-blue-600 hover:bg-blue-700 text-white font-black px-6 h-11 rounded-xl shadow-md shadow-blue-600/20 active:scale-95 transition-all text-sm cursor-pointer"
                   >
                     <Save className="w-4 h-4 mr-2 inline" />
-                    {isEngineer ? 'ইঞ্জিনিয়ার সংরক্ষণ করুন' : isCustomer ? 'গ্রাহকের তথ্য সংরক্ষণ করুন' : 'সরবরাহকারী সংরক্ষণ করুন'}
+                    {isEngineer ? t('parties.saveEngineerBtn') : isCustomer ? t('parties.saveCustomerBtn') : t('parties.saveSupplierBtn')}
                   </Button>
                 </div>
               </div>

@@ -1,5 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { formatDigits } from "./bengaliUtils";
+import { translateDomainValue, type AppLanguage } from "./i18n";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -21,11 +23,11 @@ export function formatBnCurrency(amount: number | string): string {
   return `৳ ${num.toLocaleString('bn-BD')}`;
 }
 
-export function formatDualStock(stock: number, unit: string, category?: string) {
+export function formatDualStock(stock: number, unit: string, category?: string, lang: AppLanguage = 'bn') {
   const isWeightBased = category === 'রড' || unit === 'কেজি' || unit === 'টন';
 
   if (!isWeightBased) {
-    return { main: `${toBnNum(stock)} ${unit}`, sub: null };
+    return { main: `${formatDigits(stock, lang)} ${translateDomainValue(unit, lang)}`, sub: null };
   }
 
   let totalKg = 0;
@@ -40,10 +42,12 @@ export function formatDualStock(stock: number, unit: string, category?: string) 
   }
 
   const tonsFormatted = Number.isInteger(totalTons) ? totalTons.toString() : totalTons.toFixed(3).replace(/\.?0+$/, '');
+  const tonUnit = translateDomainValue('টন', lang);
+  const kgUnit = translateDomainValue('কেজি', lang);
 
   return {
-    main: `${toBnNum(tonsFormatted)} টন`,
-    sub: `(${toBnNum(totalKg)} কেজি)`,
+    main: `${formatDigits(tonsFormatted, lang)} ${tonUnit}`,
+    sub: `(${formatDigits(totalKg, lang)} ${kgUnit})`,
     totalKg,
     totalTons
   };

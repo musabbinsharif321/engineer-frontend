@@ -4,12 +4,14 @@ import React, { useState } from 'react';
 import { format } from 'date-fns';
 import { 
   Printer, User, CreditCard, FileText, 
-  CheckCircle2, ArrowDownRight, ArrowUpRight, Wallet, Landmark
+  Wallet
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { toBengaliDigits, numberToBengaliWords } from '@/lib/bengaliUtils';
+import { formatDigits, numberToWords } from '@/lib/bengaliUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
 import { printElement } from '@/lib/printUtils';
+import { useLanguage } from '@/lib/languageContext';
+import { translate, translateDomainValue, type TranslationKey, type TranslationParams } from '@/lib/i18n';
 
 export interface PaymentVoucherMemoProps {
   voucher: {
@@ -58,15 +60,22 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
   showPrintButton = true
 }) => {
   const { shopName, settings: globalSettings } = useShopSettings();
+  const { t, effectivePrintLang } = useLanguage();
+  const pLang = effectivePrintLang;
+  const pt = (key: TranslationKey, params?: TranslationParams) => translate(pLang, key, params);
+  const ptd = (val: string) => translateDomainValue(val, pLang);
+  const pDig = (val: string | number) => formatDigits(val, pLang);
+  const pCur = (val: number) => pDig(val.toLocaleString('en-IN', { minimumFractionDigits: 2 }));
+
   const handleTriggerPrint = () => {
-    printElement('printable-memo-wrapper');
+    printElement('printable-memo-wrapper', pLang);
   };
 
   const [shop] = useState(() => {
     const defaultShop = {
       name: '',
       proprietor: '',
-      tagline: 'পাইকারী ও খুচরা বিক্রয় কেন্দ্র',
+      tagline: '',
       address: '',
       phone: '',
       email: '',
@@ -141,7 +150,7 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
   const addMoneyCategory = meta.addMoneyCategory || 
                            (rawNoteStr.match(/\[টাকা যোগ - ([^\]]+)\]/)?.[1]) || 
                            (voucher.partyName && voucher.partyName !== 'কাস্টমার' && voucher.partyName !== 'সরবরাহকারী' && voucher.partyName !== 'দোকান ক্যাশ / মূলধন' ? voucher.partyName : '') || 
-                           'ক্যাশে জমা';
+                           pt('printMemos.addMoneyCategoryDefault');
 
   const isLoanIn = meta.isLoanIn === true || 
                    voucher.category === 'লোন গ্রহণ' || 
@@ -150,9 +159,28 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
 
   const isIncome = (rawType === 'income' || rawType === 'payment_in' || isLoanIn) && !isAddMoney;
   const isExpense = (rawType === 'expense' || rawType === 'payment_out') && !isAddMoney && !isLoanIn;
-  
-  const voucherTitle = isLoanIn ? 'লোন গ্রহণ রশিদ / ভাউচার' : isAddMoney ? 'টাকা যোগের রশিদ' : isIncome ? 'টাকা জমার রশিদ' : isExpense ? 'পেমেন্ট প্রদান ভাউচার' : 'লেনদেন ভাউচার';
-  const voucherSubtitle = isLoanIn ? '(সরবরাহকারী ঋণ গ্রহণ রশিদ)' : isAddMoney ? '(টাকা যোগ রশিদ)' : isIncome ? '(টাকা জমার রশিদ)' : isExpense ? '(পেমেন্ট প্রদান ভাউচার)' : '(লেনদেন ভাউচার)';
+
+  const voucherTitleKey: TranslationKey = isLoanIn
+    ? 'printMemos.voucherTitleLoanIn'
+    : isAddMoney
+      ? 'printMemos.voucherTitleAddMoney'
+      : isIncome
+        ? 'printMemos.voucherTitleIncome'
+        : isExpense
+          ? 'printMemos.voucherTitleExpense'
+          : 'printMemos.voucherTitleGeneric';
+
+  const voucherTitleUi = t(voucherTitleKey);
+  const voucherTitle = pt(voucherTitleKey);
+  const voucherSubtitle = isLoanIn
+    ? pt('printMemos.voucherSubLoanIn')
+    : isAddMoney
+      ? pt('printMemos.voucherSubAddMoney')
+      : isIncome
+        ? pt('printMemos.voucherSubIncome')
+        : isExpense
+          ? pt('printMemos.voucherSubExpense')
+          : pt('printMemos.voucherSubGeneric');
   
   const amount = Number(voucher.amount || 0);
   const discountAmount = Number(voucher.discountAmount || 0);
@@ -168,10 +196,20 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
   const pm = (voucher.paymentMethod || meta.paymentMethodName || 'Cash').toLowerCase();
   const isBank = pm.includes('bank') || pm.includes('ব্যাংক');
   const isCheque = pm.includes('check') || pm.includes('cheque') || pm.includes('চেক');
-  const paymentMethodLabel = isBank ? '🏦 ব্যাংক ডিপোজিট' : isCheque ? '📄 চেক' : '💵 নগদ';
+  const paymentMethodLabel = isBank
+    ? pt('printMemos.payMethodBankDeposit')
+    : isCheque
+      ? pt('printMemos.payMethodCheque')
+      : pt('printMemos.payMethodCash');
 
-  const partyLabel = isLoanIn ? 'ঋণ প্রদানকারী (সরবরাহকারী)' : isIncome ? 'জমা প্রদানকারীর নাম (গ্রাহক)' : isExpense ? 'প্রাপকের নাম (সরবরাহকারী)' : 'পার্টির নাম';
-  const operatorName = voucher.operatorName || 'ক্যাশিয়ার';
+  const partyLabel = isLoanIn
+    ? pt('printMemos.partyLabelLoanIn')
+    : isIncome
+      ? pt('printMemos.partyLabelIncome')
+      : isExpense
+        ? pt('printMemos.partyLabelExpense')
+        : pt('printMemos.partyLabelGeneric');
+  const operatorName = voucher.operatorName || pt('printMemos.operatorCashier');
 
   // Clean JSON metadata from description or notes
   const cleanNoteText = (str?: string) => {
@@ -196,7 +234,9 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
   };
 
   const userCustomNote = cleanNoteText(voucher.description || (voucher as any).notes);
-  const tableDescription = isAddMoney ? `টাকা যোগ — ${addMoneyCategory}` : (userCustomNote || (isIncome ? 'বিক্রয় বাবদ প্রাপ্তি' : 'সরবরাহকারী বিল পরিশোধ'));
+  const tableDescription = isAddMoney
+    ? pt('printMemos.addMoneyTableDesc', { category: ptd(addMoneyCategory) })
+    : (userCustomNote || (isIncome ? pt('printMemos.defaultIncomeDesc') : pt('printMemos.defaultExpenseDesc')));
   const footerNote = userCustomNote || (isAddMoney ? (rawNoteStr.includes('[টাকা যোগ') ? rawNoteStr.replace(/\[টাকা যোগ - [^\]]+\]\s*/, '') : '') : '');
 
   // Format Date & Time
@@ -204,9 +244,9 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
   const d = rawDate?.toDate ? rawDate.toDate() : (rawDate ? new Date(rawDate) : new Date());
   let dateStr = '';
   try {
-    dateStr = toBengaliDigits(format(d, 'dd/MM/yyyy'));
+    dateStr = pDig(format(d, 'dd/MM/yyyy'));
   } catch {
-    dateStr = toBengaliDigits(format(new Date(), 'dd/MM/yyyy'));
+    dateStr = pDig(format(new Date(), 'dd/MM/yyyy'));
   }
 
   return (
@@ -216,7 +256,7 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-white p-3 px-3.5 sm:px-6 rounded-t-2xl print:hidden shadow-md">
           <div className="flex items-center gap-2 text-xs font-bold">
             <FileText className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{voucherTitle} প্রিভিউ (A4 প্রিন্ট কপি)</span>
+            <span>{t('printMemos.voucherPreviewHeader', { title: voucherTitleUi })}</span>
           </div>
           <button
             type="button"
@@ -224,7 +264,7 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
             className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-5 py-2 rounded-xl flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer border border-emerald-500"
           >
             <Printer className="w-4 h-4 text-white" />
-            <span>রশিদ প্রিন্ট করুন</span>
+            <span>{t('printMemos.printReceiptBtn')}</span>
           </button>
         </div>
       )}
@@ -253,7 +293,7 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
                 {propShopInfo?.name || shopName}
               </h1>
               <p className={cn("text-[11px] font-bold", isAddMoney ? "text-blue-700" : isIncome ? "text-emerald-700" : "text-rose-700")}>
-                {shop.tagline}
+                {shop.tagline || pt('printMemos.wholesaleRetailCenter')}
               </p>
               {(propShopInfo?.address || globalSettings.address || shop.address) && (
                 <p className="pt-0.5 text-[11px] leading-tight">
@@ -262,7 +302,7 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
               )}
               {(propShopInfo?.phone || globalSettings.phone || shop.phone) && (
                 <p className="text-[11px]">
-                  📞 {toBengaliDigits(propShopInfo?.phone || globalSettings.phone || shop.phone)}
+                  📞 {pDig(propShopInfo?.phone || globalSettings.phone || shop.phone)}
                 </p>
               )}
             </div>
@@ -282,20 +322,20 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
           <div className="col-span-4 text-right">
             <div className="border border-slate-400 rounded-lg p-2.5 bg-white text-xs font-bold text-slate-800 space-y-1 inline-block text-left w-full max-w-[240px]">
               <div className="flex justify-between items-center">
-                <span className="text-slate-700">ভাউচার নম্বর</span>
-                <span>: <span className="font-mono font-black">{toBengaliDigits(voucherNo)}</span></span>
+                <span className="text-slate-700">{pt('printMemos.voucherNumberLabel')}</span>
+                <span>: <span className="font-mono font-black">{pDig(voucherNo)}</span></span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-700">তারিখ</span>
+                <span className="text-slate-700">{pt('printMemos.dateLabel')}</span>
                 <span>: <span className="font-mono">{dateStr}</span></span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-700">লেনদেনের ধরন</span>
-                <span>: <span className={cn("font-bold", isAddMoney ? "text-blue-700" : isIncome ? "text-emerald-700" : "text-rose-700")}>{isAddMoney ? 'টাকা যোগ' : (voucher.category || (isIncome ? 'পেমেন্ট গ্রহণ' : 'পেমেন্ট প্রদান'))}</span></span>
+                <span className="text-slate-700">{pt('printMemos.txnTypeLabel')}</span>
+                <span>: <span className={cn("font-bold", isAddMoney ? "text-blue-700" : isIncome ? "text-emerald-700" : "text-rose-700")}>{isAddMoney ? pt('printMemos.txnTypeAddMoney') : (voucher.category ? ptd(voucher.category) : (isIncome ? pt('printMemos.txnTypePaymentIn') : pt('printMemos.txnTypePaymentOut')))}</span></span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-700">স্ট্যাটাস</span>
-                <span>: <span className="font-bold text-emerald-700">সম্পন্ন</span></span>
+                <span className="text-slate-700">{pt('printMemos.statusLabel')}</span>
+                <span>: <span className="font-bold text-emerald-700">{pt('printMemos.statusCompleted')}</span></span>
               </div>
             </div>
           </div>
@@ -310,24 +350,24 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
             <div className="border border-slate-300 rounded-lg p-2.5 bg-white space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-bold pb-1 border-b border-slate-200 text-blue-700">
                 <Wallet className="w-3.5 h-3.5" />
-                <span>টাকা যোগের খাত ও বিবরণ</span>
+                <span>{pt('printMemos.addMoneyBoxTitle')}</span>
               </div>
               
               <div className="space-y-1 font-medium text-slate-800">
                 <div className="flex">
-                  <span className="w-28 shrink-0 font-bold text-slate-900">জমার খাত</span>
+                  <span className="w-28 shrink-0 font-bold text-slate-900">{pt('printMemos.depositCategoryLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
-                  <span className="font-bold text-blue-800">{addMoneyCategory}</span>
+                  <span className="font-bold text-blue-800">{ptd(addMoneyCategory)}</span>
                 </div>
                 <div className="flex">
-                  <span className="w-28 shrink-0 text-slate-700">উৎস</span>
+                  <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.sourceLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
-                  <span className="font-bold text-slate-900">অভ্যন্তরীণ ক্যাশ / মূলধন / ব্যাংক ডিপোজিট</span>
+                  <span className="font-bold text-slate-900">{pt('printMemos.internalCashSource')}</span>
                 </div>
                 <div className="flex">
-                  <span className="w-28 shrink-0 text-slate-700">ভাউচার আইডি</span>
+                  <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.voucherIdLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
-                  <span className="font-mono font-bold text-slate-900">{toBengaliDigits(voucherNo)}</span>
+                  <span className="font-mono font-bold text-slate-900">{pDig(voucherNo)}</span>
                 </div>
               </div>
             </div>
@@ -341,34 +381,34 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
               
               <div className="space-y-1 font-medium text-slate-800">
                 <div className="flex">
-                  <span className="w-28 shrink-0 font-bold text-slate-900">নাম</span>
+                  <span className="w-28 shrink-0 font-bold text-slate-900">{pt('printMemos.nameLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
                   <span className="font-bold text-slate-900">
                     {(voucher.partyName && voucher.partyName !== 'কাস্টমার' && voucher.partyName !== 'সরবরাহকারী') 
                       ? voucher.partyName 
-                      : (voucher.customerName || (voucher.invoiceNo && voucher.invoiceNo !== '—' ? `ইনভয়েস ${voucher.invoiceNo} কাস্টমার` : 'সাধারণ পার্টি'))}
+                      : (voucher.customerName || (voucher.invoiceNo && voucher.invoiceNo !== '—' ? pt('printMemos.invoiceCustomerFallback', { invoiceNo: voucher.invoiceNo }) : pt('printMemos.generalPartyFallback')))}
                   </span>
                 </div>
                 {voucher.businessName && (
                   <div className="flex">
-                    <span className="w-28 shrink-0 text-slate-700">কোম্পানি</span>
+                    <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.companyShortLabel')}</span>
                     <span className="shrink-0 px-1">:</span>
                     <span className="font-bold text-blue-700">{voucher.businessName}</span>
                   </div>
                 )}
                 <div className="flex">
-                  <span className="w-28 shrink-0 text-slate-700">মোবাইল নম্বর</span>
+                  <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.mobileNoLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
-                  <span className="font-mono">{voucher.partyPhone ? toBengaliDigits(voucher.partyPhone) : '—'}</span>
+                  <span className="font-mono">{voucher.partyPhone ? pDig(voucher.partyPhone) : '—'}</span>
                 </div>
                 <div className="flex">
-                  <span className="w-28 shrink-0 text-slate-700">ঠিকানা</span>
+                  <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.addressLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
                   <span className="leading-tight">{voucher.partyAddress || '—'}</span>
                 </div>
                 {(voucher.siteName || meta.siteName) && (
                   <div className="flex">
-                    <span className="w-28 shrink-0 text-slate-700">সাইট</span>
+                    <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.siteLabel')}</span>
                     <span className="shrink-0 px-1">:</span>
                     <span className="font-bold text-blue-900">📍 {voucher.siteName || meta.siteName}</span>
                   </div>
@@ -381,42 +421,42 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
           <div className="border border-slate-300 rounded-lg p-2.5 bg-white space-y-1.5">
             <div className={cn("flex items-center gap-1.5 text-xs font-bold pb-1 border-b border-slate-200", isAddMoney ? "text-blue-700" : isIncome ? "text-emerald-700" : "text-rose-700")}>
               <CreditCard className="w-3.5 h-3.5" />
-              <span>পেমেন্ট ও ব্যাংক তথ্য</span>
+              <span>{pt('printMemos.paymentBankInfoTitle')}</span>
             </div>
             
             <div className="space-y-1 font-medium text-slate-800">
               <div className="flex justify-between items-center">
-                <span className="text-slate-700">পেমেন্ট মাধ্যম</span>
+                <span className="text-slate-700">{pt('printMemos.paymentMethodLabel')}</span>
                 <span className="font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                   {paymentMethodLabel}
                 </span>
               </div>
               {voucher.bankName && (
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-700">ব্যাংকের নাম</span>
+                  <span className="text-slate-700">{pt('printMemos.bankNameLabel')}</span>
                   <span className="font-bold font-mono text-slate-900">{voucher.bankName}</span>
                 </div>
               )}
               {voucher.accountNo && (
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-700">অ্যাকাউন্ট নম্বর</span>
-                  <span className="font-mono font-bold">{toBengaliDigits(voucher.accountNo)}</span>
+                  <span className="text-slate-700">{pt('printMemos.accountNoLabel')}</span>
+                  <span className="font-mono font-bold">{pDig(voucher.accountNo)}</span>
                 </div>
               )}
               {voucher.chequeNo && (
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-700">চেক নম্বর</span>
-                  <span className="font-mono font-bold">{toBengaliDigits(voucher.chequeNo)}</span>
+                  <span className="text-slate-700">{pt('printMemos.chequeNoLabel')}</span>
+                  <span className="font-mono font-bold">{pDig(voucher.chequeNo)}</span>
                 </div>
               )}
               {voucher.transactionRef && (
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-700">লেনদেন রেফারেন্স আইডি</span>
-                  <span className="font-mono font-bold">{toBengaliDigits(voucher.transactionRef)}</span>
+                  <span className="text-slate-700">{pt('printMemos.txnRefIdLabel')}</span>
+                  <span className="font-mono font-bold">{pDig(voucher.transactionRef)}</span>
                 </div>
               )}
               <div className="flex justify-between items-center">
-                <span className="text-slate-700">রেকর্ডকারী</span>
+                <span className="text-slate-700">{pt('printMemos.recordedByLabel')}</span>
                 <span className="font-bold text-slate-900">{operatorName}</span>
               </div>
             </div>
@@ -429,21 +469,21 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
           <table className="w-full text-xs border-collapse border border-slate-400">
             <thead>
               <tr className={cn("font-bold border border-slate-400 text-slate-900 text-center", isAddMoney ? "bg-blue-50" : isIncome ? "bg-emerald-50" : "bg-rose-50")}>
-                <th className="border border-slate-400 py-2 px-2 w-[10%]">ক্রমিক</th>
-                <th className="border border-slate-400 py-2 px-3 text-left w-[55%]">বিবরণ / লেনদেনের খাত</th>
-                <th className="border border-slate-400 py-2 px-3 w-[15%]">পেমেন্ট মাধ্যম</th>
-                <th className="border border-slate-400 py-2 px-3 text-right w-[20%]">পরিমাণ (৳)</th>
+                <th className="border border-slate-400 py-2 px-2 w-[10%]">{pt('printMemos.colSl')}</th>
+                <th className="border border-slate-400 py-2 px-3 text-left w-[55%]">{pt('printMemos.colDescHead')}</th>
+                <th className="border border-slate-400 py-2 px-3 w-[15%]">{pt('printMemos.paymentMethodLabel')}</th>
+                <th className="border border-slate-400 py-2 px-3 text-right w-[20%]">{pt('printMemos.colAmountTaka')}</th>
               </tr>
             </thead>
             <tbody>
               <tr className="text-slate-900 font-medium">
-                <td className="border border-slate-300 py-3 px-2 text-center font-mono font-bold">০১</td>
+                <td className="border border-slate-300 py-3 px-2 text-center font-mono font-bold">{pDig('01')}</td>
                 <td className="border border-slate-300 py-3 px-3">
                   <p className="font-bold text-slate-900">{tableDescription || '—'}</p>
                 </td>
                 <td className="border border-slate-300 py-3 px-3 text-center font-bold">{paymentMethodLabel}</td>
                 <td className="border border-slate-300 py-3 px-3 text-right font-mono font-black text-sm">
-                  ৳ {toBengaliDigits(amount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                  ৳ {pCur(amount)}
                 </td>
               </tr>
             </tbody>
@@ -455,13 +495,13 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
           
           <div className="col-span-7 space-y-3">
             <div className="p-3 bg-slate-50 rounded-lg border border-slate-300 space-y-1">
-              <p className="font-bold text-xs text-slate-700">মোট পরিমাণের কথা:</p>
+              <p className="font-bold text-xs text-slate-700">{pt('printMemos.totalAmountInWords')}</p>
               <p className="font-black text-sm text-slate-900">
-                {numberToBengaliWords(amount).replace(/ টাকা মাত্র$/, '')} টাকা মাত্র।
+                {numberToWords(amount, pLang)}{pLang === 'bn' ? '।' : '.'}
               </p>
             </div>
             <div className="p-2.5 bg-white rounded-lg border border-slate-200 text-xs">
-              <span className="font-bold text-slate-700 block mb-0.5">নোট / মন্তব্য:</span>
+              <span className="font-bold text-slate-700 block mb-0.5">{pt('printMemos.noteRemarksColon')}</span>
               <p className="text-slate-600 italic">
                 {footerNote || '—'}
               </p>
@@ -471,24 +511,24 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
           <div className="col-span-5">
             <div className="border border-slate-400 font-bold text-xs divide-y divide-slate-300 bg-white">
               <div className={cn("flex justify-between items-center p-2 px-2.5 text-xs font-black", isAddMoney ? "bg-blue-50 text-blue-950" : isIncome ? "bg-emerald-50 text-emerald-950" : "bg-rose-50 text-rose-950")}>
-                <span>{isAddMoney ? 'মোট যোগকৃত অর্থ' : isIncome ? 'আজকের প্রাপ্ত জমা' : 'আজকের প্রদত্ত পরিশোধ'}</span>
-                <span className="font-mono text-base">৳ {toBengaliDigits(amount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                <span>{isAddMoney ? pt('printMemos.totalAddedMoney') : isIncome ? pt('printMemos.todayReceivedDeposit') : pt('printMemos.todayPaidPayment')}</span>
+                <span className="font-mono text-base">৳ {pCur(amount)}</span>
               </div>
               {!isAddMoney && discountAmount > 0 && (
                 <div className="flex justify-between items-center p-1.5 px-2.5 text-amber-700">
-                  <span>বিশেষ ছাড়</span>
-                  <span className="font-mono">৳ {toBengaliDigits(discountAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                  <span>{pt('printMemos.specialDiscountShort')}</span>
+                  <span className="font-mono">৳ {pCur(discountAmount)}</span>
                 </div>
               )}
               {!isAddMoney && previousBalance > 0 && (
                 <>
                   <div className="flex justify-between items-center p-1.5 px-2.5 text-slate-700">
-                    <span>পূর্বের মোট বকেয়া</span>
-                    <span className="font-mono">৳ {toBengaliDigits(previousBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                    <span>{pt('printMemos.previousTotalDue')}</span>
+                    <span className="font-mono">৳ {pCur(previousBalance)}</span>
                   </div>
                   <div className="flex justify-between items-center p-2 px-2.5 text-xs bg-slate-100 font-black text-slate-900">
-                    <span>অবশিষ্ট বকেয়া / দেনা</span>
-                    <span className="font-mono text-sm">৳ {toBengaliDigits(Math.max(0, remainingBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                    <span>{pt('printMemos.remainingDuePayable')}</span>
+                    <span className="font-mono text-sm">৳ {pCur(Math.max(0, remainingBalance))}</span>
                   </div>
                 </>
               )}
@@ -503,20 +543,20 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
           
           <div>
             <div className="w-32 mx-auto border-b border-slate-400 mb-1.5" />
-            <p className="font-bold text-slate-900 font-bengali">{isAddMoney ? 'জমা প্রদানকারীর স্বাক্ষর' : 'গ্রহীতা / ক্লায়েন্ট স্বাক্ষর'}</p>
-            <p className="text-[10px] text-slate-500 font-semibold">{isAddMoney ? '(জমা প্রদানকারী সই)' : '(গ্রাহক / সাপ্লায়ার সই)'}</p>
+            <p className="font-bold text-slate-900 font-bengali">{isAddMoney ? pt('printMemos.sigDepositor') : pt('printMemos.sigReceiverClient')}</p>
+            <p className="text-[10px] text-slate-500 font-semibold">{isAddMoney ? pt('printMemos.sigDepositorSub') : pt('printMemos.sigCustomerSupplierSub')}</p>
           </div>
 
           <div>
             <div className="w-32 mx-auto border-b border-dashed border-slate-400 mb-1.5" />
             <p className="font-bold text-slate-800 font-bengali">{operatorName}</p>
-            <p className="text-[10px] text-slate-500 font-semibold">(ক্যাশিয়ার / প্রস্তুতকারী)</p>
+            <p className="text-[10px] text-slate-500 font-semibold">{pt('printMemos.sigCashierSub')}</p>
           </div>
 
           <div>
             <div className="w-32 mx-auto border-b border-slate-400 mb-1.5" />
-            <p className="font-bold text-slate-900 font-bengali">ব্যবস্থাপকের স্বাক্ষর</p>
-            <p className="text-[10px] text-slate-500 font-semibold">(অনুমোদিত স্বাক্ষর)</p>
+            <p className="font-bold text-slate-900 font-bengali">{pt('printMemos.sigManager')}</p>
+            <p className="text-[10px] text-slate-500 font-semibold">{pt('printMemos.sigAuthorizedSub')}</p>
           </div>
 
         </div>
@@ -538,16 +578,16 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
               <rect x="5" y="23" width="4" height="4" fill="#000" />
             </svg>
             <div>
-              <p className="font-bengali font-bold text-slate-600 text-[9.5px]">অফিসিয়াল পেমেন্ট ভাউচার কপি</p>
-              <p className="text-[9px] text-slate-400 font-medium">কম্পিউটারাইজড রিসিট সংগৃহীত</p>
+              <p className="font-bengali font-bold text-slate-600 text-[9.5px]">{pt('printMemos.officialVoucherCopy')}</p>
+              <p className="text-[9px] text-slate-400 font-medium">{pt('printMemos.computerizedReceiptNote')}</p>
             </div>
           </div>
 
           {/* Center Software Branding */}
           <div className="text-center text-[9px] text-slate-400 space-y-0.5">
-            <p className="text-slate-500">সফটওয়্যার পরিচালনায়: <strong className="font-semibold text-slate-600">{shop.softwareCompany || 'Hasanah Tech Solution'}</strong></p>
+            <p className="text-slate-500">{pt('printMemos.poweredBy')} <strong className="font-semibold text-slate-600">{shop.softwareCompany || 'Hasanah Tech Solution'}</strong></p>
             <p className="text-slate-400 font-mono text-[8.5px]">
-              <span>হটলাইন: <strong className="font-semibold text-slate-600">{toBengaliDigits(shop.softwarePhone || '01349345353')}</strong></span>
+              <span>{pt('printMemos.hotline')} <strong className="font-semibold text-slate-600">{pDig(shop.softwarePhone || '01349345353')}</strong></span>
               {shop.softwareWebsite && <span> • {shop.softwareWebsite}</span>}
             </p>
           </div>
@@ -558,7 +598,7 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
               ||||| | |||| ||| |||||
             </div>
             <p className="text-[9px] font-mono text-slate-600 font-bold mt-0.5">
-              {toBengaliDigits(voucherNo)}
+              {pDig(voucherNo)}
             </p>
           </div>
 

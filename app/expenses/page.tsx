@@ -20,11 +20,16 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { format, isToday, isSameMonth, isSameYear } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import { toBengaliDigits } from '@/lib/bengaliUtils';
 import { BengaliDatePicker } from '@/components/ui/BengaliDatePicker';
 import { useAuth } from '@/lib/authContext';
+import { useLanguage } from '@/lib/languageContext';
+import {
+  DEFAULT_EXPENSE_CATEGORY,
+  DEFAULT_FIRST_EXPENSE_CATEGORY,
+  STANDARD_EXPENSE_CATEGORY_KEYS,
+} from '@/lib/i18n/domainMap';
 
 export interface ExpenseItem {
   id: string;
@@ -36,7 +41,7 @@ export interface ExpenseItem {
   vendor?: string;
   billNo?: string;
   accountNo?: string;
-  status: 'পরিশোধিত' | 'বকেয়া';
+  status: 'paid' | 'due';
   paymentMethod?: 'Cash' | 'Bank';
   bankId?: string;
   note?: string;
@@ -52,23 +57,27 @@ interface Bank {
 }
 
 // Category Definition Helper
-const defaultCategories = [
-  { id: 'all', name: 'সব খরচ', icon: Wallet, color: 'bg-emerald-50 text-emerald-700' },
-  { id: 'বিদ্যুৎ বিল', name: 'বিদ্যুৎ বিল', icon: Zap, color: 'bg-amber-500 text-white' },
-  { id: 'পানি বিল', name: 'পানি বিল', icon: Droplets, color: 'bg-blue-500 text-white' },
-  { id: 'ইন্টারনেট বিল', name: 'ইন্টারনেট বিল', icon: Wifi, color: 'bg-purple-500 text-white' },
-  { id: 'মোবাইল বিল', name: 'মোবাইল বিল', icon: Smartphone, color: 'bg-pink-500 text-white' },
-  { id: 'দোকান ভাড়া', name: 'দোকান ভাড়া', icon: Home, color: 'bg-rose-500 text-white' },
-  { id: 'কর্মচারী বেতন', name: 'কর্মচারী বেতন', icon: Users, color: 'bg-indigo-500 text-white' },
-  { id: 'পরিবহন খরচ', name: 'পরিবহন খরচ', icon: Truck, color: 'bg-teal-500 text-white' },
-  { id: 'মেরামত খরচ', name: 'মেরামত খরচ', icon: Wrench, color: 'bg-orange-500 text-white' },
-  { id: 'চা/নাস্তা আপ্যায়ন', name: 'চা/নাস্তা আপ্যায়ন', icon: Coffee, color: 'bg-yellow-600 text-white' },
-  { id: 'সাধারণ খরচ', name: 'সাধারণ খরচ', icon: Layers, color: 'bg-slate-600 text-white' },
-  { id: 'অন্যান্য খরচ', name: 'অন্যান্য খরচ', icon: Layers, color: 'bg-slate-700 text-white' },
+const defaultCategories: Array<{ id: string; name: string; icon: any; color: string }> = [
+  { id: 'all', name: STANDARD_EXPENSE_CATEGORY_KEYS.all, icon: Wallet, color: 'bg-emerald-50 text-emerald-700' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.electricity, name: STANDARD_EXPENSE_CATEGORY_KEYS.electricity, icon: Zap, color: 'bg-amber-500 text-white' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.water, name: STANDARD_EXPENSE_CATEGORY_KEYS.water, icon: Droplets, color: 'bg-blue-500 text-white' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.internet, name: STANDARD_EXPENSE_CATEGORY_KEYS.internet, icon: Wifi, color: 'bg-purple-500 text-white' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.mobile, name: STANDARD_EXPENSE_CATEGORY_KEYS.mobile, icon: Smartphone, color: 'bg-pink-500 text-white' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.shopRent, name: STANDARD_EXPENSE_CATEGORY_KEYS.shopRent, icon: Home, color: 'bg-rose-500 text-white' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.staffSalary, name: STANDARD_EXPENSE_CATEGORY_KEYS.staffSalary, icon: Users, color: 'bg-indigo-500 text-white' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.transport, name: STANDARD_EXPENSE_CATEGORY_KEYS.transport, icon: Truck, color: 'bg-teal-500 text-white' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.repair, name: STANDARD_EXPENSE_CATEGORY_KEYS.repair, icon: Wrench, color: 'bg-orange-500 text-white' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.refreshment, name: STANDARD_EXPENSE_CATEGORY_KEYS.refreshment, icon: Coffee, color: 'bg-yellow-600 text-white' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.general, name: STANDARD_EXPENSE_CATEGORY_KEYS.general, icon: Layers, color: 'bg-slate-600 text-white' },
+  { id: STANDARD_EXPENSE_CATEGORY_KEYS.other, name: STANDARD_EXPENSE_CATEGORY_KEYS.other, icon: Layers, color: 'bg-slate-700 text-white' },
 ];
 
 export default function ExpensePage() {
   const { canModifyData } = useAuth();
+  const { isBn, t, td, formatDigits } = useLanguage();
+  const fmtNum = useCallback((n: number) => formatDigits(n.toLocaleString(isBn ? 'bn-BD' : 'en-US')), [formatDigits, isBn]);
+  const dateLocale = isBn ? bn : enUS;
+  const fontClass = isBn ? 'font-bengali' : 'font-sans';
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [banks, setBanks] = useState<Bank[]>([]);
   const [dbCategories, setDbCategories] = useState<{ id: number | string; name: string }[]>([]);
@@ -159,10 +168,10 @@ export default function ExpensePage() {
   }, []);
 
   const [newExpense, setNewExpense] = useState({
-    category: 'বিদ্যুৎ বিল',
+    category: DEFAULT_FIRST_EXPENSE_CATEGORY as string,
     amount: 0,
     date: format(new Date(), 'yyyy-MM-dd'),
-    status: 'পরিশোধিত' as 'পরিশোধিত' | 'বকেয়া',
+    status: 'paid' as 'paid' | 'due',
     paymentMethod: 'Cash' as 'Cash' | 'Bank',
     bankId: '',
     notes: '',
@@ -171,10 +180,10 @@ export default function ExpensePage() {
   const handleOpenCreateExpense = () => {
     setEditingExpenseId(null);
     setNewExpense({
-      category: allCategories[0]?.name || 'বিদ্যুৎ বিল',
+      category: allCategories[0]?.name || DEFAULT_FIRST_EXPENSE_CATEGORY,
       amount: 0,
       date: format(new Date(), 'yyyy-MM-dd'),
-      status: 'পরিশোধিত',
+      status: 'paid',
       paymentMethod: 'Cash',
       bankId: banks[0]?.id || '',
       notes: '',
@@ -185,10 +194,10 @@ export default function ExpensePage() {
   const handleEditExpense = (exp: ExpenseItem) => {
     setEditingExpenseId(exp.id);
     setNewExpense({
-      category: exp.category || exp.title || 'সাধারণ খরচ',
+      category: exp.category || exp.title || DEFAULT_EXPENSE_CATEGORY,
       amount: exp.amount || 0,
       date: exp.date || format(new Date(), 'yyyy-MM-dd'),
-      status: exp.status || 'পরিশোধিত',
+      status: exp.status || 'paid',
       paymentMethod: exp.paymentMethod || 'Cash',
       bankId: exp.bankId || banks[0]?.id || '',
       notes: exp.note || '',
@@ -207,12 +216,12 @@ export default function ExpensePage() {
       const safeList = Array.isArray(list) ? list : [];
       setExpenses(safeList.map(e => ({
         id: String(e.id),
-        title: e.title || e.category_name || 'সাধারণ খরচ',
-        category: e.category_name || e.title || 'সাধারণ খরচ',
+        title: e.title || e.category_name || DEFAULT_EXPENSE_CATEGORY,
+        category: e.category_name || e.title || DEFAULT_EXPENSE_CATEGORY,
         amount: Number(e.amount || 0),
         date: e.date || new Date().toISOString().split('T')[0],
         vendor: e.reference_no || '',
-        status: 'পরিশোধিত',
+        status: 'paid' as const,
         paymentMethod: e.payment_method === 'bank' ? 'Bank' : 'Cash',
         bankId: e.bank_account ? String(e.bank_account) : '',
         note: e.notes || '',
@@ -247,12 +256,12 @@ export default function ExpensePage() {
       const safeList = Array.isArray(list) ? list : [];
       setExpenses(safeList.map(e => ({
         id: String(e.id),
-        title: e.title || e.category_name || 'সাধারণ খরচ',
-        category: e.category_name || e.title || 'সাধারণ খরচ',
+        title: e.title || e.category_name || DEFAULT_EXPENSE_CATEGORY,
+        category: e.category_name || e.title || DEFAULT_EXPENSE_CATEGORY,
         amount: Number(e.amount || 0),
         date: e.date || new Date().toISOString().split('T')[0],
         vendor: e.reference_no || '',
-        status: 'পরিশোধিত',
+        status: 'paid' as const,
         paymentMethod: e.payment_method === 'bank' ? 'Bank' : 'Cash',
         bankId: e.bank_account ? String(e.bank_account) : '',
         note: e.notes || '',
@@ -289,12 +298,12 @@ export default function ExpensePage() {
       setNewExpense(prev => ({ ...prev, category: created.name }));
       setNewCategoryInput('');
       setIsAddCategoryOpen(false);
-      toast.success(`'${name}' ক্যাটাগরি সফলভাবে তৈরি করা হয়েছে`);
+      toast.success(t('expenses.toastCategoryCreated', { name }));
     } catch (err: any) {
       setNewExpense(prev => ({ ...prev, category: name }));
       setIsAddCategoryOpen(false);
       setNewCategoryInput('');
-      toast.success(`'${name}' ক্যাটাগরি নির্বাচন করা হয়েছে`);
+      toast.success(t('expenses.toastCategorySelected', { name }));
     }
   };
 
@@ -302,7 +311,7 @@ export default function ExpensePage() {
     e.preventDefault();
     const finalCategory = (newExpense.category || '').trim();
     if (!finalCategory || newExpense.amount <= 0) {
-      toast.error('খরচের ক্যাটাগরি ও সঠিক টাকার পরিমাণ প্রদান করুন');
+      toast.error(t('expenses.toastValidationError'));
       return;
     }
 
@@ -311,7 +320,7 @@ export default function ExpensePage() {
       const isBank = newExpense.paymentMethod === 'Bank';
       if (isBank) {
         let availBank = stats.totalBank || 0;
-        let bankTitle = 'ব্যাংক';
+        let bankTitle = t('expenses.methodBankShort');
         if (newExpense.bankId) {
           const selectedBankObj = banks.find(b => String(b.id) === String(newExpense.bankId));
           if (selectedBankObj) {
@@ -320,13 +329,20 @@ export default function ExpensePage() {
           }
         }
         if (newExpense.amount > availBank) {
-          toast.error(`পর্যাপ্ত ব্যাংক ব্যালেন্স নেই! (নির্বাচিত ${bankTitle} একাউন্ট ব্যালেন্স: ৳ ${availBank.toLocaleString('bn-BD')}, খরচ দিতে চাচ্ছেন: ৳ ${newExpense.amount.toLocaleString('bn-BD')})। পর্যাপ্ত ব্যালেন্স না থাকলে খরচ যোগ করা যাবে না।`);
+          toast.error(t('expenses.toastInsufficientBank', {
+            bank: bankTitle,
+            avail: fmtNum(availBank),
+            amount: fmtNum(newExpense.amount),
+          }));
           return;
         }
       } else {
         const availCash = stats.totalCash || 0;
         if (newExpense.amount > availCash) {
-          toast.error(`পর্যাপ্ত নগদ ক্যাশ ব্যালেন্স নেই! (বর্তমান ক্যাশ ব্যালেন্স: ৳ ${availCash.toLocaleString('bn-BD')}, খরচ দিতে চাচ্ছেন: ৳ ${newExpense.amount.toLocaleString('bn-BD')})। ক্যাশে পর্যাপ্ত ব্যালেন্স না থাকলে খরচ যোগ করা যাবে না।`);
+          toast.error(t('expenses.toastInsufficientCash', {
+            avail: fmtNum(availCash),
+            amount: fmtNum(newExpense.amount),
+          }));
           return;
         }
       }
@@ -347,10 +363,10 @@ export default function ExpensePage() {
 
       if (editingExpenseId) {
         await api.expenses.update(editingExpenseId, payload);
-        toast.success('খরচ সফলভাবে আপডেট করা হয়েছে');
+        toast.success(t('expenses.toastUpdated'));
       } else {
         await api.expenses.create(payload);
-        toast.success('নতুন খরচ সফলভাবে সংরক্ষণ করা হয়েছে');
+        toast.success(t('expenses.toastSaved'));
       }
 
       setIsAddExpenseOpen(false);
@@ -358,7 +374,7 @@ export default function ExpensePage() {
       fetchExpensesAndBanks();
     } catch (err: any) {
       console.error(err);
-      toast.error('খরচ সংরক্ষণ করতে সমস্যা হয়েছে: ' + (err.message || err));
+      toast.error(t('expenses.toastSaveError', { error: String(err.message || err) }));
     }
   };
 
@@ -369,9 +385,11 @@ export default function ExpensePage() {
     const query = (searchQuery || search || '').trim().toLowerCase();
     const matchSearch = !query ||
       exp.title?.toLowerCase().includes(query) ||
+      td(exp.title).toLowerCase().includes(query) ||
       exp.vendor?.toLowerCase().includes(query) ||
       exp.billNo?.toLowerCase().includes(query) ||
       exp.category?.toLowerCase().includes(query) ||
+      td(exp.category).toLowerCase().includes(query) ||
       exp.note?.toLowerCase().includes(query);
     return matchCategory && matchSearch;
   });
@@ -440,20 +458,20 @@ export default function ExpensePage() {
   }).filter((c: any) => c.total > 0);
 
   // Real Due / Unpaid Expenses from Database
-  const dueExpensesList = expenses.filter(e => e.status === 'বকেয়া');
+  const dueExpensesList = expenses.filter(e => e.status === 'due');
 
   return (
     <Shell>
-      <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 font-bengali">
+      <div className={cn("space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500", fontClass)}>
         
         {/* TOP HEADER BAR */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
           <div>
             <h1 className="text-xl md:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-              খরচ ব্যবস্থাপনা
+              {t('expenses.pageTitle')}
             </h1>
             <p className="text-xs text-slate-500 font-semibold mt-1">
-              আপনার ব্যবসার সকল খরচ দেখুন, নতুন খরচ যুক্ত করুন এবং হিসাব রাখুন
+              {t('expenses.pageSubtitle')}
             </p>
           </div>
 
@@ -464,7 +482,7 @@ export default function ExpensePage() {
                 onClick={handleOpenCreateExpense}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-9 sm:h-11 px-3.5 sm:px-5 rounded-xl shadow-lg shadow-emerald-600/20 active:scale-95 transition-all text-xs cursor-pointer"
               >
-                <Plus className="w-4 h-4 mr-1" /> + নতুন খরচ যোগ করুন
+                <Plus className="w-4 h-4 mr-1" /> {t('expenses.addNewBtn')}
               </Button>
             )}
 
@@ -473,15 +491,15 @@ export default function ExpensePage() {
               onClick={() => setIsUploadReceiptOpen(true)}
               className="h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
             >
-              <Camera className="w-4 h-4 mr-1 text-blue-600" /> বিলের ছবি
+              <Camera className="w-4 h-4 mr-1 text-blue-600" /> {t('expenses.receiptPhotoBtn')}
             </Button>
 
             <Button 
               variant="outline" 
-              onClick={() => toast.info('নিয়মিত খরচের তালিকা দেখানো হচ্ছে')}
+              onClick={() => toast.info(t('expenses.recurringInfoToast'))}
               className="h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
             >
-              <RefreshCcw className="w-4 h-4 mr-1 text-indigo-600" /> নিয়মিত খরচ
+              <RefreshCcw className="w-4 h-4 mr-1 text-indigo-600" /> {t('expenses.recurringBtn')}
             </Button>
 
             <Button 
@@ -489,7 +507,7 @@ export default function ExpensePage() {
               onClick={() => window.print()}
               className="h-9 sm:h-11 px-3 sm:px-4 rounded-xl border-slate-200 text-slate-700 bg-white font-bold text-xs hover:bg-slate-50 cursor-pointer"
             >
-              <BarChart3 className="w-4 h-4 mr-1 text-slate-600" /> রিপোর্ট <ChevronDown className="w-3.5 h-3.5 ml-1" />
+              <BarChart3 className="w-4 h-4 mr-1 text-slate-600" /> {t('expenses.reportBtn')} <ChevronDown className="w-3.5 h-3.5 ml-1" />
             </Button>
           </div>
         </div>
@@ -497,64 +515,64 @@ export default function ExpensePage() {
         {/* TOP 4 STAT CARDS ROW */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
           
-          {/* CARD 1: আজকের মোট খরচ */}
+          {/* CARD 1: Today's Total Expense */}
           <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-emerald-200 transition-all">
             <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
               <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
                 <Wallet className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">আজকের মোট খরচ</p>
-                <h3 className="text-base sm:text-2xl font-black text-slate-900 mt-0.5 truncate">৳ {toBengaliDigits(todaySum.toLocaleString('bn-BD'))}</h3>
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('expenses.todayTotalLabel')}</p>
+                <h3 className="text-base sm:text-2xl font-black text-slate-900 mt-0.5 truncate">৳ {fmtNum(todaySum)}</h3>
                 <div className="hidden sm:flex items-center gap-2 mt-1">
-                  <span className="text-[11px] text-slate-500 font-semibold">মোট {toBengaliDigits(todayCount)}টি এন্ট্রি</span>
+                  <span className="text-[11px] text-slate-500 font-semibold">{t('expenses.entriesCount', { count: formatDigits(todayCount) })}</span>
                 </div>
               </div>
             </div>
           </Card>
 
-          {/* CARD 2: এই মাসের খরচ */}
+          {/* CARD 2: This Month's Expense */}
           <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-blue-200 transition-all">
             <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
               <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
                 <Calendar className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">এই মাসের খরচ</p>
-                <h3 className="text-base sm:text-2xl font-black text-blue-700 mt-0.5 truncate">৳ {toBengaliDigits(monthSum.toLocaleString('bn-BD'))}</h3>
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('expenses.monthTotalLabel')}</p>
+                <h3 className="text-base sm:text-2xl font-black text-blue-700 mt-0.5 truncate">৳ {fmtNum(monthSum)}</h3>
                 <div className="hidden sm:flex items-center gap-2 mt-1">
-                  <span className="text-[11px] text-slate-500 font-semibold">মোট {toBengaliDigits(monthCount)}টি এন্ট্রি</span>
+                  <span className="text-[11px] text-slate-500 font-semibold">{t('expenses.entriesCount', { count: formatDigits(monthCount) })}</span>
                 </div>
               </div>
             </div>
           </Card>
 
-          {/* CARD 3: এই বছরের খরচ */}
+          {/* CARD 3: This Year's Expense */}
           <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-purple-200 transition-all">
             <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
               <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold flex-shrink-0">
                 <TrendingUp className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">এই বছরের খরচ</p>
-                <h3 className="text-base sm:text-2xl font-black text-purple-700 mt-0.5 truncate">৳ {toBengaliDigits(yearSum.toLocaleString('bn-BD'))}</h3>
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('expenses.yearTotalLabel')}</p>
+                <h3 className="text-base sm:text-2xl font-black text-purple-700 mt-0.5 truncate">৳ {fmtNum(yearSum)}</h3>
                 <div className="hidden sm:flex items-center gap-2 mt-1">
-                  <span className="text-[11px] text-slate-500 font-semibold">মোট {toBengaliDigits(yearCount)}টি এন্ট্রি</span>
+                  <span className="text-[11px] text-slate-500 font-semibold">{t('expenses.entriesCount', { count: formatDigits(yearCount) })}</span>
                 </div>
               </div>
             </div>
           </Card>
 
-          {/* CARD 4: বাজেট বনাম খরচ (এই মাস) */}
+          {/* CARD 4: Budget vs Expense (This Month) */}
           <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-amber-200 transition-all">
             <div className="space-y-1.5 sm:space-y-2 min-w-0">
               <div className="flex justify-between items-center gap-1">
-                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">বাজেট (এই মাস)</p>
-                <span className="text-sm sm:text-xl font-black text-amber-500 shrink-0">{toBengaliDigits(budgetPercentage)}%</span>
+                <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('expenses.budgetThisMonth')}</p>
+                <span className="text-sm sm:text-xl font-black text-amber-500 shrink-0">{formatDigits(budgetPercentage)}%</span>
               </div>
               
               <p className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">
-                ৳ {toBengaliDigits(monthSum.toLocaleString('bn-BD'))} / ৳ {toBengaliDigits(monthlyBudget.toLocaleString('bn-BD'))}
+                ৳ {fmtNum(monthSum)} / ৳ {fmtNum(monthlyBudget)}
               </p>
 
               {/* PROGRESS BAR */}
@@ -566,7 +584,7 @@ export default function ExpensePage() {
               </div>
 
               <p className="hidden sm:block text-[11px] font-bold text-emerald-600 pt-1">
-                অবশিষ্ট বাজেট: ৳ {toBengaliDigits(remainingBudget.toLocaleString('bn-BD'))}
+                {t('expenses.remainingBudget', { amount: fmtNum(remainingBudget) })}
               </p>
             </div>
           </Card>
@@ -576,20 +594,20 @@ export default function ExpensePage() {
         {/* MAIN 3-COLUMN LAYOUT GRID */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
-          {/* COLUMN 1 (LEFT ~2.5 COLUMNS): খরচের ক্যাটাগরি */}
+          {/* COLUMN 1 (LEFT ~2.5 COLUMNS): Expense Categories */}
           <div className="lg:col-span-3 space-y-4">
             <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs p-4 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="font-black text-slate-900 text-sm flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-emerald-600" /> খরচের ক্যাটাগরি
+                  <Layers className="w-4 h-4 text-emerald-600" /> {t('expenses.categoriesTitle')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setIsAddCategoryOpen(true)}
                   className="text-emerald-600 hover:text-emerald-700 text-xs font-bold flex items-center gap-0.5 cursor-pointer"
-                  title="নতুন ক্যাটাগরি যোগ করুন"
+                  title={t('expenses.addCategoryTooltip')}
                 >
-                  <Plus className="w-3.5 h-3.5" /> যোগ
+                  <Plus className="w-3.5 h-3.5" /> {t('expenses.addShort')}
                 </button>
               </div>
 
@@ -597,7 +615,7 @@ export default function ExpensePage() {
                 {[defaultCategories[0], ...allCategories].map((cat: any) => {
                   const IconComp = cat.icon || Layers;
                   const isSelected = selectedCategory === cat.id || selectedCategory === cat.name;
-                  const count = getCategoryCount(cat.name || cat.id);
+                  const count = getCategoryCount(cat.id === 'all' ? 'all' : (cat.name || cat.id));
                   return (
                     <button
                       key={cat.id || cat.name}
@@ -615,13 +633,13 @@ export default function ExpensePage() {
                         )}>
                           <IconComp className="w-4 h-4" />
                         </div>
-                        <span>{cat.name}</span>
+                        <span>{td(cat.name)}</span>
                       </div>
 
                       <span className={cn("px-2 py-0.5 rounded-md text-[11px] font-bold",
                         isSelected ? "bg-emerald-200/60 text-emerald-900" : "bg-slate-100 text-slate-500"
                       )}>
-                        {toBengaliDigits(count)}
+                        {formatDigits(count)}
                       </span>
                     </button>
                   );
@@ -633,24 +651,24 @@ export default function ExpensePage() {
                 onClick={() => setIsAddCategoryOpen(true)}
                 className="w-full h-10 rounded-xl border-slate-200 text-slate-700 font-bold text-xs mt-2 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5 mr-1.5 text-emerald-600" /> + নতুন ক্যাটাগরি তৈরি
+                <Plus className="w-3.5 h-3.5 mr-1.5 text-emerald-600" /> {t('expenses.createNewCategoryBtn')}
               </Button>
             </Card>
           </div>
 
-          {/* COLUMN 2 (CENTER ~6 COLUMNS): খরচের টাইমলাইন */}
+          {/* COLUMN 2 (CENTER ~6 COLUMNS): Expense Timeline */}
           <div className="lg:col-span-6 space-y-4">
             <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs p-5 space-y-5">
               
               {/* TIMELINE HEADER & SEARCH CONTROLS */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <h3 className="font-black text-slate-900 text-base">খরচের টাইমলাইন</h3>
+                <h3 className="font-black text-slate-900 text-base">{t('expenses.timelineTitle')}</h3>
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <div className="relative flex-1 sm:w-48">
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <Input 
-                      placeholder="খরচ খুঁজুন..." 
+                      placeholder={t('expenses.searchPlaceholder')} 
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
                       className="rounded-xl h-9 pl-9 text-xs bg-slate-50/60 border-slate-200"
@@ -658,16 +676,16 @@ export default function ExpensePage() {
                   </div>
 
                   <Button variant="outline" className="h-9 px-3 rounded-xl border-slate-200 text-slate-600 font-bold text-xs">
-                    <Filter className="w-3.5 h-3.5 mr-1" /> ফিল্টার
+                    <Filter className="w-3.5 h-3.5 mr-1" /> {t('expenses.filterBtn')}
                   </Button>
 
-                  <Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}>
+                  <Select value={sortOrder} onValueChange={(v: string | null) => { if (v === 'asc' || v === 'desc') setSortOrder(v); }}>
                     <SelectTrigger className="h-9 w-32 rounded-xl bg-slate-50/60 border-slate-200 text-xs font-bold">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="font-bengali text-xs font-bold">
-                      <SelectItem value="desc">সর্বশেষ আগে</SelectItem>
-                      <SelectItem value="asc">পুরোনো আগে</SelectItem>
+                    <SelectContent className={cn(fontClass, "text-xs font-bold")}>
+                      <SelectItem value="desc">{t('expenses.sortNewest')}</SelectItem>
+                      <SelectItem value="asc">{t('expenses.sortOldest')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -676,11 +694,11 @@ export default function ExpensePage() {
               {/* TIMELINE EXPENSE LIST */}
               <div className="space-y-4">
                 {loading ? (
-                  <p className="text-center py-12 text-slate-400 font-bold text-sm">লোড হচ্ছে...</p>
+                  <p className="text-center py-12 text-slate-400 font-bold text-sm">{t('expenses.loading')}</p>
                 ) : filteredExpenses.length === 0 ? (
                   <div className="text-center py-12 text-slate-400 space-y-2">
                     <Wallet className="w-10 h-10 mx-auto opacity-20" />
-                    <p className="font-bold text-sm">কোনো খরচের ইতিহাস পাওয়া যায়নি</p>
+                    <p className="font-bold text-sm">{t('expenses.noHistory')}</p>
                   </div>
                 ) : (
                   paginatedExpenses.map((exp) => {
@@ -697,10 +715,10 @@ export default function ExpensePage() {
                         {/* LEFT DATE STAMP */}
                         <div className="w-20 text-center flex-shrink-0 pt-0.5">
                           <p className="text-lg font-black text-slate-900 leading-none">
-                            {toBengaliDigits(format(expDate, 'dd'))}
+                            {formatDigits(format(expDate, 'dd'))}
                           </p>
                           <p className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">
-                            {toBengaliDigits(format(expDate, 'MMM, yyyy', { locale: bn }))}
+                            {formatDigits(format(expDate, 'MMM, yyyy', { locale: dateLocale }))}
                           </p>
                         </div>
 
@@ -713,9 +731,9 @@ export default function ExpensePage() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <h4 className="font-black text-slate-900 text-sm group-hover:text-blue-600 transition-colors">{exp.title}</h4>
+                              <h4 className="font-black text-slate-900 text-sm group-hover:text-blue-600 transition-colors">{td(exp.title)}</h4>
                               <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                                <p className="text-xs text-slate-500 font-semibold">{exp.category || 'সাধারণ খরচ'}</p>
+                                <p className="text-xs text-slate-500 font-semibold">{td(exp.category || DEFAULT_EXPENSE_CATEGORY)}</p>
                                 {exp.note && (
                                   <span className="text-[11px] text-slate-600 bg-slate-100 border border-slate-200/70 px-2 py-0.5 rounded-md font-medium max-w-[280px] sm:max-w-md truncate" title={exp.note}>
                                     📝 {exp.note}
@@ -727,12 +745,12 @@ export default function ExpensePage() {
                             {/* AMOUNT & STATUS BADGE */}
                             <div className="text-right flex-shrink-0">
                               <p className="text-base font-black text-slate-900">
-                                ৳ {toBengaliDigits((exp.amount || 0).toLocaleString('bn-BD'))}
+                                ৳ {fmtNum(exp.amount || 0)}
                               </p>
                               <span className={cn("inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1",
-                                exp.status === 'পরিশোধিত' ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+                                exp.status === 'paid' ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
                               )}>
-                                {exp.status}
+                                {td(exp.status)}
                               </span>
                             </div>
                           </div>
@@ -747,7 +765,7 @@ export default function ExpensePage() {
                               "p-2 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-200/70 transition-colors cursor-pointer focus:outline-none",
                               openMenuId === exp.id && "bg-slate-200 text-slate-900"
                             )}
-                            title="অ্যাকশন মেনু"
+                            title={t('expenses.actionMenuTitle')}
                           >
                             <MoreVertical className="w-4 h-4" />
                           </button>
@@ -763,20 +781,26 @@ export default function ExpensePage() {
               <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-3">
                   <span className="text-slate-500 font-semibold">
-                    মোট <strong className="text-slate-800">{toBengaliDigits(totalExpenses)}</strong> টির মধ্যে <strong className="text-slate-800">{toBengaliDigits(totalExpenses > 0 ? startIndex + 1 : 0)}</strong> - <strong className="text-slate-800">{toBengaliDigits(endIndex)}</strong> দেখানো হচ্ছে (পৃষ্ঠা {toBengaliDigits(validCurrentPage)}/{toBengaliDigits(totalPages)})
+                    {t('expenses.paginationShowing', {
+                      total: formatDigits(totalExpenses),
+                      start: formatDigits(totalExpenses > 0 ? startIndex + 1 : 0),
+                      end: formatDigits(endIndex),
+                      page: formatDigits(validCurrentPage),
+                      pages: formatDigits(totalPages),
+                    })}
                   </span>
 
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 font-bold border-l pl-3 border-slate-200">
-                    <span>প্রতি পেজে:</span>
+                    <span>{t('expenses.perPageLabel')}</span>
                     <select
                       value={pageSize}
                       onChange={(e) => setPageSize(Number(e.target.value))}
                       className="h-7 px-2 rounded-md border border-slate-200 bg-white font-bold text-slate-700 cursor-pointer text-xs"
                     >
-                      <option value={5}>৫ টি</option>
-                      <option value={10}>১০ টি</option>
-                      <option value={20}>২০ টি</option>
-                      <option value={50}>৫০ টি</option>
+                      <option value={5}>{t('expenses.perPageOption', { count: formatDigits(5) })}</option>
+                      <option value={10}>{t('expenses.perPageOption', { count: formatDigits(10) })}</option>
+                      <option value={20}>{t('expenses.perPageOption', { count: formatDigits(20) })}</option>
+                      <option value={50}>{t('expenses.perPageOption', { count: formatDigits(50) })}</option>
                     </select>
                   </div>
                 </div>
@@ -789,7 +813,7 @@ export default function ExpensePage() {
                     onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                     className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                   >
-                    <ChevronLeft className="w-4 h-4 mr-0.5" /> আগের পেজ
+                    <ChevronLeft className="w-4 h-4 mr-0.5" /> {t('expenses.prevPage')}
                   </Button>
 
                   <div className="flex items-center gap-1">
@@ -811,7 +835,7 @@ export default function ExpensePage() {
                                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                               )}
                             >
-                              {toBengaliDigits(page)}
+                              {formatDigits(page)}
                             </button>
                           </div>
                         );
@@ -825,7 +849,7 @@ export default function ExpensePage() {
                     onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                     className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                   >
-                    পরের পেজ <ChevronRight className="w-4 h-4 ml-0.5" />
+                    {t('expenses.nextPage')} <ChevronRight className="w-4 h-4 ml-0.5" />
                   </Button>
                 </div>
               </div>
@@ -833,28 +857,28 @@ export default function ExpensePage() {
             </Card>
           </div>
 
-          {/* COLUMN 3 (RIGHT ~3.5 COLUMNS): খরচ বিশ্লেষণ, আগামী বিল & দ্রুত কার্যক্রম */}
+          {/* COLUMN 3 (RIGHT ~3.5 COLUMNS): Expense Breakdown, Upcoming Bills & Quick Actions */}
           <div className="lg:col-span-3 space-y-5">
             
-            {/* CARD A: খরচ বিশ্লেষণ (এই মাস) */}
+            {/* CARD A: Expense Breakdown (This Month) */}
             <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs p-5 space-y-4">
               <h3 className="font-black text-slate-900 text-sm border-b border-slate-100 pb-3 flex items-center gap-2">
-                <PieChart className="w-4 h-4 text-purple-600" /> খরচ বিশ্লেষণ (এই মাস)
+                <PieChart className="w-4 h-4 text-purple-600" /> {t('expenses.analysisTitle')}
               </h3>
 
               {/* DYNAMIC CATEGORY BREAKDOWN LIST */}
               <div className="space-y-2.5 text-xs font-semibold">
                 {categoryTotals.length === 0 ? (
-                  <p className="text-center py-4 text-slate-400 font-bold text-xs">এই মাসে কোনো খরচ এন্ট্রি নেই</p>
+                  <p className="text-center py-4 text-slate-400 font-bold text-xs">{t('expenses.noMonthEntries')}</p>
                 ) : (
                   categoryTotals.map((cat: any) => (
                     <div key={cat.id || cat.name} className="flex justify-between items-center">
                       <div className="flex items-center gap-2">
                         <span className={cn("w-2.5 h-2.5 rounded-full", cat.color.split(' ')[0])}></span>
-                        <span className="text-slate-700">{cat.name}</span>
+                        <span className="text-slate-700">{td(cat.name)}</span>
                       </div>
                       <span className="font-bold text-slate-900">
-                        {toBengaliDigits(cat.pct)}% <span className="text-slate-400 font-normal">(৳ {toBengaliDigits(cat.total.toLocaleString('bn-BD'))})</span>
+                        {formatDigits(cat.pct)}% <span className="text-slate-400 font-normal">(৳ {fmtNum(cat.total)})</span>
                       </span>
                     </div>
                   ))
@@ -862,42 +886,42 @@ export default function ExpensePage() {
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex justify-between items-center">
-                <span className="text-xs font-bold text-slate-500">মোট খরচ</span>
-                <span className="text-lg font-black text-emerald-600">৳ {toBengaliDigits(monthSum.toLocaleString('bn-BD'))}</span>
+                <span className="text-xs font-bold text-slate-500">{t('expenses.totalExpenseLabel')}</span>
+                <span className="text-lg font-black text-emerald-600">৳ {fmtNum(monthSum)}</span>
               </div>
             </Card>
 
-            {/* CARD B: আসন্ন বিল ও বকেয়া (Real from Database) */}
+            {/* CARD B: Upcoming & Due Bills (Real from Database) */}
             <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs p-5 space-y-3">
               <h3 className="font-black text-slate-900 text-sm border-b border-slate-100 pb-3 flex items-center gap-2">
-                <Clock className="w-4 h-4 text-amber-500" /> আসন্ন বিল ও বকেয়া
+                <Clock className="w-4 h-4 text-amber-500" /> {t('expenses.upcomingBillsTitle')}
               </h3>
 
               <div className="space-y-3 text-xs">
                 {dueExpensesList.length === 0 ? (
                   <div className="text-center py-6 text-slate-400 space-y-1">
                     <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-500 opacity-60" />
-                    <p className="font-bold text-xs text-slate-600">কোনো বকেয়া বিল নেই</p>
-                    <p className="text-[10px] text-slate-400">সকল খরচের বিল পরিশোধিত আছে</p>
+                    <p className="font-bold text-xs text-slate-600">{t('expenses.noDueBills')}</p>
+                    <p className="text-[10px] text-slate-400">{t('expenses.allBillsPaid')}</p>
                   </div>
                 ) : (
                   dueExpensesList.map((due) => (
                     <div key={due.id} className="p-3 bg-amber-50/50 border border-amber-200/60 rounded-xl flex items-center justify-between">
                       <div>
-                        <p className="font-bold text-slate-900">{due.title}</p>
-                        <p className="text-[10px] text-slate-500">তারিখ: {toBengaliDigits(due.date)}</p>
+                        <p className="font-bold text-slate-900">{td(due.title)}</p>
+                        <p className="text-[10px] text-slate-500">{t('expenses.dateColon', { date: formatDigits(due.date) })}</p>
                       </div>
-                      <span className="font-black text-rose-600">৳ {toBengaliDigits((due.amount || 0).toLocaleString('bn-BD'))}</span>
+                      <span className="font-black text-rose-600">৳ {fmtNum(due.amount || 0)}</span>
                     </div>
                   ))
                 )}
               </div>
             </Card>
 
-            {/* CARD C: দ্রুত কার্যক্রম (QUICK ACTIONS 4 TILES) */}
+            {/* CARD C: Quick Actions (4 Tiles) */}
             <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs p-5 space-y-3">
               <h3 className="font-black text-slate-900 text-sm border-b border-slate-100 pb-3 flex items-center gap-2">
-                <Zap className="w-4 h-4 text-emerald-600" /> দ্রুত কার্যক্রম
+                <Zap className="w-4 h-4 text-emerald-600" /> {t('expenses.quickActionsTitle')}
               </h3>
 
               <div className="grid grid-cols-2 gap-2.5">
@@ -907,7 +931,7 @@ export default function ExpensePage() {
                   className="p-3 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-2xl text-center space-y-1.5 transition-all group cursor-pointer"
                 >
                   <Plus className="w-5 h-5 mx-auto text-emerald-600 group-hover:scale-110 transition-transform" />
-                  <p className="text-[11px] font-black text-emerald-900">নতুন খরচ যোগ করুন</p>
+                  <p className="text-[11px] font-black text-emerald-900">{t('expenses.quickAddExpense')}</p>
                 </button>
 
                 <button 
@@ -915,15 +939,15 @@ export default function ExpensePage() {
                   className="p-3 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-2xl text-center space-y-1.5 transition-all group cursor-pointer"
                 >
                   <Camera className="w-5 h-5 mx-auto text-blue-600 group-hover:scale-110 transition-transform" />
-                  <p className="text-[11px] font-black text-blue-900">বিলের ছবি আপলোড</p>
+                  <p className="text-[11px] font-black text-blue-900">{t('expenses.quickUploadBill')}</p>
                 </button>
 
                 <button 
-                  onClick={() => toast.info('নিয়মিত খরচের তালিকা দেখানো হচ্ছে')}
+                  onClick={() => toast.info(t('expenses.recurringInfoToast'))}
                   className="p-3 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-2xl text-center space-y-1.5 transition-all group cursor-pointer"
                 >
                   <RefreshCcw className="w-5 h-5 mx-auto text-purple-600 group-hover:scale-110 transition-transform" />
-                  <p className="text-[11px] font-black text-purple-900">নিয়মিত খরচ সেট করুন</p>
+                  <p className="text-[11px] font-black text-purple-900">{t('expenses.quickRecurring')}</p>
                 </button>
 
                 <button 
@@ -931,7 +955,7 @@ export default function ExpensePage() {
                   className="p-3 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-2xl text-center space-y-1.5 transition-all group cursor-pointer"
                 >
                   <BarChart3 className="w-5 h-5 mx-auto text-orange-600 group-hover:scale-110 transition-transform" />
-                  <p className="text-[11px] font-black text-orange-900">খরচের রিপোর্ট দেখুন</p>
+                  <p className="text-[11px] font-black text-orange-900">{t('expenses.quickViewReport')}</p>
                 </button>
 
               </div>
@@ -945,16 +969,16 @@ export default function ExpensePage() {
 
       {/* ADD / EDIT EXPENSE MODAL */}
       <Dialog open={isAddExpenseOpen} onOpenChange={setIsAddExpenseOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6 bg-white font-bengali">
+        <DialogContent className={cn("max-w-md rounded-3xl p-6 bg-white", fontClass)}>
           <DialogHeader>
             <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
               {editingExpenseId ? (
                 <>
-                  <Edit2 className="w-5 h-5 text-amber-600" /> খরচ সম্পাদনা করুন
+                  <Edit2 className="w-5 h-5 text-amber-600" /> {t('expenses.editModalTitle')}
                 </>
               ) : (
                 <>
-                  <Plus className="w-5 h-5 text-emerald-600" /> নতুন খরচ যোগ করুন
+                  <Plus className="w-5 h-5 text-emerald-600" /> {t('expenses.addModalTitle')}
                 </>
               )}
             </DialogTitle>
@@ -965,17 +989,17 @@ export default function ExpensePage() {
             {/* Category selection */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-bold text-slate-700">খরচের ক্যাটাগরি *</Label>
+                <Label className="text-xs font-bold text-slate-700">{t('expenses.categoryLabel')}</Label>
                 <button
                   type="button"
                   onClick={() => setIsAddCategoryOpen(true)}
                   className="text-[11px] font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> নতুন ক্যাটাগরি তৈরি
+                  <Plus className="w-3.5 h-3.5" /> {t('expenses.createCategoryInline')}
                 </button>
               </div>
 
-              <Select value={newExpense.category} onValueChange={(v: any) => {
+              <Select value={newExpense.category} onValueChange={(v: string | null) => {
                 if (v === '__add_new__') {
                   setIsAddCategoryOpen(true);
                 } else if (v) {
@@ -983,14 +1007,14 @@ export default function ExpensePage() {
                 }
               }}>
                 <SelectTrigger className="rounded-xl h-11 bg-white border-slate-200 text-xs font-bold">
-                  <SelectValue placeholder="ক্যাটাগরি নির্বাচন করুন" />
+                  <SelectValue placeholder={t('expenses.selectCategoryPlaceholder')} />
                 </SelectTrigger>
-                <SelectContent className="font-bengali text-xs font-bold max-h-64">
+                <SelectContent className={cn(fontClass, "text-xs font-bold max-h-64")}>
                   {allCategories.map((c: any) => (
-                    <SelectItem key={c.id || c.name} value={c.name}>{c.name}</SelectItem>
+                    <SelectItem key={c.id || c.name} value={c.name}>{td(c.name)}</SelectItem>
                   ))}
                   <SelectItem value="__add_new__" className="text-emerald-600 font-bold border-t border-slate-100">
-                    + নতুন ক্যাটাগরি লিখুন...
+                    {t('expenses.writeNewCategoryOption')}
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -998,7 +1022,7 @@ export default function ExpensePage() {
 
             {/* Amount */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">টাকার পরিমাণ (৳) *</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('expenses.amountLabel')}</Label>
               <div className="relative">
                 <Input 
                   type="number"
@@ -1016,25 +1040,25 @@ export default function ExpensePage() {
 
             {/* Date */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">তারিখ *</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('expenses.dateLabel')}</Label>
               <BengaliDatePicker 
                 value={newExpense.date}
                 onChange={val => setNewExpense({ ...newExpense, date: val })}
-                placeholder="তারিখ নির্বাচন"
+                placeholder={t('expenses.datePlaceholder')}
                 className="w-full"
               />
             </div>
 
             {/* Payment Method */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">পেমেন্ট মাধ্যম *</Label>
-              <Select value={newExpense.paymentMethod} onValueChange={(v: any) => setNewExpense({ ...newExpense, paymentMethod: v })}>
+              <Label className="text-xs font-bold text-slate-700">{t('expenses.paymentMethodLabel')}</Label>
+              <Select value={newExpense.paymentMethod} onValueChange={(v: string | null) => { if (v === 'Cash' || v === 'Bank') setNewExpense({ ...newExpense, paymentMethod: v }); }}>
                 <SelectTrigger className="rounded-xl h-11 bg-white border-slate-200 text-xs font-bold">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="font-bengali text-xs font-bold">
-                  <SelectItem value="Cash">💵 নগদ টাকা (Cash)</SelectItem>
-                  <SelectItem value="Bank">🏦 ব্যাংক একাউন্ট (Bank)</SelectItem>
+                <SelectContent className={cn(fontClass, "text-xs font-bold")}>
+                  <SelectItem value="Cash">{t('expenses.methodCash')}</SelectItem>
+                  <SelectItem value="Bank">{t('expenses.methodBank')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1042,15 +1066,19 @@ export default function ExpensePage() {
             {/* Bank Account (if Bank selected) */}
             {newExpense.paymentMethod === 'Bank' && (
               <div className="space-y-1.5 animate-in fade-in duration-200">
-                <Label className="text-xs font-bold text-slate-700">ব্যাংক অ্যাকাউন্ট নির্বাচন *</Label>
-                <Select value={newExpense.bankId} onValueChange={(v: any) => setNewExpense({ ...newExpense, bankId: v })}>
+                <Label className="text-xs font-bold text-slate-700">{t('expenses.bankAccountLabel')}</Label>
+                <Select value={newExpense.bankId} onValueChange={(v: string | null) => { if (v) setNewExpense({ ...newExpense, bankId: v }); }}>
                   <SelectTrigger className="rounded-xl h-11 bg-white border-slate-200 text-xs font-bold">
-                    <SelectValue placeholder="ব্যাংক সিলেক্ট করুন" />
+                    <SelectValue placeholder={t('expenses.selectBankPlaceholder')} />
                   </SelectTrigger>
-                  <SelectContent className="font-bengali text-xs font-bold">
+                  <SelectContent className={cn(fontClass, "text-xs font-bold")}>
                     {banks.map(b => (
                       <SelectItem key={b.id} value={b.id}>
-                        {b.name} ({toBengaliDigits(b.accNo)}) — ব্যালেন্স: ৳ {toBengaliDigits(b.balance.toLocaleString('bn-BD'))}
+                        {t('expenses.bankBalanceOption', {
+                          name: b.name,
+                          accNo: formatDigits(b.accNo),
+                          balance: fmtNum(b.balance),
+                        })}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1060,11 +1088,11 @@ export default function ExpensePage() {
 
             {/* Notes / Description */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700">নোট / খরচের বিবরণ (ঐচ্ছিক)</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('expenses.notesLabel')}</Label>
               <textarea
                 value={newExpense.notes}
                 onChange={e => setNewExpense({ ...newExpense, notes: e.target.value })}
-                placeholder="খরচের অতিরিক্ত বিবরণ বা নোট লিখুন..."
+                placeholder={t('expenses.notesPlaceholder')}
                 rows={2}
                 className="w-full rounded-xl p-3 bg-white border border-slate-200 text-xs font-semibold placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all resize-none"
               />
@@ -1072,10 +1100,10 @@ export default function ExpensePage() {
 
             <DialogFooter className="grid grid-cols-2 gap-3 pt-3">
               <Button type="button" variant="outline" onClick={() => { setIsAddExpenseOpen(false); setEditingExpenseId(null); }} className="h-11 rounded-xl font-bold text-slate-600 cursor-pointer">
-                বাতিল
+                {t('expenses.cancel')}
               </Button>
               <Button type="submit" className={cn("h-11 text-white rounded-xl font-bold cursor-pointer", editingExpenseId ? "bg-amber-600 hover:bg-amber-700" : "bg-emerald-600 hover:bg-emerald-700")}>
-                {editingExpenseId ? 'আপডেট করুন' : 'সংরক্ষণ করুন'}
+                {editingExpenseId ? t('expenses.updateBtn') : t('expenses.saveBtn')}
               </Button>
             </DialogFooter>
 
@@ -1085,17 +1113,17 @@ export default function ExpensePage() {
 
       {/* ADD NEW CATEGORY MODAL */}
       <Dialog open={isAddCategoryOpen} onOpenChange={setIsAddCategoryOpen}>
-        <DialogContent className="max-w-xs rounded-2xl p-5 bg-white font-bengali">
+        <DialogContent className={cn("max-w-xs rounded-2xl p-5 bg-white", fontClass)}>
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900">
-              নতুন ক্যাটাগরি তৈরি করুন
+              {t('expenses.newCategoryModalTitle')}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 pt-2">
             <Input
               value={newCategoryInput}
               onChange={e => setNewCategoryInput(e.target.value)}
-              placeholder="ক্যাটাগরির নাম লিখুন..."
+              placeholder={t('expenses.categoryNamePlaceholder')}
               className="rounded-xl h-10 text-xs font-bold"
               autoFocus
               onKeyDown={e => {
@@ -1107,10 +1135,10 @@ export default function ExpensePage() {
             />
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" onClick={() => setIsAddCategoryOpen(false)} className="h-9 rounded-xl text-xs font-bold">
-                বাতিল
+                {t('expenses.cancel')}
               </Button>
               <Button onClick={handleAddNewCategory} className="bg-emerald-600 hover:bg-emerald-700 text-white h-9 rounded-xl text-xs font-bold">
-                যুক্ত করুন
+                {t('expenses.addBtn')}
               </Button>
             </div>
           </div>
@@ -1119,24 +1147,24 @@ export default function ExpensePage() {
 
       {/* UPLOAD RECEIPT MODAL */}
       <Dialog open={isUploadReceiptOpen} onOpenChange={setIsUploadReceiptOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6 bg-white font-bengali">
+        <DialogContent className={cn("max-w-md rounded-3xl p-6 bg-white", fontClass)}>
           <DialogHeader>
             <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <Camera className="w-5 h-5 text-blue-600" /> বিলের ছবি আপলোড
+              <Camera className="w-5 h-5 text-blue-600" /> {t('expenses.uploadModalTitle')}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-2 text-center">
             <div className="border-2 border-dashed border-blue-200 hover:border-blue-400 transition-colors rounded-2xl p-8 bg-blue-50/30 cursor-pointer">
               <UploadCloud className="w-10 h-10 text-blue-500 mx-auto mb-2" />
-              <p className="text-xs font-bold text-slate-800">বিলের ছবি বা পিডিএফ সিলেক্ট করুন</p>
-              <p className="text-[10px] text-slate-400 mt-1">সর্বোচ্চ ফাইল সাইজ: ৫ মেগাবাইট</p>
+              <p className="text-xs font-bold text-slate-800">{t('expenses.uploadDropPrompt')}</p>
+              <p className="text-[10px] text-slate-400 mt-1">{t('expenses.uploadMaxSize')}</p>
             </div>
             <DialogFooter className="grid grid-cols-2 gap-3">
               <Button variant="outline" onClick={() => setIsUploadReceiptOpen(false)} className="rounded-xl h-10 font-bold text-xs cursor-pointer">
-                বাতিল
+                {t('expenses.cancel')}
               </Button>
-              <Button onClick={() => { toast.success('ছবি আপলোড করা হয়েছে'); setIsUploadReceiptOpen(false); }} className="bg-blue-600 text-white rounded-xl h-10 font-bold text-xs cursor-pointer">
-                আপলোড করুন
+              <Button onClick={() => { toast.success(t('expenses.uploadSuccessToast')); setIsUploadReceiptOpen(false); }} className="bg-blue-600 text-white rounded-xl h-10 font-bold text-xs cursor-pointer">
+                {t('expenses.uploadBtn')}
               </Button>
             </DialogFooter>
           </div>
@@ -1147,46 +1175,46 @@ export default function ExpensePage() {
       {/* VIEW EXPENSE DETAILS MODAL */}
       {selectedExpenseForView && (
         <Dialog open={!!selectedExpenseForView} onOpenChange={() => setSelectedExpenseForView(null)}>
-          <DialogContent className="max-w-md rounded-3xl p-6 bg-white font-bengali space-y-4">
+          <DialogContent className={cn("max-w-md rounded-3xl p-6 bg-white space-y-4", fontClass)}>
             <DialogHeader>
               <DialogTitle className="text-xl font-black text-slate-900 flex items-center justify-between">
-                <span>খরচের বিবরণী</span>
-                <span className="text-xs font-mono text-slate-400">{toBengaliDigits(selectedExpenseForView.date)}</span>
+                <span>{t('expenses.detailsModalTitle')}</span>
+                <span className="text-xs font-mono text-slate-400">{formatDigits(selectedExpenseForView.date)}</span>
               </DialogTitle>
             </DialogHeader>
 
             <div className="p-4 bg-slate-50 rounded-2xl space-y-3 text-xs border border-slate-100">
               <div className="flex justify-between py-1 border-b border-slate-200/60">
-                <span className="text-slate-500">খরচের নাম:</span>
-                <span className="font-black text-slate-900">{selectedExpenseForView.title}</span>
+                <span className="text-slate-500">{t('expenses.detailNameLabel')}</span>
+                <span className="font-black text-slate-900">{td(selectedExpenseForView.title)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-200/60">
-                <span className="text-slate-500">ক্যাটাগরি:</span>
+                <span className="text-slate-500">{t('expenses.detailCategoryLabel')}</span>
                 <span className="font-bold text-blue-700">
-                  {allCategories.find((c: any) => c.id === selectedExpenseForView.category || c.name === selectedExpenseForView.category)?.name || selectedExpenseForView.category || selectedExpenseForView.title}
+                  {td(allCategories.find((c: any) => c.id === selectedExpenseForView.category || c.name === selectedExpenseForView.category)?.name || selectedExpenseForView.category || selectedExpenseForView.title)}
                 </span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-200/60">
-                <span className="text-slate-500">পরিমাণ:</span>
-                <span className="font-black text-base text-rose-600">৳ {toBengaliDigits((selectedExpenseForView.amount || 0).toLocaleString('bn-BD'))}</span>
+                <span className="text-slate-500">{t('expenses.detailAmountLabel')}</span>
+                <span className="font-black text-base text-rose-600">৳ {fmtNum(selectedExpenseForView.amount || 0)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-200/60">
-                <span className="text-slate-500">ভেনডর / প্রতিষ্ঠান:</span>
+                <span className="text-slate-500">{t('expenses.detailVendorLabel')}</span>
                 <span className="font-semibold text-slate-800">{selectedExpenseForView.vendor || '—'}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-200/60">
-                <span className="text-slate-500">পেমেন্ট পদ্ধতি:</span>
-                <span className="font-bold text-slate-700">{selectedExpenseForView.paymentMethod === 'Bank' ? 'ব্যাংক' : 'নগদ'}</span>
+                <span className="text-slate-500">{t('expenses.detailMethodLabel')}</span>
+                <span className="font-bold text-slate-700">{selectedExpenseForView.paymentMethod === 'Bank' ? t('expenses.methodBankShort') : t('expenses.methodCashShort')}</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-500">স্ট্যাটাস:</span>
-                <span className={cn("font-bold", selectedExpenseForView.status === 'পরিশোধিত' ? "text-emerald-600" : "text-rose-600")}>
-                  {selectedExpenseForView.status}
+                <span className="text-slate-500">{t('expenses.detailStatusLabel')}</span>
+                <span className={cn("font-bold", selectedExpenseForView.status === 'paid' ? "text-emerald-600" : "text-rose-600")}>
+                  {td(selectedExpenseForView.status)}
                 </span>
               </div>
               {selectedExpenseForView.note && (
                 <div className="pt-2 border-t border-slate-200/60">
-                  <span className="text-slate-500 block mb-1">নোট / বিবরণ:</span>
+                  <span className="text-slate-500 block mb-1">{t('expenses.detailNotesLabel')}</span>
                   <p className="font-semibold text-slate-800 bg-white p-2.5 rounded-xl border border-slate-200/70 whitespace-pre-wrap">{selectedExpenseForView.note}</p>
                 </div>
               )}
@@ -1204,7 +1232,7 @@ export default function ExpensePage() {
                 className="rounded-xl font-bold text-xs text-amber-700 border-amber-300 bg-amber-50 hover:bg-amber-100"
               >
                 <Edit2 className="w-3.5 h-3.5 mr-1 text-amber-600" />
-                <span>এডিট</span>
+                <span>{t('expenses.editShort')}</span>
               </Button>
               <Button 
                 type="button"
@@ -1213,14 +1241,14 @@ export default function ExpensePage() {
                 className="rounded-xl font-bold text-xs text-blue-700 border-blue-300 bg-blue-50 hover:bg-blue-100"
               >
                 <Printer className="w-3.5 h-3.5 mr-1 text-blue-600" />
-                <span>প্রিন্ট</span>
+                <span>{t('expenses.printShort')}</span>
               </Button>
               <Button 
                 type="button"
                 onClick={() => setSelectedExpenseForView(null)} 
                 className="bg-slate-900 text-white rounded-xl font-bold text-xs"
               >
-                বন্ধ করুন
+                {t('expenses.closeBtn')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1241,7 +1269,7 @@ export default function ExpensePage() {
               left: `${menuPos.left}px`,
               zIndex: 999999
             }}
-            className="w-44 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 font-bengali animate-in fade-in-0 zoom-in-95 duration-100"
+            className={cn("w-44 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 animate-in fade-in-0 zoom-in-95 duration-100", fontClass)}
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -1254,7 +1282,7 @@ export default function ExpensePage() {
               className="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2.5 transition-colors cursor-pointer"
             >
               <Eye className="w-4 h-4 text-blue-600 shrink-0" />
-              <span>বিস্তারিত দেখুন</span>
+              <span>{t('expenses.menuViewDetails')}</span>
             </button>
 
             {canModifyData && (
@@ -1268,7 +1296,7 @@ export default function ExpensePage() {
                 className="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center gap-2.5 transition-colors cursor-pointer"
               >
                 <Edit2 className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>সম্পাদনা করুন</span>
+                <span>{t('expenses.menuEdit')}</span>
               </button>
             )}
 
@@ -1283,7 +1311,7 @@ export default function ExpensePage() {
               className="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 flex items-center gap-2.5 transition-colors cursor-pointer"
             >
               <Printer className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>প্রিন্ট ভাউচার</span>
+              <span>{t('expenses.menuPrintVoucher')}</span>
             </button>
 
           </div>

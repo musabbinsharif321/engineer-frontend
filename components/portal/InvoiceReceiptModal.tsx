@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { PortalCustomerProfile, PortalCustomerTransaction } from '@/lib/api';
+import { useLanguage } from '@/lib/languageContext';
 import {
   buildWhatsAppUrl,
   fmtQty,
@@ -28,11 +29,12 @@ interface InvoiceReceiptModalProps {
 }
 
 export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModalProps) {
+  const { lang, t, td } = useLanguage();
   if (!tx) return null;
   const c = profile.shop.currency || '৳';
   const waUrl = buildWhatsAppUrl(
     profile.shop.phone,
-    `আসসালামু আলাইকুম, আমি ${profile.name}। চালান নং ${tx.invoice_no} (${tx.date}) সম্পর্কে জানতে চাই।`
+    t('portal.waInvoiceInquiryMsg', { name: profile.name, no: tx.invoice_no, date: tx.date })
   );
 
   return (
@@ -52,7 +54,7 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
             </div>
             <div className="min-w-0">
               <p className="text-[11px] text-amber-200 font-semibold">
-                {txTypeLabel(tx.transaction_type)}
+                {txTypeLabel(tx.transaction_type, lang)}
               </p>
               <h3 className="text-sm sm:text-base font-extrabold truncate">{tx.invoice_no}</h3>
             </div>
@@ -60,7 +62,7 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
           <button
             onClick={onClose}
             className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 transition cursor-pointer"
-            aria-label="বন্ধ করুন"
+            aria-label={t('portal.closeLabel')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -79,7 +81,7 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
                 <p className="text-xs text-[#6b583e] mt-0.5">{profile.shop.address}</p>
               )}
               {profile.shop.phone && (
-                <p className="text-xs text-[#6b583e]">ফোন: {profile.shop.phone}</p>
+                <p className="text-xs text-[#6b583e]">{t('portal.phonePrefix', { phone: profile.shop.phone })}</p>
               )}
             </div>
             <div className="text-left sm:text-right space-y-1">
@@ -88,7 +90,7 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
                 {tx.date}
               </p>
               <p className="text-xs text-[#6b583e]">
-                মাধ্যম: <span className="font-bold text-[#2e2316]">{paymentMethodLabel(tx.payment_method)}</span>
+                {t('portal.methodLabel')} <span className="font-bold text-[#2e2316]">{paymentMethodLabel(tx.payment_method, lang)}</span>
               </p>
             </div>
           </div>
@@ -100,7 +102,7 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
                 <p className="flex items-center gap-1.5 text-[#5c4514] font-bold">
                   <MapPin className="w-3.5 h-3.5 text-[#b88e2d] flex-shrink-0" />
                   <span>
-                    সাইট: {tx.site_name}
+                    {t('portal.siteLabel')} {tx.site_name}
                     {tx.site_address ? ` — ${tx.site_address}` : ''}
                   </span>
                 </p>
@@ -109,13 +111,13 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
                 <p className="flex items-center gap-1.5 text-[#4a3b2c]">
                   <CreditCard className="w-3.5 h-3.5 text-[#b88e2d] flex-shrink-0" />
                   <span>
-                    চেক নং: <strong>{tx.cheque_number}</strong>
+                    {t('portal.chequeNoPrefix')} <strong>{tx.cheque_number}</strong>
                     {tx.cheque_bank ? ` (${tx.cheque_bank})` : ''}
-                    {tx.cheque_due_date ? ` • তারিখ: ${tx.cheque_due_date}` : ''}
+                    {tx.cheque_due_date ? ` • ${t('portal.datePrefix', { date: tx.cheque_due_date })}` : ''}
                   </span>
                 </p>
               )}
-              {tx.note && <p className="text-[#6b583e]">নোট: {tx.note}</p>}
+              {tx.note && <p className="text-[#6b583e]">{t('portal.notePrefix', { note: tx.note })}</p>}
             </div>
           )}
 
@@ -126,10 +128,10 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
                 <table className="w-full text-xs">
                   <thead className="bg-[#faf8f5] text-[#6b583e] border-b border-[#ece2d0]">
                     <tr>
-                      <th className="py-2.5 px-3 text-left">পণ্য</th>
-                      <th className="py-2.5 px-2 text-right">পরিমাণ</th>
-                      <th className="py-2.5 px-2 text-right">দর</th>
-                      <th className="py-2.5 px-3 text-right">মোট</th>
+                      <th className="py-2.5 px-3 text-left">{t('portal.colProductShort')}</th>
+                      <th className="py-2.5 px-2 text-right">{t('portal.colQty')}</th>
+                      <th className="py-2.5 px-2 text-right">{t('portal.colRate')}</th>
+                      <th className="py-2.5 px-3 text-right">{t('portal.colTotal')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#f3ece0]">
@@ -139,7 +141,7 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
                           {it.product_name}
                         </td>
                         <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                          {fmtQty(it.quantity)} {it.unit}
+                          {fmtQty(it.quantity)} {td(it.unit)}
                         </td>
                         <td className="py-2.5 px-2 text-right whitespace-nowrap">
                           {fmtTaka(it.price, c)}
@@ -160,34 +162,34 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
             {tx.transaction_type !== 'payment_in' && (
               <>
                 <div className="flex justify-between text-[#5c4c3a]">
-                  <span>সাবটোটাল</span>
+                  <span>{t('portal.subtotalLabel')}</span>
                   <span className="font-semibold">{fmtTaka(tx.subtotal || tx.total_amount, c)}</span>
                 </div>
                 {tx.discount > 0 && (
                   <div className="flex justify-between text-emerald-700">
-                    <span>ডিসকাউন্ট</span>
+                    <span>{t('portal.discountLabel')}</span>
                     <span className="font-semibold">- {fmtTaka(tx.discount, c)}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-extrabold text-[#0f293a] pt-1.5 border-t border-[#e6dcc8]">
-                  <span>মোট বিল</span>
+                  <span>{t('portal.totalBillLabel')}</span>
                   <span>{fmtTaka(tx.total_amount, c)}</span>
                 </div>
               </>
             )}
             <div className="flex justify-between font-bold text-emerald-700">
-              <span>পরিশোধিত / জমা</span>
+              <span>{t('portal.paidDepositLabel')}</span>
               <span>{fmtTaka(tx.paid_amount, c)}</span>
             </div>
             {tx.due_amount > 0 && (
               <div className="flex justify-between font-bold text-rose-600">
-                <span>এই চালানে বাকি</span>
+                <span>{t('portal.dueOnInvoiceLabel')}</span>
                 <span>{fmtTaka(tx.due_amount, c)}</span>
               </div>
             )}
             {typeof tx.running_balance === 'number' && (
               <div className="flex justify-between font-extrabold text-[#2e2316] pt-2 border-t border-dashed border-[#d9ccb5]">
-                <span>এই লেনদেন শেষে মোট বাকি</span>
+                <span>{t('portal.balanceAfterTxLabel')}</span>
                 <span className={tx.running_balance > 0 ? 'text-rose-600' : 'text-emerald-700'}>
                   {fmtTaka(tx.running_balance, c)}
                 </span>
@@ -206,15 +208,15 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              WhatsApp-এ জিজ্ঞাসা
+              {t('portal.askOnWhatsappBtn')}
             </a>
           )}
           <button
-            onClick={() => printCustomerInvoice(profile, tx)}
+            onClick={() => printCustomerInvoice(profile, tx, lang)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#0f293a] to-[#1e425b] hover:opacity-95 text-white text-xs font-bold shadow-xs transition cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
-            প্রিন্ট / PDF সেভ
+            {t('portal.printSavePdfBtn')}
           </button>
         </div>
       </div>

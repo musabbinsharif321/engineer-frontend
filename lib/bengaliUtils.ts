@@ -101,6 +101,114 @@ export const formatCurrencyToWords = (amount: number): string => {
   return `${result} টাকা মাত্র`;
 };
 
+// ============================================================================
+// LOCALE-AWARE DUAL-LANGUAGE FORMATTERS (bn / en)
+// ============================================================================
+
+export const formatDigits = (
+  num: number | string | undefined | null,
+  lang: 'bn' | 'en' = 'bn'
+): string => {
+  if (num === undefined || num === null || num === '') return lang === 'en' ? '0' : '০';
+  return lang === 'en' ? toEnglishDigits(num) : toBengaliDigits(num);
+};
+
+export const formatCurrency = (
+  amount: number | undefined | null,
+  lang: 'bn' | 'en' = 'bn',
+  includeSymbol: boolean = false
+): string => {
+  if (amount === undefined || amount === null || isNaN(amount)) {
+    return lang === 'en'
+      ? includeSymbol
+        ? '৳ 0'
+        : '0'
+      : includeSymbol
+        ? '৳ ০/='
+        : '০/=';
+  }
+  const formatted = amount.toLocaleString('en-IN');
+  if (lang === 'en') {
+    return includeSymbol ? `৳ ${formatted}` : `${formatted}`;
+  }
+  const bnFormatted = toBengaliDigits(formatted);
+  return includeSymbol ? `৳ ${bnFormatted}/=` : `${bnFormatted}/=`;
+};
+
+const EN_ONES = [
+  '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+  'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+  'Seventeen', 'Eighteen', 'Nineteen',
+];
+const EN_TENS = [
+  '', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety',
+];
+
+function convertEnTwoDigits(n: number): string {
+  if (n <= 0) return '';
+  if (n < 20) return EN_ONES[n];
+  const tens = Math.floor(n / 10);
+  const ones = n % 10;
+  return ones ? `${EN_TENS[tens]} ${EN_ONES[ones]}` : EN_TENS[tens];
+}
+
+export const numberToEnglishWords = (num: number | undefined | null): string => {
+  if (num === undefined || num === null || isNaN(num) || num === 0) return 'Zero Taka Only';
+
+  let amount = Math.floor(Math.abs(num));
+  let result = '';
+
+  if (amount >= 10000000) {
+    const crore = Math.floor(amount / 10000000);
+    result += numberToEnglishWords(crore).replace(' Taka Only', '') + ' Crore ';
+    amount %= 10000000;
+  }
+
+  if (amount >= 100000) {
+    const lakh = Math.floor(amount / 100000);
+    result += convertEnTwoDigits(lakh) + ' Lakh ';
+    amount %= 100000;
+  }
+
+  if (amount >= 1000) {
+    const thousand = Math.floor(amount / 1000);
+    result += convertEnTwoDigits(thousand) + ' Thousand ';
+    amount %= 1000;
+  }
+
+  if (amount >= 100) {
+    const hundred = Math.floor(amount / 100);
+    result += EN_ONES[hundred] + ' Hundred ';
+    amount %= 100;
+  }
+
+  if (amount > 0) {
+    result += convertEnTwoDigits(amount) + ' ';
+  }
+
+  return (result.trim() + ' Taka Only').replace(/\s+/g, ' ');
+};
+
+export const numberToWords = (
+  num: number | undefined | null,
+  lang: 'bn' | 'en' = 'bn'
+): string => {
+  return lang === 'en' ? numberToEnglishWords(num) : numberToBengaliWords(num);
+};
+
+export const formatCurrencyToWordsLocale = (
+  amount: number,
+  lang: 'bn' | 'en' = 'bn'
+): string => {
+  if (lang === 'bn') return formatCurrencyToWords(amount);
+  const taka = Math.floor(Math.abs(amount || 0));
+  const poisha = Math.round((Math.abs(amount || 0) - taka) * 100);
+  let result = '';
+  if (taka > 0) result += numberToEnglishWords(taka).replace(' Taka Only', '');
+  if (poisha > 0) result += `${result ? ' and ' : ''}${convertEnTwoDigits(poisha)} Poisha`;
+  return `${result || 'Zero'} Taka Only`;
+};
+
 export interface ParsedProductInfo {
   categoryName: string;
   brandName: string;

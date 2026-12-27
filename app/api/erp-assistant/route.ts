@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ERP_SYSTEM_PROMPT, findOfflineErpAnswer } from '@/lib/erpAssistantKnowledge';
+import {
+  getErpSystemPrompt,
+  findOfflineErpAnswer,
+  LIVE_INTENT_KEYWORDS,
+} from '@/lib/erpAssistantKnowledge';
+import { translate, translateDomainValue, type AppLanguage } from '@/lib/i18n';
+import { formatDigits } from '@/lib/bengaliUtils';
 
 interface ChatTurn {
   role: 'user' | 'assistant';
@@ -111,16 +117,21 @@ async function fetchTenantLiveContext(
   }
 }
 
-function buildLivePromptSection(ctx: LiveShopContext): string {
+function buildLivePromptSection(ctx: LiveShopContext, lang: AppLanguage): string {
+  const replyLangRule =
+    lang === 'en'
+      ? '5. Reply concisely in clear English using bullet points.'
+      : '5. Reply concisely in clear, natural Bangla using bullet points.';
+
   return [
     '\n\n=== LIVE SHOP DATA (STRICTLY SCOPED TO CURRENTLY LOGGED-IN SHOP ONLY) ===',
-    'নিচের JSON ডেটাটি শুধুমাত্র বর্তমান লগইন করা দোকানের লাইভ ডেটা।',
-    'কঠোর নিয়মাবলি:',
-    '1. লাইভ হিসাব, আজকের বিক্রি, বাকি আদায়, কম স্টক, কাস্টমার/পণ্যের তথ্য সংক্রান্ত প্রশ্নের উত্তর শুধুমাত্র নিচের JSON ডেটা থেকে নির্ভুলভাবে দিন।',
-    '2. JSON-এ নেই এমন কোনো সংখ্যা বানিয়ে বলবেন না; প্রয়োজনে বলুন কোন পেজ থেকে বিস্তারিত দেখা যাবে।',
-    '3. কখনোই অন্য কোনো দোকান বা অন্য টেন্যান্টের ডেটা নিয়ে অনুমান করবেন না—অন্য দোকানের ডেটা চাইলে পরিষ্কারভাবে বলুন আপনার কাছে শুধুমাত্র বর্তমান লগইন করা দোকানের তথ্যই আছে।',
-    '4. যদি ডেটাতে ক্রয়মূল্য বা স্টক ভ্যালু না থাকে (যেমন স্টাফ/ম্যানেজার রোলের কারণে), তাহলে বলুন আপনার রোলে এই তথ্য দেখার অনুমতি নেই।',
-    '5. উত্তর সংক্ষিপ্ত, সহজ বাংলায় ও বুলেট পয়েন্টে দিন।',
+    'The JSON data below is live data strictly for the currently logged-in shop.',
+    'Strict rules:',
+    '1. Answer live accounting, today sales, due collection, low stock, and customer/product questions accurately using ONLY the JSON data below.',
+    '2. Never fabricate any number not present in the JSON; if needed, mention which page shows full details.',
+    '3. Never speculate about any other shop or tenant—if asked, clearly state you only have access to the currently logged-in shop.',
+    '4. If purchase prices or stock valuation are omitted (e.g., due to Staff/Manager role), state that their role does not have permission to view that info.',
+    replyLangRule,
     JSON.stringify(ctx),
     '=== END LIVE SHOP DATA ===',
   ].join('\n');
@@ -128,70 +139,104 @@ function buildLivePromptSection(ctx: LiveShopContext): string {
 
 function tryOfflineLiveAnswer(
   message: string,
-  ctx: LiveShopContext
+  ctx: LiveShopContext,
+  lang: AppLanguage
 ): { reply: string; suggestedRoute: { label: string; href: string } | null } | null {
   const q = message.toLowerCase();
   const c = ctx.currency || '৳';
-  const fmt = (n?: number) => Number(n || 0).toLocaleString('en-IN');
+  const fmt = (n?: number) => formatDigits(Number(n || 0).toLocaleString('en-IN'), lang);
+  const shopName = ctx.shop_name || translate(lang, 'assistant.yourShopFallback');
 
-  if (
-    q.includes('আজ') ||
-    q.includes('today') ||
-    q.includes('আদায়') ||
-    q.includes('আদায়') ||
-    q.includes('বিক্রি') ||
-    q.includes('বিক্রয়')
-  ) {
-    const t = ctx.today || {};
+  if (LIVE_INTENT_KEYWORDS.today.some((kw) => q.includes(kw))) {
+    const td = ctx.today || {};
     const lines = [
-      `**${ctx.shop_name || 'আপনার দোকান'} — আজকের লাইভ সারসংক্ষেপ (${ctx.today_date || ''}):**`,
-      `• আজকের বিক্রি: ${c}${fmt(t.sales_total)} (${t.sales_count || 0}টি চালান)`,
-      `• বিক্রির নগদ জমা: ${c}${fmt(t.sales_paid)} | আজকের নতুন বাকি: ${c}${fmt(t.sales_due)}`,
-      `• আজকের বাকি আদায় (Payment In): ${c}${fmt(t.due_collection_payment_in)} (${t.due_collection_count || 0}টি লেনদেন)`,
-      `• আজকের খরচ: ${c}${fmt(t.expenses_total)} | আজকের ক্রয়: ${c}${fmt(t.purchases_total)}`,
+      translate(lang, 'assistant.liveTodayHeader', {
+        shop: shopName,
+        date: ctx.today_date || '',
+      }),
+      translate(lang, 'assistant.liveTodaySales', {
+        c,
+        total: fmt(td.sales_total),
+        count: formatDigits(td.sales_count || 0, lang),
+      }),
+      translate(lang, 'assistant.liveTodayCashDue', {
+        c,
+        paid: fmt(td.sales_paid),
+        due: fmt(td.sales_due),
+      }),
+      translate(lang, 'assistant.liveTodayCollection', {
+        c,
+        amount: fmt(td.due_collection_payment_in),
+        count: formatDigits(td.due_collection_count || 0, lang),
+      }),
+      translate(lang, 'assistant.liveTodayExpPurch', {
+        c,
+        expenses: fmt(td.expenses_total),
+        purchases: fmt(td.purchases_total),
+      }),
     ];
     return {
       reply: lines.join('\n'),
-      suggestedRoute: { label: 'ড্যাশবোর্ড দেখুন', href: '/' },
+      suggestedRoute: { label: translate(lang, 'assistant.routeDashboard'), href: '/' },
     };
   }
 
-  if (q.includes('কম স্টক') || q.includes('লো-স্টক') || q.includes('low stock') || q.includes('স্টক কম')) {
+  if (LIVE_INTENT_KEYWORDS.lowStock.some((kw) => q.includes(kw))) {
     const inv = ctx.inventory || {};
     const items = inv.low_stock_items || [];
     if (items.length === 0) {
       return {
-        reply: `বর্তমানে **${ctx.shop_name || 'আপনার দোকানে'}** কোনো কম-স্টক পণ্য নেই (মোট পণ্য: ${inv.total_products || 0}টি)।`,
-        suggestedRoute: { label: 'স্টক পেজ দেখুন', href: '/inventory' },
+        reply: translate(lang, 'assistant.liveNoLowStock', {
+          shop: shopName,
+          total: formatDigits(inv.total_products || 0, lang),
+        }),
+        suggestedRoute: { label: translate(lang, 'assistant.routeInventory'), href: '/inventory' },
       };
     }
     const list = items
       .slice(0, 8)
-      .map((it) => `• ${it.name}: **${it.stock} ${it.unit}** (মিনিমাম: ${it.min_stock})`)
+      .map((it) =>
+        translate(lang, 'assistant.liveLowStockItem', {
+          name: it.name,
+          stock: formatDigits(it.stock, lang),
+          unit: translateDomainValue(it.unit, lang),
+          min: formatDigits(it.min_stock, lang),
+        })
+      )
       .join('\n');
+    const header = translate(lang, 'assistant.liveLowStockHeader', {
+      lowCount: formatDigits(inv.low_stock_count || items.length, lang),
+      outCount: formatDigits(inv.out_of_stock_count || 0, lang),
+    });
     return {
-      reply: `মোট **${inv.low_stock_count || items.length}টি** পণ্যের স্টক কম আছে (স্টক শেষ: ${inv.out_of_stock_count || 0}টি):\n${list}`,
-      suggestedRoute: { label: 'কম স্টক তালিকা দেখুন', href: '/inventory/low-stock' },
+      reply: `${header}\n${list}`,
+      suggestedRoute: {
+        label: translate(lang, 'assistant.routeLowStock'),
+        href: '/inventory/low-stock',
+      },
     };
   }
 
-  if (q.includes('বাকি') || q.includes('বকেয়া') || q.includes('বকেয়া') || q.includes('due')) {
+  if (LIVE_INTENT_KEYWORDS.due.some((kw) => q.includes(kw))) {
     const bal = ctx.balances || {};
     const top = (bal.top_due_customers || [])
       .slice(0, 5)
       .map((p) => `• ${p.name} (${p.phone}): **${c}${fmt(p.due)}**`)
       .join('\n');
     const reply = [
-      `**${ctx.shop_name || 'আপনার দোকানের'} বকেয়া হিসাব:**`,
-      `• মোট কাস্টমার বাকি: **${c}${fmt(bal.customer_total_due)}**`,
-      `• মোট সাপ্লায়ার দেনা: ${c}${fmt(bal.supplier_total_due)}`,
-      top ? `\n**সর্বোচ্চ বকেয়া কাস্টমার:**\n${top}` : '',
+      translate(lang, 'assistant.liveDueHeader', { shop: shopName }),
+      translate(lang, 'assistant.liveCustomerTotalDue', { c, amount: fmt(bal.customer_total_due) }),
+      translate(lang, 'assistant.liveSupplierTotalDue', { c, amount: fmt(bal.supplier_total_due) }),
+      top ? `\n${translate(lang, 'assistant.liveTopDueCustomers')}\n${top}` : '',
     ]
       .filter(Boolean)
       .join('\n');
     return {
       reply,
-      suggestedRoute: { label: 'বাকি ও দেনা-পাওনা রিপোর্ট', href: '/reports?tab=dues' },
+      suggestedRoute: {
+        label: translate(lang, 'assistant.routeDuesReport'),
+        href: '/reports?tab=dues',
+      },
     };
   }
 
@@ -199,14 +244,16 @@ function tryOfflineLiveAnswer(
 }
 
 export async function POST(req: NextRequest) {
+  let lang: AppLanguage = 'bn';
   try {
     const body = await req.json();
+    lang = body?.lang === 'en' ? 'en' : 'bn';
     const message = typeof body?.message === 'string' ? body.message.trim() : '';
     const history: ChatTurn[] = Array.isArray(body?.history) ? body.history : [];
 
     if (!message) {
       return NextResponse.json(
-        { error: 'প্রশ্ন খালি রাখা যাবে না।' },
+        { error: translate(lang, 'assistant.emptyQuestionError') },
         { status: 400 }
       );
     }
@@ -215,7 +262,7 @@ export async function POST(req: NextRequest) {
     const shopIdHeader = req.headers.get('x-shop-id');
 
     const [offlineMatch, liveContext] = await Promise.all([
-      Promise.resolve(findOfflineErpAnswer(message)),
+      Promise.resolve(findOfflineErpAnswer(message, lang)),
       fetchTenantLiveContext(authHeader, shopIdHeader, message),
     ]);
 
@@ -224,7 +271,7 @@ export async function POST(req: NextRequest) {
 
     if (!apiKey) {
       if (liveContext) {
-        const offlineLive = tryOfflineLiveAnswer(message, liveContext);
+        const offlineLive = tryOfflineLiveAnswer(message, liveContext, lang);
         if (offlineLive) {
           return NextResponse.json({
             reply: offlineLive.reply,
@@ -255,9 +302,10 @@ export async function POST(req: NextRequest) {
       { role: 'user', parts: [{ text: message }] },
     ];
 
+    const basePrompt = getErpSystemPrompt(lang);
     const systemPrompt = liveContext
-      ? `${ERP_SYSTEM_PROMPT}${buildLivePromptSection(liveContext)}`
-      : ERP_SYSTEM_PROMPT;
+      ? `${basePrompt}${buildLivePromptSection(liveContext, lang)}`
+      : basePrompt;
 
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
 
@@ -285,7 +333,7 @@ export async function POST(req: NextRequest) {
 
       if (!geminiRes.ok) {
         if (liveContext) {
-          const offlineLive = tryOfflineLiveAnswer(message, liveContext);
+          const offlineLive = tryOfflineLiveAnswer(message, liveContext, lang);
           if (offlineLive) {
             return NextResponse.json({
               reply: offlineLive.reply,
@@ -328,7 +376,7 @@ export async function POST(req: NextRequest) {
     } catch {
       clearTimeout(timeout);
       if (liveContext) {
-        const offlineLive = tryOfflineLiveAnswer(message, liveContext);
+        const offlineLive = tryOfflineLiveAnswer(message, liveContext, lang);
         if (offlineLive) {
           return NextResponse.json({
             reply: offlineLive.reply,
@@ -347,7 +395,7 @@ export async function POST(req: NextRequest) {
     }
   } catch {
     return NextResponse.json(
-      { error: 'চ্যাটবটে সমস্যা হয়েছে, আবার চেষ্টা করুন।' },
+      { error: translate(lang, 'assistant.chatbotError') },
       { status: 500 }
     );
   }

@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useSyncExternalStore } from 
 import Link from 'next/link';
 import { Shell } from '@/components/Shell';
 import { AnimatedStatValue } from '@/components/AnimatedStatValue';
-import { cn, fixMiliName, toBnNum, formatBnCurrency } from '@/lib/utils';
+import { cn, fixMiliName } from '@/lib/utils';
 
 const emptySubscribe = () => () => {};
 function useIsMounted() {
@@ -76,10 +76,19 @@ import {
 } from 'recharts';
 import { api, DashboardStats } from '@/lib/api';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { toast } from 'sonner';
-import { toBengaliDigits, isCementProduct, isRodProduct } from '@/lib/bengaliUtils';
+import { formatDigits as formatLocaleDigits, isCementProduct, isRodProduct } from '@/lib/bengaliUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useLanguage } from '@/lib/languageContext';
+import type { AppLanguage, TranslationKey } from '@/lib/i18n';
+
+const formatMoney = (amount: number | string, lang: AppLanguage): string => {
+  const num = Number(amount) || 0;
+  const locale = lang === 'bn' ? 'bn-BD' : 'en-IN';
+  const formatted = Math.abs(num).toLocaleString(locale);
+  return num < 0 ? `-৳ ${formatted}` : `৳ ${formatted}`;
+};
 
 interface OrderItem {
   name: string;
@@ -149,9 +158,9 @@ interface Transaction {
 }
 
 interface ShortcutAction {
-  label: string;
-  sub: string;
-  tag: string;
+  labelKey: TranslationKey;
+  subKey: TranslationKey;
+  tagKey: TranslationKey;
   href: string;
   icon: any;
   gradient: string;
@@ -164,9 +173,9 @@ interface ShortcutAction {
 
 const allShortcuts: ShortcutAction[] = [
   { 
-    label: 'কাস্টমার যোগ', 
-    sub: 'নতুন খরিদ্দার এন্ট্রি', 
-    tag: 'কাস্টমার',
+    labelKey: 'dashboard.shortcutAddCustomer', 
+    subKey: 'dashboard.shortcutAddCustomerSub', 
+    tagKey: 'dashboard.shortcutAddCustomerTag',
     href: '/customers?action=add', 
     icon: UserPlus, 
     gradient: 'from-emerald-500 to-teal-600',
@@ -177,9 +186,9 @@ const allShortcuts: ShortcutAction[] = [
     accentText: 'group-hover:text-emerald-700',
   },
   { 
-    label: 'নতুন বিক্রয়', 
-    sub: 'অর্ডার ও বিক্রয় তৈরি', 
-    tag: 'বিক্রয়',
+    labelKey: 'dashboard.shortcutNewSale', 
+    subKey: 'dashboard.shortcutNewSaleSub', 
+    tagKey: 'dashboard.shortcutNewSaleTag',
     href: '/orders', 
     icon: ShoppingCart, 
     gradient: 'from-[#9b7524] via-[#b88e2d] to-[#d4af37]',
@@ -190,9 +199,9 @@ const allShortcuts: ShortcutAction[] = [
     accentText: 'group-hover:text-[#9b7524]',
   },
   { 
-    label: 'বিক্রয় চালান', 
-    sub: 'ইনভয়েস ও মেমো প্রিন্ট', 
-    tag: 'চালান কপি',
+    labelKey: 'dashboard.shortcutInvoices', 
+    subKey: 'dashboard.shortcutInvoicesSub', 
+    tagKey: 'dashboard.shortcutInvoicesTag',
     href: '/invoices', 
     icon: Receipt, 
     gradient: 'from-blue-500 to-indigo-600',
@@ -203,9 +212,9 @@ const allShortcuts: ShortcutAction[] = [
     accentText: 'group-hover:text-blue-700',
   },
   { 
-    label: 'পেমেন্ট গ্রহণ', 
-    sub: 'বকেয়া টাকা জমা / আদায়', 
-    tag: 'কালেকশন',
+    labelKey: 'dashboard.shortcutPaymentIn', 
+    subKey: 'dashboard.shortcutPaymentInSub', 
+    tagKey: 'dashboard.shortcutPaymentInTag',
     href: '/transactions?type=income&action=create', 
     icon: ArrowUpCircle, 
     gradient: 'from-teal-500 to-cyan-600',
@@ -216,9 +225,9 @@ const allShortcuts: ShortcutAction[] = [
     accentText: 'group-hover:text-teal-700',
   },
   { 
-    label: 'দৈনন্দিন খরচ', 
-    sub: 'দোকান খরচের হিসাব', 
-    tag: 'খরচ ভাউচার',
+    labelKey: 'dashboard.shortcutExpenses', 
+    subKey: 'dashboard.shortcutExpensesSub', 
+    tagKey: 'dashboard.shortcutExpensesTag',
     href: '/expenses', 
     icon: Wallet, 
     gradient: 'from-rose-500 to-pink-600',
@@ -229,9 +238,9 @@ const allShortcuts: ShortcutAction[] = [
     accentText: 'group-hover:text-rose-700',
   },
   { 
-    label: 'বাকি কাস্টমার', 
-    sub: 'বকেয়া খরিদ্দারের তালিকা', 
-    tag: 'বাকি তালিকা',
+    labelKey: 'dashboard.shortcutDues', 
+    subKey: 'dashboard.shortcutDuesSub', 
+    tagKey: 'dashboard.shortcutDuesTag',
     href: '/customers/dues', 
     icon: Users, 
     gradient: 'from-purple-500 to-violet-600',
@@ -253,6 +262,7 @@ const getDate = (val: any): Date => {
 
 export default function Dashboard() {
   const isMounted = useIsMounted();
+  const { lang, t, td, formatDigits } = useLanguage();
   const { shopName, settings: shopSettings } = useShopSettings();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
@@ -290,41 +300,41 @@ export default function Dashboard() {
       const safeSaleList = safeTxList.filter(t => t.transaction_type === 'sale' || !t.transaction_type);
       const safePurchaseList = safeTxList.filter(t => t.transaction_type === 'purchase');
 
-      setOrders(safeSaleList.filter(t => t.status !== 'pending' && t.status !== 'draft' && t.status !== 'cancelled' && t.status !== 'rejected').map(t => ({
-        id: String(t.id),
-        orderId: t.invoice_no,
-        customerName: t.party_name || 'গ্রাহক',
-        totalAmount: t.total_amount,
-        paidAmount: t.paid_amount,
-        dueAmount: t.due_amount,
-        paymentMethod: t.payment_method,
-        chequeNo: (t as any).cheque_no,
-        items: (t.items || []).map((i: any) => ({
+      setOrders(safeSaleList.filter(tx => tx.status !== 'pending' && tx.status !== 'draft' && tx.status !== 'cancelled' && tx.status !== 'rejected').map(tx => ({
+        id: String(tx.id),
+        orderId: tx.invoice_no,
+        customerName: tx.party_name || '',
+        totalAmount: tx.total_amount,
+        paidAmount: tx.paid_amount,
+        dueAmount: tx.due_amount,
+        paymentMethod: tx.payment_method,
+        chequeNo: (tx as any).cheque_no,
+        items: (tx.items || []).map((i: any) => ({
           name: i.product_name || i.name || '',
           quantity: Number(i.quantity || 0),
           price: Number(i.price || 0),
           unit: i.unit || 'পিস',
           total: Number(i.total || (Number(i.quantity || 0) * Number(i.price || 0)))
         })),
-        notes: t.notes,
-        createdAt: t.created_at
+        notes: tx.notes,
+        createdAt: tx.created_at
       })));
 
-      setPurchases(safePurchaseList.filter(t => t.status !== 'pending' && t.status !== 'draft' && t.status !== 'cancelled' && t.status !== 'rejected').map(t => ({
-        id: String(t.id),
-        supplierName: t.party_name || 'সরবরাহকারী',
-        totalAmount: t.total_amount,
-        paidAmount: t.paid_amount,
-        dueAmount: t.due_amount,
-        paymentMethod: t.payment_method,
-        items: (t.items || []).map((i: any) => ({
+      setPurchases(safePurchaseList.filter(tx => tx.status !== 'pending' && tx.status !== 'draft' && tx.status !== 'cancelled' && tx.status !== 'rejected').map(tx => ({
+        id: String(tx.id),
+        supplierName: tx.party_name || '',
+        totalAmount: tx.total_amount,
+        paidAmount: tx.paid_amount,
+        dueAmount: tx.due_amount,
+        paymentMethod: tx.payment_method,
+        items: (tx.items || []).map((i: any) => ({
           name: i.product_name || i.name || '',
           quantity: Number(i.quantity || 0),
           price: Number(i.price || 0),
           unit: i.unit || 'পিস'
         })),
-        notes: t.notes,
-        createdAt: t.created_at
+        notes: tx.notes,
+        createdAt: tx.created_at
       })));
 
       setAllTransactions(safeTxList);
@@ -354,7 +364,7 @@ export default function Dashboard() {
   // ==================== DAILY REPORT CALCULATION ====================
   const dailyReportData = useMemo(() => {
     const todayStr = format(new Date(), 'yyyy-MM-dd');
-    const dateFormattedBn = format(new Date(), 'dd/MM/yyyy', { locale: bn }).replace(/[0-9]/g, d => '০১২৩৪৫৬৭৮৯'[parseInt(d, 10)]) + ' ইং';
+    const dateFormatted = formatLocaleDigits(format(new Date(), 'dd/MM/yyyy', { locale: lang === 'bn' ? bn : enUS }), lang) + t('dashboard.dateSuffix');
 
     const safeParseDate = (dVal: any) => {
       if (!dVal) return null;
@@ -514,46 +524,50 @@ export default function Dashboard() {
       return sum + (u.includes('টন') ? (Number(p.stock) || 0) * 1000 : (Number(p.stock) || 0));
     }, 0);
 
-    const formatQtyOrZero = (qty: number) => (qty > 0 ? toBengaliDigits(qty) : '০০');
+    const formatQtyOrZero = (qty: number) => (qty > 0 ? formatLocaleDigits(qty, lang) : formatLocaleDigits('00', lang));
+    const kgLabel = t('dashboard.kgUnit');
     const formatRodVal = (val: number, space: boolean = false) => {
-      if (!val || val === 0) return space ? '০০ কেজি' : '০০কেজি';
+      const sep = space || lang === 'en' ? ' ' : '';
+      if (!val || val === 0) return `${formatLocaleDigits('00', lang)}${sep}${kgLabel}`;
       const formatted = val % 1 === 0 ? val.toLocaleString('en-IN') : val.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-      return `${toBengaliDigits(formatted)}${space ? ' কেজি' : 'কেজি'}`;
+      return `${formatLocaleDigits(formatted, lang)}${sep}${kgLabel}`;
     };
 
-    const cementBrandLines = realCementList.map(b => `${b.name}= ${formatQtyOrZero(b.stock)} ব্যাগ`);
+    const cementBrandLines = realCementList.map(b => t('dashboard.reportBrandStockLine', { name: b.name, qty: formatQtyOrZero(b.stock) }));
     const cementBlockLines = [
-      `সিমেন্ট বিক্রয় = ${formatQtyOrZero(cementSoldBags)} ব্যাগ`,
-      ...(dayCementReturnBags > 0 ? [`সিমেন্ট ফেরত = ${formatQtyOrZero(dayCementReturnBags)} ব্যাগ`] : []),
-      `সিমেন্ট প্রাপ্তি = ${formatQtyOrZero(cementBoughtBags)} ব্যাগ`,
-      `সিমেন্ট সরাসরি= ${formatQtyOrZero(cementDirectBags)} ব্যাগ`,
-      `সিমেন্ট স্টক= ${formatQtyOrZero(totalCementStockBags)} ব্যাগ`,
+      t('dashboard.reportCementSold', { qty: formatQtyOrZero(cementSoldBags) }),
+      ...(dayCementReturnBags > 0 ? [t('dashboard.reportCementReturn', { qty: formatQtyOrZero(dayCementReturnBags) })] : []),
+      t('dashboard.reportCementBought', { qty: formatQtyOrZero(cementBoughtBags) }),
+      t('dashboard.reportCementDirect', { qty: formatQtyOrZero(cementDirectBags) }),
+      t('dashboard.reportCementStock', { qty: formatQtyOrZero(totalCementStockBags) }),
       ...cementBrandLines
     ];
 
     const hasConst = products.some(p => isRodProduct(p) || isCementProduct(p));
-    const storeTitle = shopName || 'দৈনিক হিসাব ও ক্লোজিং রিপোর্ট';
+    const storeTitle = shopName || t('dashboard.reportFallbackTitle');
+    const cashText = totalCashBalance !== 0 ? formatLocaleDigits(Math.round(totalCashBalance).toLocaleString('en-IN'), lang) : formatLocaleDigits('00', lang);
+    const chequeText = dayChequeAmount > 0 ? `${formatLocaleDigits(dayChequeAmount.toLocaleString('en-IN'), lang)} ৳/` : `${formatLocaleDigits('0', lang)}/`;
 
     const fullDailyReportText = `==== ${storeTitle} ====
-তারিখ - ${dateFormattedBn}
+${t('dashboard.reportDatePrefix', { date: dateFormatted })}
 
-১/ ক্যাশ = ${totalCashBalance !== 0 ? toBengaliDigits(Math.round(totalCashBalance).toLocaleString('en-IN')) : '০০'} ৳
-২/ চেক = ${dayChequeAmount > 0 ? `${toBengaliDigits(dayChequeAmount.toLocaleString('en-IN'))} ৳/` : '০/'}` + (hasConst ? `
-    =====সিমেন্ট =====
+${t('dashboard.reportCashLine', { amount: cashText })}
+${t('dashboard.reportChequeLine', { amount: chequeText })}` + (hasConst ? `
+${t('dashboard.reportCementHeading')}
 ${cementBlockLines.join('\n')}
 
-       ===== রড=====
+${t('dashboard.reportRodHeading')}
 
-রড বিক্রয় = ${formatRodVal(rodSoldKg)}
-${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, true)}\n` : ''}রড প্রাপ্তি = ${formatRodVal(rodBoughtKg, true)}
-রড সরাসরি= ${formatRodVal(rodDirectKg, true)}
-রড স্টক = ${formatRodVal(totalRodStockKg, true)}` : `
-    ===== স্টক সারাংশ =====
-মোট পণ্য পদ/প্রকার = ${toBengaliDigits(products.length)} টি
-মোট মজুদ পরিমাণ = ${toBengaliDigits(Math.round(products.reduce((s, p) => s + (Number(p.stock) || 0), 0)).toLocaleString('en-IN'))} একক`);
+${t('dashboard.reportRodSold', { val: formatRodVal(rodSoldKg) })}
+${dayRodReturnKg > 0 ? `${t('dashboard.reportRodReturn', { val: formatRodVal(dayRodReturnKg, true) })}\n` : ''}${t('dashboard.reportRodBought', { val: formatRodVal(rodBoughtKg, true) })}
+${t('dashboard.reportRodDirect', { val: formatRodVal(rodDirectKg, true) })}
+${t('dashboard.reportRodStock', { val: formatRodVal(totalRodStockKg, true) })}` : `
+${t('dashboard.reportStockSummaryHeading')}
+${t('dashboard.reportTotalProductTypes', { count: formatLocaleDigits(products.length, lang) })}
+${t('dashboard.reportTotalStockQty', { qty: formatLocaleDigits(Math.round(products.reduce((s, p) => s + (Number(p.stock) || 0), 0)).toLocaleString('en-IN'), lang) })}`);
 
     return {
-      dateFormattedBn,
+      dateFormatted,
       totalCashBalance,
       dayChequeAmount,
       cementSoldBags,
@@ -569,13 +583,13 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
       formatQtyOrZero,
       formatRodVal
     };
-  }, [orders, purchases, allTransactions, products, totalCashBalance, shopName]);
+  }, [orders, purchases, allTransactions, products, totalCashBalance, shopName, lang, t]);
 
   const handleCopyDailyReport = () => {
     if (dailyReportData?.fullDailyReportText) {
       navigator.clipboard.writeText(dailyReportData.fullDailyReportText);
       setCopiedReport(true);
-      toast.success('দৈনিক হিসাব রিপোর্ট কপি করা হয়েছে!');
+      toast.success(t('dashboard.toastReportCopied'));
       setTimeout(() => setCopiedReport(false), 2500);
     }
   };
@@ -585,33 +599,51 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
     const curYear = now.getFullYear();
     const curMonth = now.getMonth();
     let monthlyGrossProfit = 0;
-    allTransactions.forEach((t) => {
-      if ((t.transaction_type || '').toLowerCase() !== 'sale') return;
-      if (['pending', 'draft', 'cancelled', 'rejected'].includes((t.status || '').toLowerCase())) return;
-      if ((t.notes || '').includes('isHistoricalLedger')) return;
-      const d = getDate(t.created_at || t.createdAt);
+    allTransactions.forEach((tx) => {
+      if ((tx.transaction_type || '').toLowerCase() !== 'sale') return;
+      if (['pending', 'draft', 'cancelled', 'rejected'].includes((tx.status || '').toLowerCase())) return;
+      if ((tx.notes || '').includes('isHistoricalLedger')) return;
+      const d = getDate(tx.created_at || tx.createdAt);
       if (d.getFullYear() === curYear && d.getMonth() === curMonth) {
-        monthlyGrossProfit += Number(t.profit || 0);
+        monthlyGrossProfit += Number(tx.profit || 0);
       }
     });
     return Math.max(0, Math.round(monthlyGrossProfit));
   }, [allTransactions]);
   const profitMarginPercent = totalMonthlySalesVal > 0 ? Math.min(100, Math.round((netProfitVal / totalMonthlySalesVal) * 100)) : 0;
 
+  const mapDayName = useCallback((rawName: string) => {
+    const dayMap: Record<string, TranslationKey> = {
+      'রবি': 'dashboard.daySun', 'sun': 'dashboard.daySun',
+      'সোম': 'dashboard.dayMon', 'mon': 'dashboard.dayMon',
+      'মঙ্গল': 'dashboard.dayTue', 'tue': 'dashboard.dayTue',
+      'বুধ': 'dashboard.dayWed', 'wed': 'dashboard.dayWed',
+      'বৃহস্পতি': 'dashboard.dayThu', 'thu': 'dashboard.dayThu',
+      'শুক্র': 'dashboard.dayFri', 'fri': 'dashboard.dayFri',
+      'শনি': 'dashboard.daySat', 'sat': 'dashboard.daySat',
+    };
+    const key = dayMap[(rawName || '').trim().toLowerCase()] || dayMap[(rawName || '').trim()];
+    return key ? t(key) : rawName;
+  }, [t]);
+
   const weeklyData = useMemo(() => {
     if (stats?.weeklyData && stats.weeklyData.length > 0) {
-      return stats.weeklyData;
+      return stats.weeklyData.map((d: any) => ({
+        name: mapDayName(d.name),
+        sales: Number(d['বিক্রয়'] ?? d.sales ?? 0),
+        purchases: Number(d['ক্রয়'] ?? d.purchases ?? 0),
+      }));
     }
     return [
-      { name: 'সোম', বিক্রয়: 0, ক্রয়: 0 },
-      { name: 'মঙ্গল', বিক্রয়: 0, ক্রয়: 0 },
-      { name: 'বুধ', বিক্রয়: 0, ক্রয়: 0 },
-      { name: 'বৃহস্পতি', বিক্রয়: 0, ক্রয়: 0 },
-      { name: 'শুক্র', বিক্রয়: 0, ক্রয়: 0 },
-      { name: 'শনি', বিক্রয়: 0, ক্রয়: 0 },
-      { name: 'রবি', বিক্রয়: 0, ক্রয়: 0 },
+      { name: t('dashboard.dayMon'), sales: 0, purchases: 0 },
+      { name: t('dashboard.dayTue'), sales: 0, purchases: 0 },
+      { name: t('dashboard.dayWed'), sales: 0, purchases: 0 },
+      { name: t('dashboard.dayThu'), sales: 0, purchases: 0 },
+      { name: t('dashboard.dayFri'), sales: 0, purchases: 0 },
+      { name: t('dashboard.daySat'), sales: 0, purchases: 0 },
+      { name: t('dashboard.daySun'), sales: 0, purchases: 0 },
     ];
-  }, [stats]);
+  }, [stats, mapDayName, t]);
 
   // Current Month Rod and Cement Sales Analytics
   const monthlyRodAndCementSales = useMemo(() => {
@@ -672,8 +704,12 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
     const rodKgFormatted = rodTotalKg % 1 === 0 ? rodTotalKg.toLocaleString('en-IN') : rodTotalKg.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const cementBagsFormatted = cementTotalBags.toLocaleString('en-IN');
 
-    const rodDisplayMain = rodTotalKg >= 1000 ? `${toBengaliDigits(rodTonFormatted)} টন` : `${toBengaliDigits(rodKgFormatted)} কেজি`;
-    const rodDisplaySub = rodTotalKg >= 1000 ? `${toBengaliDigits(rodKgFormatted)} কেজি` : (rodTotalKg > 0 ? `${toBengaliDigits(rodTonFormatted)} টন` : '');
+    const tonLbl = t('dashboard.tonUnit');
+    const kgLbl = t('dashboard.kgUnit');
+    const bagLbl = t('dashboard.bagUnit');
+    const unitLbl = t('dashboard.unitsUnit');
+    const rodDisplayMain = rodTotalKg >= 1000 ? `${formatLocaleDigits(rodTonFormatted, lang)} ${tonLbl}` : `${formatLocaleDigits(rodKgFormatted, lang)} ${kgLbl}`;
+    const rodDisplaySub = rodTotalKg >= 1000 ? `${formatLocaleDigits(rodKgFormatted, lang)} ${kgLbl}` : (rodTotalKg > 0 ? `${formatLocaleDigits(rodTonFormatted, lang)} ${tonLbl}` : '');
 
     return {
       rodTotalAmount,
@@ -681,20 +717,20 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
       rodTon,
       rodDisplayMain,
       rodDisplaySub,
-      rodTonStr: `${toBengaliDigits(rodTonFormatted)} টন`,
-      rodKgStr: `${toBengaliDigits(rodKgFormatted)} কেজি`,
+      rodTonStr: `${formatLocaleDigits(rodTonFormatted, lang)} ${tonLbl}`,
+      rodKgStr: `${formatLocaleDigits(rodKgFormatted, lang)} ${kgLbl}`,
       cementTotalAmount,
       cementTotalBags,
-      cementBagsStr: `${toBengaliDigits(cementBagsFormatted)} ব্যাগ`,
+      cementBagsStr: `${formatLocaleDigits(cementBagsFormatted, lang)} ${bagLbl}`,
       monthlyTotalUnits,
-      monthlyTotalUnitsStr: `${toBengaliDigits(Math.round(monthlyTotalUnits).toLocaleString('en-IN'))} ইউনিট`,
+      monthlyTotalUnitsStr: `${formatLocaleDigits(Math.round(monthlyTotalUnits).toLocaleString('en-IN'), lang)} ${unitLbl}`,
     };
-  }, [orders]);
+  }, [orders, lang, t]);
 
   // Last 7 Days Rod & Cement Sales Trend
   const weeklyCategoryTrend = useMemo(() => {
     const days: { dateStr: string; name: string; rodAmount: number; rodKg: number; cementAmount: number; cementBags: number }[] = [];
-    const dayNames = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
+    const dayNames = [t('dashboard.daySun'), t('dashboard.dayMon'), t('dashboard.dayTue'), t('dashboard.dayWed'), t('dashboard.dayThu'), t('dashboard.dayFri'), t('dashboard.daySat')];
     const now = new Date();
 
     const safeParseDate = (dVal: any) => {
@@ -753,16 +789,16 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
     });
 
     return days;
-  }, [orders]);
+  }, [orders, t]);
 
   // Real Financial Pie Data
   const financialPieData = useMemo(() => {
     return [
-      { name: 'মোট বিক্রয়', value: totalMonthlySalesVal, color: '#f97316' },
-      { name: 'মোট ক্রয়', value: totalMonthlyPurchasesVal, color: '#6366f1' },
-      { name: 'নিট লাভ', value: netProfitVal, color: '#10b981' },
+      { name: t('dashboard.pieTotalSales'), value: totalMonthlySalesVal, color: '#f97316' },
+      { name: t('dashboard.pieTotalPurchases'), value: totalMonthlyPurchasesVal, color: '#6366f1' },
+      { name: t('dashboard.pieNetProfit'), value: netProfitVal, color: '#10b981' },
     ];
-  }, [totalMonthlySalesVal, totalMonthlyPurchasesVal, netProfitVal]);
+  }, [totalMonthlySalesVal, totalMonthlyPurchasesVal, netProfitVal, t]);
 
   // All Products Purchase Price List (from Stock/Inventory Page)
   const productPriceList = useMemo(() => {
@@ -772,7 +808,8 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
 
     return products.map((p) => {
       const name = fixMiliName(p.name);
-      const unit = p.unit || (name.includes('রড') ? 'কেজি' : 'ব্যাগ');
+      const rawUnit = p.unit || (name.includes('রড') ? 'কেজি' : 'ব্যাগ');
+      const unitDisplay = td(rawUnit);
       const purchasePrice = Number(p.purchasePrice || 0);
       const stock = Number(p.stock || 0);
       const totalStockVal = purchasePrice * stock;
@@ -781,15 +818,15 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
         id: p.id,
         name,
         brand: p.brand || '',
-        unit,
+        unit: unitDisplay,
         purchasePrice,
         stock,
         totalStockVal,
-        purchasePriceFormatted: purchasePrice > 0 ? `${toBengaliDigits(purchasePrice.toLocaleString('en-IN'))} ৳` : 'দর নেই',
-        stockFormatted: `${toBengaliDigits(stock.toLocaleString('en-IN'))} ${unit}`
+        purchasePriceFormatted: purchasePrice > 0 ? `${formatLocaleDigits(purchasePrice.toLocaleString('en-IN'), lang)} ৳` : t('dashboard.noRate'),
+        stockFormatted: `${formatLocaleDigits(stock.toLocaleString('en-IN'), lang)} ${unitDisplay}`
       };
     });
-  }, [products]);
+  }, [products, lang, t, td]);
 
   const hasConstructionProducts = useMemo(() => {
     return products.some(p => isRodProduct(p) || isCementProduct(p));
@@ -819,9 +856,12 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
     }
     return filtered.slice(0, 4).map(p => ({
       name: fixMiliName(p.name),
-      stock: `${p.stock || 0} ${p.unit || 'একক'} বাকি`
+      stock: t('dashboard.stockRemaining', {
+        qty: formatLocaleDigits(p.stock || 0, lang),
+        unit: p.unit ? td(p.unit) : t('dashboard.unitFallback'),
+      })
     }));
-  }, [products]);
+  }, [products, lang, t, td]);
 
   // Real Recent Sales List
   const recentSalesList = useMemo(() => {
@@ -830,27 +870,32 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
     }
 
     return orders.slice(0, 5).map(o => {
-      const firstItemName = o.items && o.items.length > 0 ? fixMiliName(o.items[0].name) : 'পণ্য';
-      const extraItems = o.items && o.items.length > 1 ? ` (+${toBnNum(o.items.length - 1)}টি)` : '';
+      const firstItemName = o.items && o.items.length > 0 ? fixMiliName(o.items[0].name) : t('dashboard.productFallback');
+      const extraItems = o.items && o.items.length > 1 ? t('dashboard.extraItemsSuffix', { count: formatLocaleDigits(o.items.length - 1, lang) }) : '';
       const itemDesc = `${firstItemName}${extraItems}`;
       
       const d = getDate(o.createdAt);
       const diffMins = Math.max(1, Math.round((new Date().getTime() - d.getTime()) / (1000 * 60)));
-      const timeStr = diffMins < 60 ? `${toBnNum(diffMins)} মি আগে` : diffMins < 1440 ? `${toBnNum(Math.round(diffMins / 60))} ঘ আগে` : d.toLocaleDateString('bn-BD');
+      const timeStr = diffMins < 60
+        ? t('dashboard.minsAgo', { count: formatLocaleDigits(diffMins, lang) })
+        : diffMins < 1440
+          ? t('dashboard.hoursAgo', { count: formatLocaleDigits(Math.round(diffMins / 60), lang) })
+          : d.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB');
 
       const due = o.dueAmount ?? ((o.totalAmount || 0) - (o.paidAmount || 0));
       const paid = o.paidAmount || 0;
-      const status = due <= 0 ? 'পরিশোধিত' : paid > 0 ? 'আংশিক' : 'বাকি';
+      const statusCode = due <= 0 ? 'paid' : paid > 0 ? 'partial' : 'due';
 
       return {
-        customer: o.customerName || 'সম্মানিত কাস্টমার',
-        amount: formatBnCurrency(o.totalAmount || 0),
+        customer: o.customerName || t('dashboard.valuedCustomerFallback'),
+        amount: formatMoney(o.totalAmount || 0, lang),
         item: itemDesc,
         time: timeStr,
-        status
+        statusCode,
+        status: td(statusCode),
       };
     });
-  }, [orders]);
+  }, [orders, lang, t, td]);
 
   return (
     <Shell>
@@ -861,21 +906,21 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/30 text-amber-300 text-[10px] font-bold border border-amber-400/20">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              লাইভ ক্যাশ ও ব্যালেন্স
+              {t('dashboard.liveCashBalance')}
             </span>
             <span className="text-[11px] font-bold text-amber-100/80">
-              {dailyReportData?.dateFormattedBn || toBengaliDigits(new Date().toLocaleDateString('en-GB'))} ইং
+              {dailyReportData?.dateFormatted || `${formatDigits(new Date().toLocaleDateString('en-GB'))}${t('dashboard.dateSuffix')}`}
             </span>
           </div>
 
           <div className="mb-3">
-            <p className="text-[11px] font-semibold text-amber-100/75 mb-0.5">নগদ ক্যাশ ব্যালেন্স</p>
+            <p className="text-[11px] font-semibold text-amber-100/75 mb-0.5">{t('dashboard.cashBalanceTitle')}</p>
             <div
               onClick={() => setShowCashBalance(prev => !prev)}
               className="inline-flex items-center gap-2 cursor-pointer select-none"
             >
               <h2 className="text-[26px] font-black tracking-tight leading-none text-white">
-                {showCashBalance ? <AnimatedStatValue value={formatBnCurrency(totalCashBalance)} /> : '৳ ••••••'}
+                {showCashBalance ? <AnimatedStatValue value={formatMoney(totalCashBalance, lang)} /> : '৳ ••••••'}
               </h2>
               <span className="text-amber-200/70">
                 {showCashBalance ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -890,12 +935,12 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
             >
               <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-amber-100/80 mb-1">
                 <span className="inline-flex items-center gap-1">
-                  <Landmark className="w-3 h-3 text-sky-300" /> ব্যাংক ব্যালেন্স
+                  <Landmark className="w-3 h-3 text-sky-300" /> {t('dashboard.bankBalanceTitle')}
                 </span>
                 {showBankBalance ? <EyeOff className="w-3 h-3 opacity-70" /> : <Eye className="w-3 h-3 opacity-70" />}
               </div>
               <p className="text-sm font-black text-white truncate">
-                {showBankBalance ? <AnimatedStatValue value={formatBnCurrency(totalBankBalance)} /> : '৳ ••••••'}
+                {showBankBalance ? <AnimatedStatValue value={formatMoney(totalBankBalance, lang)} /> : '৳ ••••••'}
               </p>
             </div>
 
@@ -905,10 +950,10 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
             >
               <div className="flex items-center gap-1 text-[10px] font-bold text-amber-100/80 mb-1">
                 <Banknote className="w-3 h-3 text-rose-300" />
-                <span>মোট বকেয়া পাওনা</span>
+                <span>{t('dashboard.totalDuesTitle')}</span>
               </div>
               <p className="text-sm font-black text-amber-300 truncate">
-                <AnimatedStatValue value={formatBnCurrency(totalDuesAmount)} />
+                <AnimatedStatValue value={formatMoney(totalDuesAmount, lang)} />
               </p>
             </Link>
           </div>
@@ -920,7 +965,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
             <>
               <div className="rounded-2xl bg-white border border-slate-200/80 p-3.5 shadow-xs">
                 <div className="flex items-center justify-between gap-1 mb-1.5">
-                  <span className="text-[11px] font-bold text-slate-500">মাসিক রড বিক্রি</span>
+                  <span className="text-[11px] font-bold text-slate-500">{t('dashboard.monthlyRodSalesShort')}</span>
                   <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
                     <TrendingUp className="w-3.5 h-3.5" />
                   </span>
@@ -933,39 +978,39 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
 
               <div className="rounded-2xl bg-white border border-slate-200/80 p-3.5 shadow-xs">
                 <div className="flex items-center justify-between gap-1 mb-1.5">
-                  <span className="text-[11px] font-bold text-slate-500">মাসিক সিমেন্ট</span>
+                  <span className="text-[11px] font-bold text-slate-500">{t('dashboard.monthlyCementShort')}</span>
                   <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
                     <PackageCheck className="w-3.5 h-3.5" />
                   </span>
                 </div>
                 <p className="text-lg font-black text-slate-900 leading-tight"><AnimatedStatValue value={monthlyRodAndCementSales.cementBagsStr} /></p>
-                <p className="text-[10px] font-semibold text-slate-400 mt-0.5">চলতি মাসের মোট</p>
+                <p className="text-[10px] font-semibold text-slate-400 mt-0.5">{t('dashboard.thisMonthTotal')}</p>
               </div>
             </>
           ) : (
             <>
               <div className="rounded-2xl bg-white border border-slate-200/80 p-3.5 shadow-xs">
                 <div className="flex items-center justify-between gap-1 mb-1.5">
-                  <span className="text-[11px] font-bold text-slate-500">মাসিক বিক্রি</span>
+                  <span className="text-[11px] font-bold text-slate-500">{t('dashboard.monthlySalesShort')}</span>
                   <span className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center flex-shrink-0">
                     <TrendingUp className="w-3.5 h-3.5" />
                   </span>
                 </div>
                 <p className="text-lg font-black text-slate-900 leading-tight"><AnimatedStatValue value={monthlyRodAndCementSales.monthlyTotalUnitsStr} /></p>
-                <p className="text-[10px] font-semibold text-slate-400 mt-0.5">চলতি মাসের মোট</p>
+                <p className="text-[10px] font-semibold text-slate-400 mt-0.5">{t('dashboard.thisMonthTotal')}</p>
               </div>
 
               <div className="rounded-2xl bg-white border border-slate-200/80 p-3.5 shadow-xs">
                 <div className="flex items-center justify-between gap-1 mb-1.5">
-                  <span className="text-[11px] font-bold text-slate-500">মোট মজুদ পণ্য</span>
+                  <span className="text-[11px] font-bold text-slate-500">{t('dashboard.totalStockProducts')}</span>
                   <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
                     <PackageCheck className="w-3.5 h-3.5" />
                   </span>
                 </div>
                 <p className="text-lg font-black text-slate-900 leading-tight">
-                  <AnimatedStatValue value={`${toBengaliDigits(Math.round(totalStockUnits).toLocaleString('en-IN'))} একক`} />
+                  <AnimatedStatValue value={t('dashboard.stockUnitsValue', { qty: formatDigits(Math.round(totalStockUnits).toLocaleString('en-IN')) })} />
                 </p>
-                <p className="text-[10px] font-semibold text-slate-400 mt-0.5">{toBengaliDigits(products.length)} ধরনের আইটেম</p>
+                <p className="text-[10px] font-semibold text-slate-400 mt-0.5">{t('dashboard.itemTypesCount', { count: formatDigits(products.length) })}</p>
               </div>
             </>
           )}
@@ -976,9 +1021,9 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Zap className="w-4 h-4 text-[#b88e2d]" />
-              <h3 className="text-xs font-black text-slate-900">দ্রুত শর্টকাট</h3>
+              <h3 className="text-xs font-black text-slate-900">{t('dashboard.quickShortcutsTitle')}</h3>
             </div>
-            <span className="text-[10px] font-semibold text-slate-400">এক ট্যাপেই কাজ</span>
+            <span className="text-[10px] font-semibold text-slate-400">{t('dashboard.oneTapAction')}</span>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
@@ -995,7 +1040,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                   <action.icon className="w-4.5 h-4.5" />
                 </div>
                 <span className="text-[11px] font-bold text-slate-800 text-center leading-tight line-clamp-1">
-                  {action.label}
+                  {t(action.labelKey)}
                 </span>
               </Link>
             ))}
@@ -1008,23 +1053,23 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-2.5">
                 <p className="text-[10px] font-bold text-emerald-700">
-                  {hasConstructionProducts ? 'সিমেন্ট বিক্রি / স্টক' : 'মোট পণ্য প্রকার'}
+                  {hasConstructionProducts ? t('dashboard.cementSaleStockLabel') : t('dashboard.totalProductTypesLabel')}
                 </p>
                 <p className="text-xs font-black text-slate-900 mt-0.5">
                   {hasConstructionProducts
-                    ? `${dailyReportData.formatQtyOrZero(dailyReportData.cementSoldBags)} / ${dailyReportData.formatQtyOrZero(dailyReportData.totalCementStockBags)} ব্যাগ`
-                    : `${toBengaliDigits(products.length)} টি আইটেম`}
+                    ? `${dailyReportData.formatQtyOrZero(dailyReportData.cementSoldBags)} / ${dailyReportData.formatQtyOrZero(dailyReportData.totalCementStockBags)} ${t('dashboard.bagUnit')}`
+                    : t('dashboard.itemsCountLabel', { count: formatDigits(products.length) })}
                 </p>
               </div>
 
               <div className="rounded-2xl bg-amber-50/70 border border-amber-100 p-2.5">
                 <p className="text-[10px] font-bold text-amber-800">
-                  {hasConstructionProducts ? 'রড বিক্রি / স্টক' : 'মোট মজুদ পরিমাণ'}
+                  {hasConstructionProducts ? t('dashboard.rodSaleStockLabel') : t('dashboard.totalStockQtyLabel')}
                 </p>
                 <p className="text-xs font-black text-slate-900 mt-0.5 truncate">
                   {hasConstructionProducts
                     ? `${dailyReportData.formatRodVal(dailyReportData.rodSoldKg)} / ${dailyReportData.formatRodVal(dailyReportData.totalRodStockKg)}`
-                    : `${toBengaliDigits(Math.round(totalStockUnits).toLocaleString('en-IN'))} একক`}
+                    : t('dashboard.stockUnitsValue', { qty: formatDigits(Math.round(totalStockUnits).toLocaleString('en-IN')) })}
                 </p>
               </div>
             </div>
@@ -1035,7 +1080,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
               className="w-full py-2 px-3 rounded-xl bg-[#faf8f5] border border-[#e2d7c5] text-[#8c6b1c] text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform cursor-pointer"
             >
               {copiedReport ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedReport ? 'টেক্সট রিপোর্ট কপি হয়েছে!' : 'সম্পূর্ণ টেক্সট রিপোর্ট কপি করুন'}</span>
+              <span>{copiedReport ? t('dashboard.copiedTextReport') : t('dashboard.copyFullTextReport')}</span>
             </button>
           </div>
         )}
@@ -1045,10 +1090,10 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Receipt className="w-4 h-4 text-blue-600" />
-              <h3 className="text-xs font-black text-slate-900">সাম্প্রতিক বিক্রয়</h3>
+              <h3 className="text-xs font-black text-slate-900">{t('dashboard.recentSalesTitle')}</h3>
             </div>
             <Link href="/invoices" className="text-[11px] font-bold text-amber-700 inline-flex items-center gap-0.5">
-              সব দেখুন <ChevronRight className="w-3.5 h-3.5" />
+              {t('dashboard.seeAll')} <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
@@ -1063,9 +1108,9 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                   <p className="text-xs font-black text-slate-900">{sale.amount}</p>
                   <span className={cn(
                     "inline-block mt-0.5 px-2 py-0.5 rounded-full text-[9px] font-black",
-                    sale.status === 'পরিশোধিত'
+                    sale.statusCode === 'paid'
                       ? 'bg-emerald-100 text-emerald-700'
-                      : sale.status === 'আংশিক'
+                      : sale.statusCode === 'partial'
                         ? 'bg-amber-100 text-amber-700'
                         : 'bg-rose-100 text-rose-700'
                   )}>
@@ -1074,7 +1119,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                 </div>
               </div>
             )) : (
-              <p className="text-center text-xs text-slate-400 py-4 font-bold">সাম্প্রতিক কোনো বিক্রয় নেই</p>
+              <p className="text-center text-xs text-slate-400 py-4 font-bold">{t('dashboard.noRecentSales')}</p>
             )}
           </div>
         </div>
@@ -1084,10 +1129,10 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-rose-600" />
-              <h3 className="text-xs font-black text-rose-700">কম স্টক সতর্কতা</h3>
+              <h3 className="text-xs font-black text-rose-700">{t('dashboard.lowStockAlertsTitle')}</h3>
             </div>
             <Link href="/inventory/low-stock" className="text-[11px] font-bold text-rose-600 inline-flex items-center gap-0.5">
-              সব দেখুন <ArrowRight className="w-3 h-3" />
+              {t('dashboard.seeAll')} <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
 
@@ -1101,7 +1146,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
               </div>
             )) : (
               <div className="py-3 text-center text-xs text-emerald-600 font-bold bg-emerald-50/60 rounded-xl border border-emerald-100">
-                ✓ কোনো কম স্টক পণ্য নেই!
+                {t('dashboard.noLowStockMobile')}
               </div>
             )}
           </div>
@@ -1112,10 +1157,10 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Tag className="w-4 h-4 text-amber-600" />
-              <h3 className="text-xs font-black text-slate-900">পণ্যের মূল্য তালিকা</h3>
+              <h3 className="text-xs font-black text-slate-900">{t('dashboard.productPriceListMobile')}</h3>
             </div>
             <Link href="/inventory" className="text-[11px] font-bold text-amber-700 inline-flex items-center gap-0.5">
-              স্টক <ArrowRight className="w-3 h-3" />
+              {t('dashboard.stockShortLink')} <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
 
@@ -1125,19 +1170,19 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
               type="text"
               value={productPriceSearch}
               onChange={(e) => setProductPriceSearch(e.target.value)}
-              placeholder="পণ্যের নাম খুঁজুন..."
+              placeholder={t('dashboard.searchProductPlaceholder')}
               className="w-full pl-8 pr-3 py-2 text-xs rounded-xl bg-[#faf8f5] border border-slate-200 focus:outline-none focus:border-amber-500"
             />
           </div>
 
           <div className="space-y-1.5 max-h-72 overflow-y-auto custom-scrollbar">
-            {filteredProductPrices.slice(0, 8).map((p: any) => (
+            {filteredProductPrices.slice(0, 8).map((p) => (
               <div key={p.id} className="rounded-xl bg-[#faf8f5]/90 border border-slate-100 px-3 py-2 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-800 truncate">{p.name}</p>
-                  <p className="text-[10px] font-semibold text-slate-400">স্টক: {p.stock}</p>
+                  <p className="text-[10px] font-semibold text-slate-400">{t('dashboard.stockColon', { val: p.stockFormatted })}</p>
                 </div>
-                <span className="text-xs font-black text-amber-700 flex-shrink-0">{p.price}</span>
+                <span className="text-xs font-black text-amber-700 flex-shrink-0">{p.purchasePriceFormatted}</span>
               </div>
             ))}
           </div>
@@ -1152,57 +1197,61 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
           {/* CARD 1: CASH BALANCE (Smooth Curved Area Chart) */}
           <StatCard 
             className="col-span-2 sm:col-span-1"
-            title="নগদ ক্যাশ ব্যালেন্স" 
-            value={formatBnCurrency(totalCashBalance)} 
+            title={t('dashboard.cashBalanceTitle')} 
+            value={formatMoney(totalCashBalance, lang)} 
             icon={Wallet} 
-            trend={totalCashBalance < 0 ? 'ঘাটতি' : 'ক্যাশ'} 
+            trend={totalCashBalance < 0 ? t('dashboard.deficitTrend') : t('dashboard.cashTrend')} 
             trendUp={totalCashBalance >= 0} 
-            description={totalCashBalance < 0 ? 'ক্যাশ ব্যালেন্স ঘাটতি' : 'গাল্লা ক্যাশ ব্যালেন্স'}
+            description={totalCashBalance < 0 ? t('dashboard.cashDeficitDesc') : t('dashboard.cashDrawerDesc')}
             bg={totalCashBalance < 0 ? 'bg-gradient-to-br from-rose-500 to-red-600' : 'bg-gradient-to-br from-emerald-500 to-teal-500'}
             iconBg={totalCashBalance < 0 ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600'}
             badgeBg={totalCashBalance < 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}
             graphType="area"
             strokeColor={totalCashBalance < 0 ? '#ef4444' : '#10b981'}
             gradId="cashGrad"
-            graphData={weeklyData.map(d => ({ v: d.বিক্রয় }))}
+            graphData={weeklyData.map(d => ({ v: d.sales }))}
             isMaskable={true}
             isRevealed={showCashBalance}
             onToggleReveal={() => setShowCashBalance(prev => !prev)}
+            hideBalanceTooltip={t('dashboard.hideBalanceTooltip')}
+            showBalanceTooltip={t('dashboard.showBalanceTooltip')}
           />
 
           {/* CARD 2: BANK BALANCE (Stepped Line Chart) */}
           <StatCard 
-            title="ব্যাংক ব্যালেন্স" 
-            value={formatBnCurrency(totalBankBalance)} 
+            title={t('dashboard.bankBalanceTitle')} 
+            value={formatMoney(totalBankBalance, lang)} 
             icon={Landmark} 
-            trend={totalBankBalance < 0 ? 'ঘাটতি' : 'ব্যাংক জমা'} 
+            trend={totalBankBalance < 0 ? t('dashboard.deficitTrend') : t('dashboard.bankDepositTrend')} 
             trendUp={totalBankBalance >= 0} 
-            description={totalBankBalance < 0 ? 'ব্যাংক ব্যালেন্স মাইনাস' : 'ব্যাংক অ্যাকাউন্টের জমা'}
+            description={totalBankBalance < 0 ? t('dashboard.bankNegativeDesc') : t('dashboard.bankDepositDesc')}
             bg={totalBankBalance < 0 ? 'bg-gradient-to-br from-rose-500 to-red-600' : 'bg-gradient-to-br from-blue-600 to-indigo-600'}
             iconBg={totalBankBalance < 0 ? 'bg-rose-100 text-rose-600' : 'bg-blue-100 text-blue-600'}
             badgeBg={totalBankBalance < 0 ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'}
             graphType="step"
             strokeColor={totalBankBalance < 0 ? '#ef4444' : '#3b82f6'}
-            graphData={weeklyData.map(d => ({ v: d.ক্রয় }))}
+            graphData={weeklyData.map(d => ({ v: d.purchases }))}
             isMaskable={true}
             isRevealed={showBankBalance}
             onToggleReveal={() => setShowBankBalance(prev => !prev)}
+            hideBalanceTooltip={t('dashboard.hideBalanceTooltip')}
+            showBalanceTooltip={t('dashboard.showBalanceTooltip')}
           />
 
           {/* CARD 3: TOTAL DUES (Pillar Bar Histogram Chart) */}
           <StatCard 
-            title="মোট বকেয়া পাওনা" 
-            value={formatBnCurrency(totalDuesAmount)} 
+            title={t('dashboard.totalDuesTitle')} 
+            value={formatMoney(totalDuesAmount, lang)} 
             icon={Banknote} 
-            trend="কাস্টমার পাওনা" 
+            trend={t('dashboard.customerDuesTrend')} 
             trendUp={false} 
-            description="ক্রেতাদের বকেয়া পাওনা"
+            description={t('dashboard.customerDuesDesc')}
             bg="bg-gradient-to-br from-rose-500 to-pink-600"
             iconBg="bg-rose-100 text-rose-600"
             badgeBg="bg-rose-100 text-rose-700"
             graphType="bar"
             strokeColor="#f43f5e"
-            graphData={weeklyData.map(d => ({ v: Math.max(0, d.বিক্রয় - d.ক্রয়) }))}
+            graphData={weeklyData.map(d => ({ v: Math.max(0, d.sales - d.purchases) }))}
           />
 
           {/* CARD 4 & 5: DYNAMICALLY ADAPT FOR GENERAL VS CONSTRUCTION STORES */}
@@ -1210,13 +1259,13 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
             <>
               {/* CARD 4: MONTHLY ROD SALES */}
               <StatCard 
-                title="চলতি মাসের রড বিক্রি" 
+                title={t('dashboard.monthlyRodSalesTitle')} 
                 value={monthlyRodAndCementSales.rodDisplayMain} 
                 subValue={monthlyRodAndCementSales.rodDisplaySub || undefined}
                 icon={TrendingUp} 
-                trend="রড সেলস" 
+                trend={t('dashboard.rodSalesTrend')} 
                 trendUp={true} 
-                description="চলতি মাসের মোট রড"
+                description={t('dashboard.monthlyRodDesc')}
                 bg="bg-gradient-to-br from-[#8c6b1c] via-[#b88e2d] to-[#d4af37]"
                 iconBg="bg-amber-100/90 text-amber-800"
                 badgeBg="bg-amber-100 text-amber-800"
@@ -1227,12 +1276,12 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
 
               {/* CARD 5: MONTHLY CEMENT SALES */}
               <StatCard 
-                title="চলতি মাসের সিমেন্ট বিক্রি" 
+                title={t('dashboard.monthlyCementSalesTitle')} 
                 value={monthlyRodAndCementSales.cementBagsStr} 
                 icon={PackageCheck} 
-                trend="সিমেন্ট সেলস" 
+                trend={t('dashboard.cementSalesTrend')} 
                 trendUp={true} 
-                description="চলতি মাসের মোট সিমেন্ট"
+                description={t('dashboard.monthlyCementDesc')}
                 bg="bg-gradient-to-br from-amber-500 via-amber-600 to-yellow-600"
                 iconBg="bg-amber-100 text-amber-800"
                 badgeBg="bg-amber-100 text-amber-800"
@@ -1244,33 +1293,33 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
             <>
               {/* CARD 4: MONTHLY TOTAL UNITS SOLD */}
               <StatCard 
-                title="চলতি মাসের বিক্রি পরিমাণ" 
+                title={t('dashboard.monthlySalesQtyTitle')} 
                 value={monthlyRodAndCementSales.monthlyTotalUnitsStr} 
                 icon={TrendingUp} 
-                trend="মোট বিক্রি" 
+                trend={t('dashboard.totalSalesTrend')} 
                 trendUp={true} 
-                description="চলতি মাসের পণ্যের মোট একক"
+                description={t('dashboard.monthlySalesQtyDesc')}
                 bg="bg-gradient-to-br from-indigo-500 via-indigo-600 to-blue-700"
                 iconBg="bg-indigo-100 text-indigo-700"
                 badgeBg="bg-indigo-100 text-indigo-800"
                 graphType="double-line"
                 strokeColor="#6366f1"
-                graphData={weeklyData.map(d => ({ v: d.বিক্রয়, t: d.ক্রয় }))}
+                graphData={weeklyData.map(d => ({ v: d.sales, t: d.purchases }))}
               />
 
               {/* CARD 5: TOTAL CURRENT INVENTORY UNITS */}
               <StatCard 
-                title="দোকানে মোট মজুদ পণ্য" 
-                value={`${toBengaliDigits(Math.round(totalStockUnits).toLocaleString('en-IN'))} একক`} 
+                title={t('dashboard.shopTotalStockTitle')} 
+                value={t('dashboard.stockUnitsValue', { qty: formatDigits(Math.round(totalStockUnits).toLocaleString('en-IN')) })} 
                 icon={PackageCheck} 
-                trend={`${toBengaliDigits(products.length)} ধরনের আইটেম`} 
+                trend={t('dashboard.itemTypesCount', { count: formatDigits(products.length) })} 
                 trendUp={true} 
-                description="বর্তমান সক্রিয় পণ্যের মোট স্টক"
+                description={t('dashboard.activeProductsStockDesc')}
                 bg="bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700"
                 iconBg="bg-emerald-100 text-emerald-800"
                 badgeBg="bg-emerald-100 text-emerald-800"
                 graphType="segmented-bars"
-                graphData={weeklyData.map(d => ({ v: d.ক্রয় }))}
+                graphData={weeklyData.map(d => ({ v: d.purchases }))}
               />
             </>
           )}
@@ -1285,17 +1334,17 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xs sm:text-sm font-black text-slate-900 leading-none">দ্রুত শর্টকাট ও কার্যক্রম</h3>
+                  <h3 className="text-xs sm:text-sm font-black text-slate-900 leading-none">{t('dashboard.quickShortcutsFullTitle')}</h3>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70">
-                    {toBnNum(allShortcuts.length)}টি অ্যাকশন
+                    {t('dashboard.actionsCountBadge', { count: formatDigits(allShortcuts.length) })}
                   </span>
                 </div>
-                <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium mt-1">দোকানের প্রধান ও নিয়মিত কার্যক্রমগুলো এক ক্লিকে সম্পন্ন করুন</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium mt-1">{t('dashboard.quickShortcutsSubtitle')}</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-slate-400 font-medium">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/60">
-                <Sparkles className="w-3 h-3 text-[#b88e2d]" /> এক ক্লিকে সরাসরি প্রবেশ
+                <Sparkles className="w-3 h-3 text-[#b88e2d]" /> {t('dashboard.oneClickDirectAccess')}
               </span>
             </div>
           </div>
@@ -1326,7 +1375,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                   </div>
 
                   <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/90 text-slate-600 border border-slate-200/70 shadow-2xs group-hover:border-slate-300 transition-colors">
-                    {action.tag}
+                    {t(action.tagKey)}
                   </span>
                 </div>
 
@@ -1337,13 +1386,13 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                       "text-xs sm:text-[13px] font-black text-slate-900 tracking-tight transition-colors leading-snug truncate",
                       action.accentText
                     )}>
-                      {action.label}
+                      {t(action.labelKey)}
                     </h4>
                     <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-200 opacity-0 group-hover:opacity-100 flex-shrink-0" />
                   </div>
 
                   <p className="text-[9.5px] sm:text-[10px] text-slate-400 group-hover:text-slate-600 font-medium leading-tight truncate">
-                    {action.sub}
+                    {t(action.subKey)}
                   </p>
                 </div>
               </Link>
@@ -1357,19 +1406,19 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
           <div className="col-span-12 lg:col-span-7 bg-white rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-200/80 font-bengali flex flex-col justify-between">
             <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div>
-                <h3 className="font-black text-[#2e2316] text-base">সাপ্তাহিক লেনদেন বিশ্লেষণ</h3>
-                <p className="text-xs font-semibold text-slate-400">গত ৭ দিনের বিক্রি ও ক্রয়ের তুলনামূলক চার্ট</p>
+                <h3 className="font-black text-[#2e2316] text-base">{t('dashboard.weeklyAnalysisTitle')}</h3>
+                <p className="text-xs font-semibold text-slate-400">{t('dashboard.weeklyAnalysisSubtitle')}</p>
               </div>
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-1.5">
                   <div className="w-3 h-3 rounded-full bg-[#c6972c]" />
-                  <span className="text-xs font-bold text-slate-600">বিক্রয়</span>
+                  <span className="text-xs font-bold text-slate-600">{t('dashboard.chartSales')}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <div className="w-3 h-3 rounded-full bg-emerald-600" />
-                  <span className="text-xs font-bold text-slate-600">ক্রয়</span>
+                  <span className="text-xs font-bold text-slate-600">{t('dashboard.chartPurchases')}</span>
                 </div>
-                <span className="px-3 py-1 bg-[#fbf5e6] text-[#8c6b1c] rounded-lg text-[10px] font-black uppercase tracking-widest border border-[#e6d29f]">এই সপ্তাহ</span>
+                <span className="px-3 py-1 bg-[#fbf5e6] text-[#8c6b1c] rounded-lg text-[10px] font-black uppercase tracking-widest border border-[#e6d29f]">{t('dashboard.thisWeekBadge')}</span>
               </div>
             </div>
             <div className="p-4 sm:p-6 flex-1 min-h-[320px] w-full min-w-0">
@@ -1388,10 +1437,10 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     </defs>
                     <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#f1f5f9" />
                     <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} className="font-bold" dy={10} />
-                    <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `৳${toBnNum((v / 1000).toFixed(0))}কে`} dx={-8} />
+                    <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => t('dashboard.yAxisK', { val: formatDigits((v / 1000).toFixed(0)) })} dx={-8} />
                     <Tooltip contentStyle={{ borderRadius: '14px', border: '1px solid #e8dfd0', boxShadow: '0 20px 40px -10px rgba(184,142,45,0.15)', fontSize: '12px', fontWeight: 700, padding: '10px 16px' }} itemStyle={{ color: '#2e2316' }} />
-                    <Area type="monotone" dataKey="বিক্রয়" stroke="#c6972c" strokeWidth={3} fillOpacity={1} fill="url(#gSales)" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#c6972c' }} />
-                    <Area type="monotone" dataKey="ক্রয়" stroke="#059669" strokeWidth={3} fillOpacity={1} fill="url(#gPurchase)" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#059669' }} />
+                    <Area type="monotone" dataKey="sales" name={t('dashboard.chartSales')} stroke="#c6972c" strokeWidth={3} fillOpacity={1} fill="url(#gSales)" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#c6972c' }} />
+                    <Area type="monotone" dataKey="purchases" name={t('dashboard.chartPurchases')} stroke="#059669" strokeWidth={3} fillOpacity={1} fill="url(#gPurchase)" dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#059669' }} />
                   </AreaChart>
                 </ResponsiveContainer>
               )}
@@ -1418,10 +1467,10 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     <div className="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shadow-2xs">
                       <FileText className="w-3.5 h-3.5" />
                     </div>
-                    <span>ডেইলি রিপোর্ট</span>
+                    <span>{t('dashboard.dailyReportTitle')}</span>
                   </h3>
                   <span className="text-[10px] sm:text-[10.5px] text-amber-900 font-bold bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md">
-                    {dailyReportData.dateFormattedBn}
+                    {dailyReportData.dateFormatted}
                   </span>
                 </div>
               </div>
@@ -1430,24 +1479,24 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                 <button
                   onClick={handleCopyDailyReport}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] px-2.5 py-1.5 rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1"
-                  title="হোয়াটসঅ্যাপ / এসএমএস ফরম্যাটে রিপোর্ট কপি করুন"
+                  title={t('dashboard.copyTooltip')}
                 >
                   {copiedReport ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedReport ? 'কপি হয়েছে' : 'কপি'}</span>
+                  <span>{copiedReport ? t('dashboard.copiedShort') : t('dashboard.copyShort')}</span>
                 </button>
 
                 <button
                   onClick={() => setShowTextPreview(!showTextPreview)}
                   className="bg-white hover:bg-slate-100 text-slate-700 font-bold text-[10px] px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-2xs transition-all cursor-pointer"
-                  title="টেক্সট মেসেজ ফরম্যাট প্রিভিউ অন/অফ"
+                  title={t('dashboard.previewTooltip')}
                 >
-                  {showTextPreview ? 'লুকান' : 'প্রিভিউ'}
+                  {showTextPreview ? t('dashboard.hideBtn') : t('dashboard.previewBtn')}
                 </button>
 
                 <Link
                   href="/reports?tab=daily_sales"
                   className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] px-2.5 py-1.5 rounded-xl shadow-xs transition-all flex items-center gap-1"
-                  title="সম্পূর্ণ রিপোর্ট দেখুন"
+                  title={t('dashboard.fullReportTooltip')}
                 >
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
@@ -1458,12 +1507,12 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
             {showTextPreview && (
               <div className="bg-slate-50 text-slate-800 p-3 border-b border-slate-200 font-mono text-[10.5px] whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto">
                 <div className="flex justify-between items-center text-slate-500 border-b border-slate-200 pb-1.5 mb-1.5 font-bengali text-[10px]">
-                  <span className="font-bold text-slate-700">হোয়াটসঅ্যাপ মেসেজ ফরম্যাট:</span>
+                  <span className="font-bold text-slate-700">{t('dashboard.whatsappFormatLabel')}</span>
                   <button
                     onClick={handleCopyDailyReport}
                     className="text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1 cursor-pointer"
                   >
-                    <Copy className="w-3 h-3" /> কপি
+                    <Copy className="w-3 h-3" /> {t('dashboard.copyShort')}
                   </button>
                 </div>
                 {dailyReportData.fullDailyReportText}
@@ -1477,11 +1526,11 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                 <div 
                   onClick={() => setShowCashBalance(prev => !prev)}
                   className="bg-gradient-to-br from-emerald-50/80 to-teal-50/50 border border-emerald-200/90 hover:border-emerald-400 rounded-2xl p-2.5 flex items-center justify-between shadow-2xs cursor-pointer select-none transition-all group"
-                  title={showCashBalance ? "ক্যাশ ব্যালেন্স লুকাতে ক্লিক করুন" : "ক্যাশ ব্যালেন্স দেখতে ক্লিক করুন"}
+                  title={showCashBalance ? t('dashboard.hideCashTooltip') : t('dashboard.showCashTooltip')}
                 >
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <p className="text-[9.5px] font-bold text-emerald-800 leading-none">১/ ক্যাশ ব্যালেন্স</p>
+                      <p className="text-[9.5px] font-bold text-emerald-800 leading-none">{t('dashboard.cashBalanceItem')}</p>
                       {showCashBalance ? (
                         <EyeOff className="w-2.5 h-2.5 text-emerald-600 opacity-60 group-hover:opacity-100" />
                       ) : (
@@ -1490,7 +1539,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     </div>
                     <p className="text-xs sm:text-sm font-black text-emerald-700 mt-1">
                       {showCashBalance ? (
-                        dailyReportData.totalCashBalance !== 0 ? `${toBengaliDigits(Math.round(dailyReportData.totalCashBalance).toLocaleString('en-IN'))} ৳` : '০০ ৳'
+                        dailyReportData.totalCashBalance !== 0 ? `${formatDigits(Math.round(dailyReportData.totalCashBalance).toLocaleString('en-IN'))} ৳` : `${formatDigits('00')} ৳`
                       ) : (
                         <span className="font-mono text-emerald-700/80 tracking-wider text-xs font-black">•••• ৳</span>
                       )}
@@ -1503,9 +1552,9 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
 
                 <div className="bg-gradient-to-br from-indigo-50/80 to-amber-50/50 border border-indigo-200/90 rounded-2xl p-2.5 flex items-center justify-between shadow-2xs">
                   <div>
-                    <p className="text-[9.5px] font-bold text-indigo-800 leading-none">২/ চেক আদায়</p>
+                    <p className="text-[9.5px] font-bold text-indigo-800 leading-none">{t('dashboard.chequeCollectionItem')}</p>
                     <p className="text-xs sm:text-sm font-black text-indigo-700 mt-1">
-                      {dailyReportData.dayChequeAmount > 0 ? `${toBengaliDigits(dailyReportData.dayChequeAmount.toLocaleString('en-IN'))} ৳/` : '০/'}
+                      {dailyReportData.dayChequeAmount > 0 ? `${formatDigits(dailyReportData.dayChequeAmount.toLocaleString('en-IN'))} ৳/` : `${formatDigits('0')}/`}
                     </p>
                   </div>
                   <div className="w-7 h-7 rounded-lg bg-indigo-100/90 text-indigo-700 flex items-center justify-center shrink-0">
@@ -1521,34 +1570,34 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     <div className="flex items-center justify-between border-b border-blue-200/60 pb-1.5">
                       <span className="font-black text-blue-950 text-xs flex items-center gap-1.5">
                         <Layers className="w-3.5 h-3.5 text-blue-600" />
-                        সিমেন্ট ক্লোজিং
+                        {t('dashboard.cementClosingTitle')}
                       </span>
                       <span className="text-[9px] font-black bg-blue-100 text-blue-800 px-2 py-0.5 rounded-md">
-                        ব্যাগ হিসাব
+                        {t('dashboard.bagCalculationBadge')}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
                       <div className="bg-white border border-blue-100 rounded-xl p-1.5 shadow-2xs">
-                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">বিক্রয়</p>
+                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">{t('dashboard.labelSale')}</p>
                         <p className="text-xs sm:text-sm font-black text-blue-700 mt-1">
                           {dailyReportData.formatQtyOrZero(dailyReportData.cementSoldBags)}
                         </p>
                       </div>
                       <div className="bg-white border border-emerald-100 rounded-xl p-1.5 shadow-2xs">
-                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">প্রাপ্তি</p>
+                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">{t('dashboard.labelReceipt')}</p>
                         <p className="text-xs sm:text-sm font-black text-emerald-700 mt-1">
                           {dailyReportData.formatQtyOrZero(dailyReportData.cementBoughtBags)}
                         </p>
                       </div>
                       <div className="bg-white border border-amber-100 rounded-xl p-1.5 shadow-2xs">
-                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">সরাসরি</p>
+                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">{t('dashboard.labelDirect')}</p>
                         <p className="text-xs sm:text-sm font-black text-amber-700 mt-1">
                           {dailyReportData.formatQtyOrZero(dailyReportData.cementDirectBags)}
                         </p>
                       </div>
                       <div className="bg-indigo-50/80 border border-indigo-200 rounded-xl p-1.5 shadow-2xs">
-                        <p className="text-[8.5px] font-bold text-indigo-900 leading-none">স্টক</p>
+                        <p className="text-[8.5px] font-bold text-indigo-900 leading-none">{t('dashboard.labelStock')}</p>
                         <p className="text-xs sm:text-sm font-black text-indigo-700 mt-1">
                           {dailyReportData.formatQtyOrZero(dailyReportData.totalCementStockBags)}
                         </p>
@@ -1557,12 +1606,12 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
 
                     {dailyReportData.realCementList.length > 0 && (
                       <div className="bg-white/80 border border-blue-100 rounded-xl p-2 space-y-1 shadow-2xs">
-                        <p className="text-[8.5px] font-bold text-slate-500">ব্র্যান্ড অনুযায়ী মজুদ:</p>
+                        <p className="text-[8.5px] font-bold text-slate-500">{t('dashboard.brandWiseStockLabel')}</p>
                         <div className="flex flex-wrap gap-1">
                           {dailyReportData.realCementList.map((b, idx) => (
                             <span key={idx} className="inline-flex items-center gap-1 text-[9px] font-bold bg-blue-50 text-blue-900 border border-blue-200/80 px-1.5 py-0.5 rounded-md">
                               <span>{b.name}:</span>
-                              <span className="font-black text-blue-700">{dailyReportData.formatQtyOrZero(b.stock)} ব্যাগ</span>
+                              <span className="font-black text-blue-700">{dailyReportData.formatQtyOrZero(b.stock)} {t('dashboard.bagUnit')}</span>
                             </span>
                           ))}
                         </div>
@@ -1575,34 +1624,34 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     <div className="flex items-center justify-between border-b border-orange-200/60 pb-1.5">
                       <span className="font-black text-orange-950 text-xs flex items-center gap-1.5">
                         <Scale className="w-3.5 h-3.5 text-orange-600" />
-                        রড ও রিং ক্লোজিং
+                        {t('dashboard.rodRingClosingTitle')}
                       </span>
                       <span className="text-[9px] font-black bg-orange-100 text-orange-800 px-2 py-0.5 rounded-md">
-                        কেজি হিসাব
+                        {t('dashboard.kgCalculationBadge')}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
                       <div className="bg-white border border-orange-100 rounded-xl p-1.5 shadow-2xs">
-                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">বিক্রয়</p>
+                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">{t('dashboard.labelSale')}</p>
                         <p className="text-xs sm:text-sm font-black text-orange-700 mt-1">
                           {dailyReportData.formatRodVal(dailyReportData.rodSoldKg)}
                         </p>
                       </div>
                       <div className="bg-white border border-emerald-100 rounded-xl p-1.5 shadow-2xs">
-                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">প্রাপ্তি</p>
+                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">{t('dashboard.labelReceipt')}</p>
                         <p className="text-xs sm:text-sm font-black text-emerald-700 mt-1">
                           {dailyReportData.formatRodVal(dailyReportData.rodBoughtKg, true)}
                         </p>
                       </div>
                       <div className="bg-white border border-amber-100 rounded-xl p-1.5 shadow-2xs">
-                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">সরাসরি</p>
+                        <p className="text-[8.5px] font-bold text-slate-500 leading-none">{t('dashboard.labelDirect')}</p>
                         <p className="text-xs sm:text-sm font-black text-amber-700 mt-1">
                           {dailyReportData.formatRodVal(dailyReportData.rodDirectKg, true)}
                         </p>
                       </div>
                       <div className="bg-amber-50/80 border border-amber-300 rounded-xl p-1.5 shadow-2xs">
-                        <p className="text-[8.5px] font-bold text-amber-900 leading-none">স্টক</p>
+                        <p className="text-[8.5px] font-bold text-amber-900 leading-none">{t('dashboard.labelStock')}</p>
                         <p className="text-xs sm:text-sm font-black text-amber-800 mt-1">
                           {dailyReportData.formatRodVal(dailyReportData.totalRodStockKg, true)}
                         </p>
@@ -1610,7 +1659,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     </div>
 
                     <div className="bg-white/80 border border-orange-100 rounded-xl p-2 flex items-center justify-between text-xs shadow-2xs">
-                      <span className="text-[9.5px] font-bold text-slate-600">মোট রড ও রিং মজুদ:</span>
+                      <span className="text-[9.5px] font-bold text-slate-600">{t('dashboard.totalRodRingStockLabel')}</span>
                       <span className="font-black text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-md text-[10px]">
                         {dailyReportData.formatRodVal(dailyReportData.totalRodStockKg, true)}
                       </span>
@@ -1623,36 +1672,36 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                   <div className="flex items-center justify-between border-b border-indigo-200/60 pb-1.5">
                     <span className="font-black text-indigo-950 text-xs flex items-center gap-1.5">
                       <Package className="w-3.5 h-3.5 text-indigo-600" />
-                      দোকানের পণ্য ও মজুদ সারাংশ
+                      {t('dashboard.shopStockSummaryTitle')}
                     </span>
                     <span className="text-[9px] font-black bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-md">
-                      লাইভ মজুদ
+                      {t('dashboard.liveStockBadge')}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-center">
                     <div className="bg-white border border-indigo-100 rounded-xl p-2 shadow-2xs">
-                      <p className="text-[9.5px] font-bold text-slate-500 leading-none">মোট পণ্যের পদ/প্রকার</p>
+                      <p className="text-[9.5px] font-bold text-slate-500 leading-none">{t('dashboard.productTypesTitle')}</p>
                       <p className="text-sm sm:text-base font-black text-indigo-700 mt-1">
-                        {toBengaliDigits(products.length)} টি
+                        {t('dashboard.countTi', { count: formatDigits(products.length) })}
                       </p>
                     </div>
                     <div className="bg-white border border-emerald-100 rounded-xl p-2 shadow-2xs">
-                      <p className="text-[9.5px] font-bold text-slate-500 leading-none">মোট মজুদ পরিমাণ</p>
+                      <p className="text-[9.5px] font-bold text-slate-500 leading-none">{t('dashboard.totalStockQtyLabel')}</p>
                       <p className="text-sm sm:text-base font-black text-emerald-700 mt-1">
-                        {toBengaliDigits(Math.round(totalStockUnits).toLocaleString('en-IN'))} একক
+                        {t('dashboard.stockUnitsValue', { qty: formatDigits(Math.round(totalStockUnits).toLocaleString('en-IN')) })}
                       </p>
                     </div>
                   </div>
 
                   {products.length > 0 && (
                     <div className="bg-white/80 border border-indigo-100 rounded-xl p-2 space-y-1 shadow-2xs">
-                      <p className="text-[8.5px] font-bold text-slate-500">শীর্ষ স্টক পণ্য:</p>
+                      <p className="text-[8.5px] font-bold text-slate-500">{t('dashboard.topStockProductsLabel')}</p>
                       <div className="flex flex-wrap gap-1">
                         {products.slice(0, 5).map((p, idx) => (
                           <span key={idx} className="inline-flex items-center gap-1 text-[9px] font-bold bg-indigo-50 text-indigo-900 border border-indigo-200/80 px-1.5 py-0.5 rounded-md">
                             <span>{p.name}:</span>
-                            <span className="font-black text-indigo-700">{toBengaliDigits(p.stock || 0)} {p.unit || 'একক'}</span>
+                            <span className="font-black text-indigo-700">{formatDigits(p.stock || 0)} {p.unit ? td(p.unit) : t('dashboard.unitFallback')}</span>
                           </span>
                         ))}
                       </div>
@@ -1674,10 +1723,10 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                   <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#b88e2d] to-[#d4af37] flex items-center justify-center shadow-md shadow-[#b88e2d]/20">
                     <History className="w-4 h-4 text-white" />
                   </div>
-                  <h3 className="font-black text-[#2e2316] text-base">সাম্প্রতিক বিক্রয়</h3>
+                  <h3 className="font-black text-[#2e2316] text-base">{t('dashboard.recentSalesTitle')}</h3>
                 </div>
                 <Link href="/orders" className="flex items-center gap-1 text-xs text-[#9a741c] font-black uppercase tracking-widest hover:text-[#7c5d14] transition-colors font-bengali">
-                  সব দেখুন <ChevronRight className="w-3.5 h-3.5" />
+                  {t('dashboard.seeAll')} <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
               <div className="divide-y divide-slate-100">
@@ -1702,8 +1751,8 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                         <p className="text-base font-black text-slate-800">{sale.amount}</p>
                         <span className={cn(
                           "inline-flex text-[10px] font-black px-2.5 py-0.5 rounded-full mt-1",
-                          sale.status === 'পরিশোধিত' ? 'bg-emerald-100 text-emerald-700' :
-                          sale.status === 'আংশিক' ? 'bg-amber-100 text-amber-700' :
+                          sale.statusCode === 'paid' ? 'bg-emerald-100 text-emerald-700' :
+                          sale.statusCode === 'partial' ? 'bg-amber-100 text-amber-700' :
                           'bg-rose-100 text-rose-700'
                         )}>{sale.status}</span>
                       </div>
@@ -1711,7 +1760,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                   ))
                 ) : (
                   <div className="py-12 text-center text-xs text-slate-400 font-medium">
-                    কোন সাম্প্রতিক বিক্রয় ট্রানজ্যাকশন নেই।
+                    {t('dashboard.noRecentSalesDesktop')}
                   </div>
                 )}
               </div>
@@ -1727,16 +1776,16 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <h3 className="font-black text-slate-800 text-sm">পণ্যের ক্রয়মূল্য তালিকা</h3>
+                    <h3 className="font-black text-slate-800 text-sm">{t('dashboard.productBuyPriceListTitle')}</h3>
                     <span className="text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded-full">
-                      {toBengaliDigits(productPriceList.length)}টি পণ্য
+                      {t('dashboard.productsCountBadge', { count: formatDigits(productPriceList.length) })}
                     </span>
                   </div>
-                  <p className="text-[10px] font-bold text-slate-400">স্টক পেজের বর্তমান ক্রয়মূল্য (দর) ও মোট মূল্য</p>
+                  <p className="text-[10px] font-bold text-slate-400">{t('dashboard.productBuyPriceSubtitle')}</p>
                 </div>
               </div>
               <Link href="/inventory" className="text-[11px] font-bold text-blue-600 hover:underline flex-shrink-0">
-                ইনভেন্টরি ➔
+                {t('dashboard.inventoryLink')}
               </Link>
             </div>
 
@@ -1748,7 +1797,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     type="text"
                     value={productPriceSearch}
                     onChange={(e) => setProductPriceSearch(e.target.value)}
-                    placeholder="পণ্য বা ক্রয়মূল্য খুঁজুন..."
+                    placeholder={t('dashboard.searchBuyPricePlaceholder')}
                     className="w-full text-xs font-medium pl-8 pr-7 py-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 focus:bg-white focus:outline-none focus:ring-1.5 focus:ring-blue-500 text-slate-800 transition-all placeholder:text-slate-400"
                   />
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1781,11 +1830,11 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                         )}
                       </div>
                       <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-500 font-medium flex-wrap">
-                        <span>মজুদ: <strong className="text-slate-700 font-bold">{item.stockFormatted}</strong></span>
+                        <span>{t('dashboard.stockLabelColon')} <strong className="text-slate-700 font-bold">{item.stockFormatted}</strong></span>
                         {item.totalStockVal > 0 && (
                           <>
                             <span className="text-slate-300">•</span>
-                            <span>মোট মূল্য: <strong className="text-slate-700 font-bold">{formatBnCurrency(item.totalStockVal)}</strong></span>
+                            <span>{t('dashboard.totalValueLabelColon')} <strong className="text-slate-700 font-bold">{formatMoney(item.totalStockVal, lang)}</strong></span>
                           </>
                         )}
                       </div>
@@ -1793,10 +1842,10 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                     
                     <div className="text-right flex-shrink-0">
                       <div className="inline-flex items-center gap-1 text-xs font-black px-2.5 py-1 rounded-xl bg-blue-50 text-blue-900 border border-blue-200/80 shadow-2xs">
-                        <span className="text-[10px] text-blue-600 font-bold">ক্রয়মূল্য:</span>
+                        <span className="text-[10px] text-blue-600 font-bold">{t('dashboard.buyPriceLabelColon')}</span>
                         <span className="text-sm font-black text-blue-800">{item.purchasePriceFormatted}</span>
                         {item.purchasePrice > 0 && (
-                          <span className="text-[9.5px] text-blue-600 font-bold">/{item.unit}</span>
+                          <span className="text-[9.5px] text-blue-600 font-bold">/{td(item.unit)}</span>
                         )}
                       </div>
                     </div>
@@ -1804,7 +1853,7 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                 ))
               ) : (
                 <div className="py-8 text-center text-xs text-slate-400 font-medium">
-                  {productPriceSearch ? 'কোন পণ্যের ক্রয়মূল্য খুঁজে পাওয়া যায়নি।' : 'কোন পণ্য যুক্ত করা হয়নি। ইনভেন্টরি পেজ থেকে পণ্য যুক্ত করুন।'}
+                  {productPriceSearch ? t('dashboard.noMatchingPrice') : t('dashboard.noProductsAddedHint')}
                 </div>
               )}
             </div>
@@ -1821,12 +1870,12 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                   <TrendingUp className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-black text-[#2e2316] text-sm">মাসিক সারসংক্ষেপ</h3>
-                  <p className="text-[10px] font-bold text-slate-400">আয়-ব্যয় ও নিট লাভের গোল চার্ট</p>
+                  <h3 className="font-black text-[#2e2316] text-sm">{t('dashboard.monthlySummaryTitle')}</h3>
+                  <p className="text-[10px] font-bold text-slate-400">{t('dashboard.monthlySummarySubtitle')}</p>
                 </div>
               </div>
               <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                <ArrowUpRight className="w-3 h-3" /> +{toBnNum(profitMarginPercent)}%
+                <ArrowUpRight className="w-3 h-3" /> +{formatDigits(profitMarginPercent)}%
               </span>
             </div>
 
@@ -1854,10 +1903,10 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                   </ResponsiveContainer>
                 )}
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                  <span className="text-[10px] font-bold text-slate-400">নিট লাভ</span>
-                  <span className="text-sm font-black text-slate-800 mt-0.5">{formatBnCurrency(netProfitVal)}</span>
+                  <span className="text-[10px] font-bold text-slate-400">{t('dashboard.pieNetProfit')}</span>
+                  <span className="text-sm font-black text-slate-800 mt-0.5">{formatMoney(netProfitVal, lang)}</span>
                   <span className="text-[9px] font-black text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md mt-0.5 border border-emerald-100">
-                    {toBnNum(profitMarginPercent)}% মার্জিন
+                    {t('dashboard.marginLabel', { percent: formatDigits(profitMarginPercent) })}
                   </span>
                 </div>
               </div>
@@ -1867,25 +1916,25 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-orange-50/70 border border-orange-100">
                   <div className="flex items-center gap-2">
                     <div className="w-2.5 h-2.5 rounded-full bg-orange-500" />
-                    <span className="text-xs font-bold text-slate-700">মোট বিক্রয়</span>
+                    <span className="text-xs font-bold text-slate-700">{t('dashboard.pieTotalSales')}</span>
                   </div>
-                  <span className="text-xs font-black text-orange-700">{formatBnCurrency(totalMonthlySalesVal)}</span>
+                  <span className="text-xs font-black text-orange-700">{formatMoney(totalMonthlySalesVal, lang)}</span>
                 </div>
 
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100">
                   <div className="flex items-center gap-2">
                     <div className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-                    <span className="text-xs font-bold text-slate-700">মোট ক্রয়</span>
+                    <span className="text-xs font-bold text-slate-700">{t('dashboard.pieTotalPurchases')}</span>
                   </div>
-                  <span className="text-xs font-black text-indigo-700">{formatBnCurrency(totalMonthlyPurchasesVal)}</span>
+                  <span className="text-xs font-black text-indigo-700">{formatMoney(totalMonthlyPurchasesVal, lang)}</span>
                 </div>
 
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
                   <div className="flex items-center gap-2">
                     <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                    <span className="text-xs font-bold text-slate-700">নিট লাভ</span>
+                    <span className="text-xs font-bold text-slate-700">{t('dashboard.pieNetProfit')}</span>
                   </div>
-                  <span className="text-xs font-black text-emerald-700">{formatBnCurrency(netProfitVal)}</span>
+                  <span className="text-xs font-black text-emerald-700">{formatMoney(netProfitVal, lang)}</span>
                 </div>
               </div>
             </div>
@@ -1898,9 +1947,9 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                 <div className="w-8 h-8 rounded-xl bg-rose-500 flex items-center justify-center shadow-md shadow-rose-500/20">
                   <TrendingDown className="w-4 h-4 text-white" />
                 </div>
-                <p className="text-sm text-slate-800 font-black">স্টক সতর্কতা</p>
+                <p className="text-sm text-slate-800 font-black">{t('dashboard.stockAlertTitle')}</p>
               </div>
-              <span className="text-[10px] font-black text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">জরুরি</span>
+              <span className="text-[10px] font-black text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">{t('dashboard.urgentBadge')}</span>
             </div>
             <div className="p-4 space-y-2">
               {lowStockAlertList.length > 0 ? (
@@ -1915,11 +1964,11 @@ ${dayRodReturnKg > 0 ? `রড ফেরত = ${formatRodVal(dayRodReturnKg, tru
                 ))
               ) : (
                 <div className="py-4 text-center text-xs text-emerald-600 font-bold bg-emerald-50/60 rounded-xl border border-emerald-100">
-                  ✓ কোনো কম স্টক পণ্য নেই! সব পর্যাপ্ত।
+                  {t('dashboard.noLowStockDesktop')}
                 </div>
               )}
               <Link href="/inventory" className="flex items-center justify-center gap-1 text-xs text-indigo-600 font-black hover:text-indigo-800 pt-1.5 transition-colors">
-                সব পণ্য দেখুন <ArrowRight className="w-3 h-3" />
+                {t('dashboard.seeAllProducts')} <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
           </div>
@@ -1951,6 +2000,7 @@ function StatCard({
   className
 }: any) {
   const isMounted = useIsMounted();
+  const { t } = useLanguage();
 
   return (
     <div className={cn("relative overflow-hidden rounded-2xl sm:rounded-[2.5rem] bg-white shadow-lg sm:shadow-xl shadow-slate-200/50 border border-slate-200/80 group hover:-translate-y-1 transition-all duration-300 font-bengali flex flex-col justify-between", className)}>
@@ -1969,7 +2019,7 @@ function StatCard({
             <div 
               onClick={onToggleReveal}
               className="flex items-center gap-1.5 sm:gap-2 cursor-pointer select-none group/val"
-              title={isRevealed ? "ব্যালেন্স লুকান" : "ব্যালেন্স দেখতে ক্লিক করুন"}
+              title={isRevealed ? t('dashboard.hideBalanceTooltip') : t('dashboard.showBalanceTooltip')}
             >
               <h3 className={cn(
                 "text-lg sm:text-2xl font-black tracking-tight leading-none transition-colors",

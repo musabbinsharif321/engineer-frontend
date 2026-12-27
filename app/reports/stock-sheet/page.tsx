@@ -13,15 +13,17 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { cn, formatDualStock, toBnNum, formatBnCurrency } from '@/lib/utils';
-import { toBengaliDigits } from '@/lib/bengaliUtils';
+import { cn, formatDualStock } from '@/lib/utils';
+import { formatDigits, formatCurrency } from '@/lib/bengaliUtils';
 import { printElement } from '@/lib/printUtils';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { DEVELOPER_LOGO_BASE64 } from '@/lib/developerLogo';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useLanguage } from '@/lib/languageContext';
+import { translate, translateDomainValue, type AppLanguage } from '@/lib/i18n';
 
 interface Product {
   id: string;
@@ -35,72 +37,78 @@ interface Product {
   alertThreshold: number;
 }
 
-const formatBnDate = (dateVal: Date | string | undefined | null, pattern: string = 'dd MMMM - yyyy') => {
+const formatSheetDate = (dateVal: Date | string | undefined | null, pattern: string = 'dd MMMM - yyyy', localeLang: AppLanguage = 'bn') => {
   if (!dateVal) return '—';
   try {
     const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal;
     if (isNaN(d.getTime())) return String(dateVal);
-    const raw = format(d, pattern, { locale: bn });
-    return toBengaliDigits(raw);
+    const raw = format(d, pattern, { locale: localeLang === 'en' ? enUS : bn });
+    return formatDigits(raw, localeLang);
   } catch {
     return '—';
   }
 };
 
-const formatSheetQty = (stock: number, category: string): string => {
-  if (stock === 0) return '০';
+const formatSheetQty = (stock: number, category: string, localeLang: AppLanguage = 'bn'): string => {
+  if (stock === 0) return formatDigits('0', localeLang);
   const isDecimal = !Number.isInteger(stock) || category === 'রড';
   const val = isDecimal ? stock.toFixed(1) : String(Math.round(stock));
   const parts = val.split('.');
   const intPart = Number(parts[0]).toLocaleString('en-IN');
-  const bnInt = toBengaliDigits(intPart);
+  const locInt = formatDigits(intPart, localeLang);
   if (parts.length > 1 && isDecimal) {
-    return `${bnInt}.${toBengaliDigits(parts[1])}`;
+    return `${locInt}.${formatDigits(parts[1], localeLang)}`;
   }
-  return bnInt;
+  return locInt;
 };
 
-const formatSheetRate = (rate: number, category: string): string => {
+const formatSheetRate = (rate: number, category: string, localeLang: AppLanguage = 'bn'): string => {
   if (!rate || rate === 0) return '';
   const isDecimal = !Number.isInteger(rate) || (category === 'রড' && rate % 1 !== 0);
   const val = isDecimal ? rate.toFixed(1) : String(Math.round(rate));
   const parts = val.split('.');
   const intPart = Number(parts[0]).toLocaleString('en-IN');
-  const bnInt = toBengaliDigits(intPart);
+  const locInt = formatDigits(intPart, localeLang);
   if (parts.length > 1 && isDecimal) {
-    return `${bnInt}.${toBengaliDigits(parts[1])}`;
+    return `${locInt}.${formatDigits(parts[1], localeLang)}`;
   }
-  return bnInt;
+  return locInt;
 };
 
-const formatSheetValue = (value: number, category: string): string => {
+const formatSheetValue = (value: number, category: string, localeLang: AppLanguage = 'bn'): string => {
   if (!value || value === 0) return '-';
   const isDecimal = !Number.isInteger(value) || (category === 'রড' && value % 1 !== 0);
   const val = isDecimal ? value.toFixed(1) : String(Math.round(value));
   const parts = val.split('.');
   const intPart = Number(parts[0]).toLocaleString('en-IN');
-  const bnInt = toBengaliDigits(intPart);
+  const locInt = formatDigits(intPart, localeLang);
   if (parts.length > 1 && isDecimal) {
-    return `${bnInt}.${toBengaliDigits(parts[1])}`;
+    return `${locInt}.${formatDigits(parts[1], localeLang)}`;
   }
-  return bnInt;
+  return locInt;
 };
 
-const formatGrandTotal = (value: number): string => {
-  if (!value || value === 0) return '০.০০';
+const formatGrandTotal = (value: number, localeLang: AppLanguage = 'bn'): string => {
+  if (!value || value === 0) return formatDigits('0.00', localeLang);
   const val = value.toFixed(2);
   const parts = val.split('.');
   const intPart = Number(parts[0]).toLocaleString('en-IN');
-  return `${toBengaliDigits(intPart)}.${toBengaliDigits(parts[1])}`;
+  return `${formatDigits(intPart, localeLang)}.${formatDigits(parts[1], localeLang)}`;
 };
 
 export default function StockSheetReportPage() {
   const { shopName, settings: shopSettings } = useShopSettings();
+  const { lang, effectivePrintLang, t, td } = useLanguage();
+  const pLang = effectivePrintLang;
+  const pt = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate(pLang, key, params);
+  const printFont = pLang === 'en'
+    ? "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    : "'Hind Siliguri', 'SolaimanLipi', 'Kalpurush', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState<string>('সব');
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [selectedDate] = useState<Date>(new Date());
 
   const fetchProducts = async () => {
     try {
@@ -120,18 +128,16 @@ export default function StockSheetReportPage() {
       })));
     } catch (err) {
       console.error('Error loading inventory for stock sheet:', err);
-      toast.error('স্টক তালিকা লোড করতে সমস্যা হয়েছে');
+      toast.error(t('stockSheet.loadError'));
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    let ignore = false;
     (async () => {
       await fetchProducts();
     })();
-    return () => { ignore = true; };
   }, []);
 
   const totalStockValue = useMemo(() => {
@@ -141,12 +147,12 @@ export default function StockSheetReportPage() {
   const categories = useMemo(() => {
     const known = ['রড', 'সিমেন্ট', 'রিং', 'অন্যান্য'];
     const dynamic = Array.from(new Set(products.map(p => p.category || 'অন্যান্য')));
-    return ['সব', ...known.filter(k => dynamic.includes(k)), ...dynamic.filter(d => !known.includes(d))];
+    return ['all', ...known.filter(k => dynamic.includes(k)), ...dynamic.filter(d => !known.includes(d))];
   }, [products]);
 
   const filteredProducts = useMemo(() => {
     return products.filter(p => {
-      const matchCat = activeCategory === 'সব' || p.category === activeCategory;
+      const matchCat = activeCategory === 'all' || p.category === activeCategory;
       const matchSearch = p.name.toLowerCase().includes(search.toLowerCase()) || 
                           p.brand.toLowerCase().includes(search.toLowerCase());
       return matchCat && matchSearch;
@@ -172,16 +178,16 @@ export default function StockSheetReportPage() {
             <Link href="/reports">
               <Button variant="ghost" size="sm" className="rounded-xl font-bengali text-slate-600 hover:text-slate-900 gap-1.5 border border-slate-200">
                 <ArrowLeft className="w-4 h-4" />
-                রিপোর্ট হাব
+                {t('stockSheet.backToHub')}
               </Button>
             </Link>
             <div>
               <h2 className="text-2xl font-bold text-slate-900 font-bengali flex items-center gap-2">
                 <Package className="w-6 h-6 text-orange-600" />
-                স্টক শিট রিপোর্ট
+                {t('stockSheet.pageTitle')}
               </h2>
               <p className="text-slate-500 font-bengali text-xs">
-                দোকানের সকল পণ্যের মজুদের প্রিন্ট-উপযোগী দৈনিক স্টেটমেন্ট
+                {t('stockSheet.pageSubtitle')}
               </p>
             </div>
           </div>
@@ -194,14 +200,14 @@ export default function StockSheetReportPage() {
               className="rounded-xl border-slate-200 text-slate-700 font-bengali text-xs gap-1.5"
             >
               <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-              রিফ্রেশ
+              {t('stockSheet.refresh')}
             </Button>
             <Button
               onClick={() => printElement('stock-sheet-printable-wrapper')}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all py-2.5 px-4"
             >
               <Printer className="w-4 h-4" />
-              প্রিন্ট করুন (Print Sheet)
+              {t('stockSheet.printSheetBtn')}
             </Button>
           </div>
         </div>
@@ -210,26 +216,26 @@ export default function StockSheetReportPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 font-bengali">
           <Card className="border-slate-200 shadow-sm rounded-xl bg-white">
             <CardContent className="p-4">
-              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">মোট পণ্য সংখ্যা</p>
-              <p className="text-xl font-black text-slate-800 mt-1">{toBnNum(products.length)} টি আইটেম</p>
+              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">{t('stockSheet.statTotalProducts')}</p>
+              <p className="text-xl font-black text-slate-800 mt-1">{t('stockSheet.itemsCount', { count: formatDigits(products.length, lang) })}</p>
             </CardContent>
           </Card>
           <Card className="border-slate-200 shadow-sm rounded-xl bg-white">
             <CardContent className="p-4">
-              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">মোট ক্যাটাগরি</p>
-              <p className="text-xl font-black text-blue-600 mt-1">{toBnNum(printCategories.length)} টি বিভাগ</p>
+              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">{t('stockSheet.statTotalCategories')}</p>
+              <p className="text-xl font-black text-blue-600 mt-1">{t('stockSheet.categoriesCount', { count: formatDigits(printCategories.length, lang) })}</p>
             </CardContent>
           </Card>
           <Card className="border-slate-200 shadow-sm rounded-xl bg-white">
             <CardContent className="p-4">
-              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">রিপোর্ট তারিখ</p>
-              <p className="text-lg font-black text-emerald-600 mt-1">{formatBnDate(selectedDate, 'dd MMMM - yyyy')}</p>
+              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">{t('stockSheet.statReportDate')}</p>
+              <p className="text-lg font-black text-emerald-600 mt-1">{formatSheetDate(selectedDate, 'dd MMMM - yyyy', lang)}</p>
             </CardContent>
           </Card>
           <Card className="border-slate-200 shadow-sm rounded-xl bg-white">
             <CardContent className="p-4">
-              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">সর্বমোট মজুদ মূল্য</p>
-              <p className="text-xl font-black text-orange-600 mt-1">{formatBnCurrency(totalStockValue)}</p>
+              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">{t('stockSheet.statTotalStockValue')}</p>
+              <p className="text-xl font-black text-orange-600 mt-1">{formatCurrency(totalStockValue, lang, true)}</p>
             </CardContent>
           </Card>
         </div>
@@ -240,7 +246,7 @@ export default function StockSheetReportPage() {
             <div className="relative flex-1 w-full max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input 
-                placeholder="পণ্য বা ব্র্যান্ড খুঁজুন..." 
+                placeholder={t('stockSheet.searchPlaceholder')} 
                 value={search} 
                 onChange={e => setSearch(e.target.value)} 
                 className="pl-9 bg-white border-slate-200 text-xs rounded-xl" 
@@ -258,7 +264,7 @@ export default function StockSheetReportPage() {
                       : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                   )}
                 >
-                  {cat}
+                  {cat === 'all' ? t('stockSheet.allCategories') : td(cat)}
                 </button>
               ))}
             </div>
@@ -268,18 +274,18 @@ export default function StockSheetReportPage() {
             <Table>
               <TableHeader className="bg-slate-50">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="font-bengali text-slate-500 text-[11px] font-bold py-3">পণ্যের নাম</TableHead>
-                  <TableHead className="font-bengali text-slate-500 text-[11px] font-bold">বিভাগ</TableHead>
-                  <TableHead className="font-bengali text-slate-500 text-[11px] font-bold text-right">ক্রয় দর (রেট)</TableHead>
-                  <TableHead className="font-bengali text-slate-500 text-[11px] font-bold text-center">বর্তমান স্টক</TableHead>
-                  <TableHead className="font-bengali text-slate-500 text-[11px] font-bold text-right">মোট মূল্য</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] font-bold py-3">{t('stockSheet.colProductName')}</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] font-bold">{t('stockSheet.colCategory')}</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] font-bold text-right">{t('stockSheet.colBuyRate')}</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] font-bold text-center">{t('stockSheet.colCurrentStock')}</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] font-bold text-right">{t('stockSheet.colTotalValue')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
-                  <TableRow><TableCell colSpan={5} className="text-center py-16 text-slate-400 font-bengali">লোড হচ্ছে...</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={5} className="text-center py-16 text-slate-400 font-bengali">{t('stockSheet.loading')}</TableCell></TableRow>
                 ) : filteredProducts.length === 0 ? (
-                  <TableRow><TableCell colSpan={5} className="text-center py-16 text-slate-400 font-bengali">কোনো পণ্য পাওয়া যায়নি</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={5} className="text-center py-16 text-slate-400 font-bengali">{t('stockSheet.noProductsFound')}</TableCell></TableRow>
                 ) : filteredProducts.map((p) => {
                   const itemValue = p.buyPrice * p.stock;
                   return (
@@ -295,15 +301,15 @@ export default function StockSheetReportPage() {
                           p.category === 'রিং' ? 'bg-purple-50 text-purple-700 border border-purple-100' : 
                           'bg-slate-100 text-slate-600'
                         )}>
-                          {p.category}
+                          {td(p.category)}
                         </span>
                       </TableCell>
                       <TableCell className="text-right font-bold text-slate-700 text-sm">
-                        {p.buyPrice > 0 ? formatBnCurrency(p.buyPrice) : '—'}
+                        {p.buyPrice > 0 ? formatCurrency(p.buyPrice, lang, true) : '—'}
                       </TableCell>
                       <TableCell className="text-center">
                         {(() => {
-                          const stockInfo = formatDualStock(p.stock, p.unit, p.category);
+                          const stockInfo = formatDualStock(p.stock, p.unit, p.category, lang);
                           return (
                             <div className="flex flex-col items-center">
                               <span className={cn("font-black text-sm", p.stock <= p.alertThreshold ? 'text-rose-600' : 'text-slate-800')}>
@@ -315,7 +321,7 @@ export default function StockSheetReportPage() {
                         })()}
                       </TableCell>
                       <TableCell className="text-right font-black text-slate-900 text-sm">
-                        {itemValue > 0 ? formatBnCurrency(itemValue) : '—'}
+                        {itemValue > 0 ? formatCurrency(itemValue, lang, true) : '—'}
                       </TableCell>
                     </TableRow>
                   );
@@ -330,7 +336,7 @@ export default function StockSheetReportPage() {
           <div className="flex items-center justify-between">
             <h3 className="text-base font-black text-slate-800 font-bengali flex items-center gap-2">
               <Printer className="w-4 h-4 text-emerald-600" />
-              প্রিন্ট প্রিভিউ শিট (A4 Print Preview)
+              {t('stockSheet.printPreviewTitle')}
             </h3>
             <Button
               onClick={() => printElement('stock-sheet-printable-wrapper')}
@@ -338,7 +344,7 @@ export default function StockSheetReportPage() {
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bengali text-xs font-bold rounded-lg shadow-xs"
             >
               <Printer className="w-3.5 h-3.5 mr-1" />
-              প্রিন্ট করুন
+              {t('stockSheet.printBtn')}
             </Button>
           </div>
 
@@ -352,11 +358,11 @@ export default function StockSheetReportPage() {
                   width: '100%', 
                   borderCollapse: 'collapse', 
                   border: '2px solid #000000',
-                  fontFamily: "'Hind Siliguri', 'SolaimanLipi', 'Kalpurush', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+                  fontFamily: printFont
                 }}
               >
                 <thead>
-                  {/* Header Row 1: দোকানের নাম */}
+                  {/* Header Row 1: Shop Name */}
                   <tr>
                     <th 
                       colSpan={4} 
@@ -372,7 +378,7 @@ export default function StockSheetReportPage() {
                       {shopName}{shopSettings.address ? ` — ${shopSettings.address}` : ''}
                     </th>
                   </tr>
-                  {/* Header Row 2: স্টক */}
+                  {/* Header Row 2: Stock */}
                   <tr>
                     <th 
                       colSpan={4} 
@@ -385,10 +391,10 @@ export default function StockSheetReportPage() {
                         color: '#000000'
                       }}
                     >
-                      স্টক
+                      {pt('stockSheet.sheetStockHeader')}
                     </th>
                   </tr>
-                  {/* Header Row 3: তারিখ */}
+                  {/* Header Row 3: Date */}
                   <tr>
                     <th 
                       colSpan={4} 
@@ -401,7 +407,7 @@ export default function StockSheetReportPage() {
                         color: '#000000'
                       }}
                     >
-                      {formatBnDate(selectedDate, 'dd MMMM - yyyy')}
+                      {formatSheetDate(selectedDate, 'dd MMMM - yyyy', pLang)}
                     </th>
                   </tr>
                 </thead>
@@ -413,7 +419,7 @@ export default function StockSheetReportPage() {
 
                     const catTotalQty = catProducts.reduce((sum, p) => sum + Number(p.stock || 0), 0);
                     const catTotalVal = catProducts.reduce((sum, p) => sum + (Number(p.buyPrice || 0) * Number(p.stock || 0)), 0);
-                    const categoryTitle = catName === 'রড' ? 'রড স্টক' : catName === 'সিমেন্ট' ? 'সিমেন্ট স্টক' : catName === 'রিং' ? 'রিং স্টক' : `${catName} স্টক`;
+                    const categoryTitle = pt('stockSheet.categoryStockTitle', { category: translateDomainValue(catName, pLang) });
 
                     return (
                       <React.Fragment key={catName}>
@@ -461,7 +467,7 @@ export default function StockSheetReportPage() {
                                   width: '22%'
                                 }}
                               >
-                                {formatSheetQty(prod.stock, catName)}
+                                {formatSheetQty(prod.stock, catName, pLang)}
                               </td>
                               <td 
                                 style={{ 
@@ -473,7 +479,7 @@ export default function StockSheetReportPage() {
                                   width: '18%'
                                 }}
                               >
-                                {formatSheetRate(prod.buyPrice, catName)}
+                                {formatSheetRate(prod.buyPrice, catName, pLang)}
                               </td>
                               <td 
                                 style={{ 
@@ -485,7 +491,7 @@ export default function StockSheetReportPage() {
                                   width: '25%'
                                 }}
                               >
-                                {formatSheetValue(rowVal, catName)}
+                                {formatSheetValue(rowVal, catName, pLang)}
                               </td>
                             </tr>
                           );
@@ -502,7 +508,7 @@ export default function StockSheetReportPage() {
                               fontSize: '14px'
                             }}
                           >
-                            মোট
+                            {pt('stockSheet.subtotalLabel')}
                           </td>
                           <td 
                             style={{ 
@@ -513,7 +519,7 @@ export default function StockSheetReportPage() {
                               fontSize: '14px'
                             }}
                           >
-                            {formatSheetQty(catTotalQty, catName)}
+                            {formatSheetQty(catTotalQty, catName, pLang)}
                           </td>
                           <td 
                             style={{ 
@@ -530,7 +536,7 @@ export default function StockSheetReportPage() {
                               fontSize: '14px'
                             }}
                           >
-                            {formatSheetValue(catTotalVal, catName)}
+                            {formatSheetValue(catTotalVal, catName, pLang)}
                           </td>
                         </tr>
 
@@ -547,7 +553,7 @@ export default function StockSheetReportPage() {
                     );
                   })}
 
-                  {/* Bottom Grand Total Row: সর্বমোট স্টক */}
+                  {/* Bottom Grand Total Row */}
                   <tr style={{ pageBreakInside: 'avoid', fontWeight: 900 }}>
                     <td 
                       colSpan={3} 
@@ -559,7 +565,7 @@ export default function StockSheetReportPage() {
                         fontWeight: 900 
                       }}
                     >
-                      সর্বমোট স্টক
+                      {pt('stockSheet.grandTotalLabel')}
                     </td>
                     <td 
                       style={{ 
@@ -570,7 +576,7 @@ export default function StockSheetReportPage() {
                         fontWeight: 900 
                       }}
                     >
-                      {formatGrandTotal(totalStockValue)}
+                      {formatGrandTotal(totalStockValue, pLang)}
                     </td>
                   </tr>
                 </tbody>
@@ -592,11 +598,11 @@ export default function StockSheetReportPage() {
             width: '100%', 
             borderCollapse: 'collapse', 
             border: '2px solid #000000',
-            fontFamily: "'Hind Siliguri', 'SolaimanLipi', 'Kalpurush', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+            fontFamily: printFont
           }}
         >
           <thead>
-            {/* Header Row 1: দোকানের নাম */}
+            {/* Header Row 1: Shop Name */}
             <tr>
               <th 
                 colSpan={4} 
@@ -612,7 +618,7 @@ export default function StockSheetReportPage() {
                 {shopName}{shopSettings.address ? ` — ${shopSettings.address}` : ''}
               </th>
             </tr>
-            {/* Header Row 2: স্টক */}
+            {/* Header Row 2: Stock */}
             <tr>
               <th 
                 colSpan={4} 
@@ -625,10 +631,10 @@ export default function StockSheetReportPage() {
                   color: '#000000'
                 }}
               >
-                স্টক
+                {pt('stockSheet.sheetStockHeader')}
               </th>
             </tr>
-            {/* Header Row 3: তারিখ */}
+            {/* Header Row 3: Date */}
             <tr>
               <th 
                 colSpan={4} 
@@ -641,7 +647,7 @@ export default function StockSheetReportPage() {
                   color: '#000000'
                 }}
               >
-                {formatBnDate(selectedDate, 'dd MMMM - yyyy')}
+                {formatSheetDate(selectedDate, 'dd MMMM - yyyy', pLang)}
               </th>
             </tr>
           </thead>
@@ -653,7 +659,7 @@ export default function StockSheetReportPage() {
 
               const catTotalQty = catProducts.reduce((sum, p) => sum + Number(p.stock || 0), 0);
               const catTotalVal = catProducts.reduce((sum, p) => sum + (Number(p.buyPrice || 0) * Number(p.stock || 0)), 0);
-              const categoryTitle = catName === 'রড' ? 'রড স্টক' : catName === 'সিমেন্ট' ? 'সিমেন্ট স্টক' : catName === 'রিং' ? 'রিং স্টক' : `${catName} স্টক`;
+              const categoryTitle = pt('stockSheet.categoryStockTitle', { category: translateDomainValue(catName, pLang) });
 
               return (
                 <React.Fragment key={catName}>
@@ -701,7 +707,7 @@ export default function StockSheetReportPage() {
                             width: '22%'
                           }}
                         >
-                          {formatSheetQty(prod.stock, catName)}
+                          {formatSheetQty(prod.stock, catName, pLang)}
                         </td>
                         <td 
                           style={{ 
@@ -713,7 +719,7 @@ export default function StockSheetReportPage() {
                             width: '18%'
                           }}
                         >
-                          {formatSheetRate(prod.buyPrice, catName)}
+                          {formatSheetRate(prod.buyPrice, catName, pLang)}
                         </td>
                         <td 
                           style={{ 
@@ -725,7 +731,7 @@ export default function StockSheetReportPage() {
                             width: '25%'
                           }}
                         >
-                          {formatSheetValue(rowVal, catName)}
+                          {formatSheetValue(rowVal, catName, pLang)}
                         </td>
                       </tr>
                     );
@@ -742,7 +748,7 @@ export default function StockSheetReportPage() {
                         fontSize: '14px'
                       }}
                     >
-                      মোট
+                      {pt('stockSheet.subtotalLabel')}
                     </td>
                     <td 
                       style={{ 
@@ -753,7 +759,7 @@ export default function StockSheetReportPage() {
                         fontSize: '14px'
                       }}
                     >
-                      {formatSheetQty(catTotalQty, catName)}
+                      {formatSheetQty(catTotalQty, catName, pLang)}
                     </td>
                     <td 
                       style={{ 
@@ -770,7 +776,7 @@ export default function StockSheetReportPage() {
                         fontSize: '14px'
                       }}
                     >
-                      {formatSheetValue(catTotalVal, catName)}
+                      {formatSheetValue(catTotalVal, catName, pLang)}
                     </td>
                   </tr>
 
@@ -787,7 +793,7 @@ export default function StockSheetReportPage() {
               );
             })}
 
-            {/* Bottom Grand Total Row: সর্বমোট স্টক */}
+            {/* Bottom Grand Total Row */}
             <tr style={{ pageBreakInside: 'avoid', fontWeight: 900 }}>
               <td 
                 colSpan={3} 
@@ -799,7 +805,7 @@ export default function StockSheetReportPage() {
                   fontWeight: 900 
                 }}
               >
-                সর্বমোট স্টক
+                {pt('stockSheet.grandTotalLabel')}
               </td>
               <td 
                 style={{ 
@@ -810,7 +816,7 @@ export default function StockSheetReportPage() {
                   fontWeight: 900 
                 }}
               >
-                {formatGrandTotal(totalStockValue)}
+                {formatGrandTotal(totalStockValue, pLang)}
               </td>
             </tr>
           </tbody>
@@ -837,12 +843,12 @@ export default function StockSheetReportPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={DEVELOPER_LOGO_BASE64} alt="" style={{ height: '14px', width: '14px', objectFit: 'contain', opacity: 0.65, filter: 'grayscale(100%)', borderRadius: '2px' }} />
             <span style={{ border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#64748b', fontSize: '7px', fontWeight: 700, padding: '0.5px 3px', borderRadius: '2px', textTransform: 'uppercase' }}>SYS</span>
-            <span>সফটওয়্যার পরিচালনায়: <strong style={{ color: '#475569', fontWeight: 600 }}>Hasanah Tech Solution</strong></span>
+            <span>{pt('stockSheet.poweredBy')} <strong style={{ color: '#475569', fontWeight: 600 }}>Hasanah Tech Solution</strong></span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'monospace', fontSize: '8.5px' }}>
             <span>www.hasanahtech.vercel.app</span>
             <span style={{ color: '#cbd5e1' }}>•</span>
-            <span>হটলাইন: <strong style={{ color: '#475569', fontWeight: 600 }}>০১৩৪৯৩৪৫৩৫৩</strong></span>
+            <span>{pt('stockSheet.hotline')} <strong style={{ color: '#475569', fontWeight: 600 }}>{formatDigits('01349345353', pLang)}</strong></span>
           </div>
         </div>
       </div>

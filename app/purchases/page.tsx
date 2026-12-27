@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { cn, formatDualStock } from '@/lib/utils';
 import { SupplierSearchSelect } from '@/components/SupplierSearchSelect';
 import { ProductSearchSelect, ProductOption } from '@/components/ProductSearchSelect';
@@ -34,12 +34,7 @@ import { parseProductDetails, toEnglishDigits, formatProductName } from '@/lib/b
 import { TableRowActionMenu } from '@/components/TableRowActionMenu';
 import { useAuth } from '@/lib/authContext';
 import { useShopSettings } from '@/lib/shopSettingsContext';
-
-const bengaliNumerals = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-export const toBengaliDigits = (num: number | string | undefined | null): string => {
-  if (num === undefined || num === null || num === '') return '';
-  return String(num).replace(/[0-9]/g, (digit) => bengaliNumerals[parseInt(digit, 10)]);
-};
+import { useLanguage } from '@/lib/languageContext';
 
 export interface PurchaseItem {
   id?: string;
@@ -116,13 +111,14 @@ export interface PurchaseInvoice {
 export default function PurchasesPage() {
   const { canEditInvoice, canDeleteInvoice, canCreateInvoice, canApproveInvoice } = useAuth();
   const { settings: shopSettings } = useShopSettings();
+  const { t, td, isBn, formatDigits } = useLanguage();
   const isWacEnabled = shopSettings?.weighted_average_cost_enabled !== false;
   const [purchases, setPurchases] = useState<PurchaseInvoice[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filterStatus, setFilterStatus] = useState('সব');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'paid' | 'due'>('all');
   const [filterApprovalStatus, setFilterApprovalStatus] = useState<'all' | 'approved' | 'pending'>('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -134,7 +130,7 @@ export default function PurchasesPage() {
     setSearch('');
     setStartDate('');
     setEndDate('');
-    setFilterStatus('সব');
+    setFilterStatus('all');
     setFilterApprovalStatus('all');
     setMinBill('');
     setMaxBill('');
@@ -168,7 +164,7 @@ export default function PurchasesPage() {
   const handleAddLineItem = async () => {
     const nameToUse = selectedPurchaseProduct?.name || selectedCascadingProduct?.name || (selectedProductId ? products.find(p => p.id === selectedProductId)?.name : '');
     if (!nameToUse) {
-      toast.error('পণ্যের নাম প্রদান করুন');
+      toast.error(t('purchases.toastProductNameRequired'));
       return;
     }
 
@@ -191,7 +187,7 @@ export default function PurchasesPage() {
     };
 
     setCart(prev => [...prev, newItem]);
-    toast.success(`"${nameToUse}" ক্রয় কার্টে যুক্ত করা হয়েছে`);
+    toast.success(t('purchases.toastAddedToCart', { name: nameToUse }));
 
     setSelectedPurchaseProduct(null);
     setSelectedCascadingProduct(null);
@@ -215,11 +211,16 @@ export default function PurchasesPage() {
     };
     try {
       localStorage.setItem(key, JSON.stringify(payload));
-      const catLabel = purchaseType === 'rod' ? 'রড ও রিং' : 'সিমেন্ট';
-      const payerDesc = `[লেবার: ${laborPayer === 'supplier' ? 'সাপ্লায়ার' : 'দোকান'}, গাড়ি: ${shippingPayer === 'supplier' ? 'সাপ্লায়ার' : 'দোকান'}]`;
-      toast.success(`${catLabel} ক্রয়ের জন্য ডিফল্ট লেবার (৳${laborCost}) ও গাড়ি ভাড়া (৳${shippingCost}) ${payerDesc} সফলভাবে সেভ করা হয়েছে!`);
+      const catLabel = purchaseType === 'rod' ? t('purchases.catRodRing') : t('purchases.catCement');
+      toast.success(t('purchases.toastDefaultChargesSaved', {
+        cat: catLabel,
+        labor: formatDigits(laborCost),
+        shipping: formatDigits(shippingCost),
+        laborPayer: laborPayer === 'supplier' ? t('purchases.payerSupplier') : t('purchases.payerShop'),
+        shippingPayer: shippingPayer === 'supplier' ? t('purchases.payerSupplier') : t('purchases.payerShop'),
+      }));
     } catch {
-      toast.error('ডিফল্ট চার্জ সেভ করতে সমস্যা হয়েছে');
+      toast.error(t('purchases.toastDefaultChargesError'));
     }
   };
 
@@ -294,7 +295,7 @@ export default function PurchasesPage() {
           id: String(p.id),
           purchaseId: p.invoice_no,
           purchaseType: detectedType,
-          supplierName: p.party_name || meta.supplierName || 'সরবরাহকারী',
+          supplierName: p.party_name || meta.supplierName || t('purchases.defaultSupplier'),
           supplierPhone: p.party_phone || meta.supplierPhone || '',
           supplierAddress: pAny.party_address || meta.supplierAddress || '',
           supplierId: String(p.party || ''),
@@ -372,7 +373,7 @@ export default function PurchasesPage() {
       const bankList = await api.banks.list();
       setSavedBanks(bankList.map(b => ({
         id: String(b.id),
-        name: b.name || b.bank_name || 'ব্যাংক',
+        name: b.name || b.bank_name || t('purchases.defaultBank'),
         accNo: b.account_number || '',
         balance: Number(b.balance || 0)
       })));
@@ -562,7 +563,7 @@ export default function PurchasesPage() {
 
   const handleAddCartItem = () => {
     if (!selectedProductId) {
-      toast.error('পণ্য নির্বাচন করুন');
+      toast.error(t('purchases.toastSelectProduct'));
       return;
     }
     const product = products.find(p => p.id === selectedProductId);
@@ -593,7 +594,7 @@ export default function PurchasesPage() {
     setSelectedProductId('');
     setItemQty(1);
     setItemPrice(0);
-    toast.success('পণ্য কার্টে যুক্ত হয়েছে');
+    toast.success(t('purchases.toastProductAdded'));
   };
 
   const handleRemoveCartItem = (id?: string | number, index?: number) => {
@@ -639,11 +640,11 @@ export default function PurchasesPage() {
   const handlePurchaseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) {
-      toast.error('অন্তত একটি পণ্য নির্বাচন করুন');
+      toast.error(t('purchases.toastSelectAtLeastOne'));
       return;
     }
     if (!selectedSupplier && (!isNewSupplier || (!newSupplierData.name.trim() && !newSupplierData.businessName.trim()))) {
-      toast.error('কোম্পানি / সরবরাহকারী নির্বাচন করুন');
+      toast.error(t('purchases.toastSelectSupplier'));
       return;
     }
 
@@ -735,23 +736,36 @@ export default function PurchasesPage() {
             b.id === targetAccName
           );
           const availBank = selectedBankObj ? selectedBankObj.balance : (stats.totalBank || 0);
-          const bankTitle = selectedBankObj ? `'${selectedBankObj.name}'` : 'ব্যাংক';
+          const bankTitle = selectedBankObj ? `'${selectedBankObj.name}'` : t('purchases.defaultBank');
           if (Number(paidAmount) > availBank) {
-            toast.error(`পর্যাপ্ত ব্যাংক ব্যালেন্স নেই! (নির্বাচিত ${bankTitle} একাউন্ট ব্যালেন্স: ৳ ${availBank.toLocaleString('bn-BD')}, প্রদান করতে চাচ্ছেন: ৳ ${Number(paidAmount).toLocaleString('bn-BD')})। অনুগ্রহ করে আগে এই ব্যাংক একাউন্টে ব্যালেন্স জমা করুন অথবা 'বাকি চালান' হিসেবে কাটুন।`);
+            toast.error(t('purchases.toastInsufficientBank', {
+              bank: bankTitle,
+              avail: formatDigits(availBank.toLocaleString('en-IN')),
+              paid: formatDigits(Number(paidAmount).toLocaleString('en-IN')),
+            }));
             return;
           }
           if (extraCashCosts > 0 && extraCashCosts > availCash) {
-            toast.error(`পর্যাপ্ত নগদ ক্যাশ ব্যালেন্স নেই! (বর্তমান ক্যাশ ব্যালেন্স: ৳ ${availCash.toLocaleString('bn-BD')}, গাড়ি ভাড়া ও লেবার খরচ বাবদ নগদ পরিশোধ করতে চাচ্ছেন: ৳ ${extraCashCosts.toLocaleString('bn-BD')} [গাড়ি ভাড়া: ৳${finalShippingPaid.toLocaleString('bn-BD')}, লেবার: ৳${finalLaborPaid.toLocaleString('bn-BD')}])। ক্যাশে পর্যাপ্ত ব্যালেন্স না থাকলে গাড়ি ভাড়া/লেবার নগদ পরিশোধ করা যাবে না।`);
+            toast.error(t('purchases.toastInsufficientCashExtra', {
+              avail: formatDigits(availCash.toLocaleString('en-IN')),
+              extra: formatDigits(extraCashCosts.toLocaleString('en-IN')),
+              shipping: formatDigits(finalShippingPaid.toLocaleString('en-IN')),
+              labor: formatDigits(finalLaborPaid.toLocaleString('en-IN')),
+            }));
             return;
           }
         } else {
           const totalCashOut = (paymentOption === 'now' ? Number(paidAmount) : 0) + extraCashCosts;
           if (totalCashOut > 0 && totalCashOut > availCash) {
-            let breakdown = '';
-            if (paymentOption === 'now' && Number(paidAmount) > 0) breakdown += `পণ্য বাবদ: ৳ ${Number(paidAmount).toLocaleString('bn-BD')}`;
-            if (finalShippingPaid > 0) breakdown += `${breakdown ? ' + ' : ''}গাড়ি ভাড়া: ৳ ${finalShippingPaid.toLocaleString('bn-BD')}`;
-            if (finalLaborPaid > 0) breakdown += `${breakdown ? ' + ' : ''}লেবার খরচ: ৳ ${finalLaborPaid.toLocaleString('bn-BD')}`;
-            toast.error(`পর্যাপ্ত নগদ ক্যাশ ব্যালেন্স নেই! (বর্তমান ক্যাশ ব্যালেন্স: ৳ ${availCash.toLocaleString('bn-BD')}, মোট নগদ প্রদান করতে চাচ্ছেন: ৳ ${totalCashOut.toLocaleString('bn-BD')} [${breakdown}])। ক্যাশে পর্যাপ্ত ব্যালেন্স না থাকলে নগদ প্রদান বা গাড়ি ভাড়া/লেবার পরিশোধ করা যাবে না।`);
+            const parts: string[] = [];
+            if (paymentOption === 'now' && Number(paidAmount) > 0) parts.push(t('purchases.breakdownGoods', { amount: formatDigits(Number(paidAmount).toLocaleString('en-IN')) }));
+            if (finalShippingPaid > 0) parts.push(t('purchases.breakdownShipping', { amount: formatDigits(finalShippingPaid.toLocaleString('en-IN')) }));
+            if (finalLaborPaid > 0) parts.push(t('purchases.breakdownLabor', { amount: formatDigits(finalLaborPaid.toLocaleString('en-IN')) }));
+            toast.error(t('purchases.toastInsufficientCashTotal', {
+              avail: formatDigits(availCash.toLocaleString('en-IN')),
+              total: formatDigits(totalCashOut.toLocaleString('en-IN')),
+              breakdown: parts.join(' + '),
+            }));
             return;
           }
         }
@@ -835,7 +849,7 @@ export default function PurchasesPage() {
           items: itemsPayload,
           notes: finalNotesPayload
         });
-        toast.success('ক্রয় ইনভয়েস সফলভাবে আপডেট করা হয়েছে!');
+        toast.success(t('purchases.toastUpdated'));
       } else {
         await api.transactions.create({
           party: finalSuppId ? Number(finalSuppId) : null,
@@ -850,7 +864,7 @@ export default function PurchasesPage() {
           items: itemsPayload,
           notes: finalNotesPayload
         });
-        toast.success('ক্রয় ইনভয়েস অপেক্ষমান (Pending) হিসেবে সংরক্ষিত হয়েছে! অনুমোদন করার পর হিসাব ও স্টকে যুক্ত হবে।');
+        toast.success(t('purchases.toastCreatedPending'));
       }
 
       setIsCreateOpen(false);
@@ -858,7 +872,7 @@ export default function PurchasesPage() {
       loadPurchasesData();
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || 'ক্রয় ইনভয়েস সংরক্ষণ করতে সমস্যা হয়েছে');
+      toast.error(err.message || t('purchases.toastSaveError'));
     }
   };
 
@@ -884,7 +898,7 @@ export default function PurchasesPage() {
 
     setSelectedSupplier({ 
       id: p.supplierId || '', 
-      name: p.supplierName || 'সরবরাহকারী', 
+      name: p.supplierName || t('purchases.defaultSupplier'), 
       businessName: p.supplierName,
       supplyType: pType === 'cement' ? 'সিমেন্ট' : 'রড'
     });
@@ -943,26 +957,26 @@ export default function PurchasesPage() {
   };
 
   const handleDeletePurchase = async (p: PurchaseInvoice) => {
-    if (!confirm(`আপনি কি নিশ্চিত যে ক্রয় ইনভয়েস #${p.id.slice(0, 8)} মুছে ফেলতে চান?`)) return;
+    if (!confirm(t('purchases.confirmDelete', { id: p.id.slice(0, 8) }))) return;
     try {
       await api.transactions.delete(p.id);
-      toast.success('ক্রয় ইনভয়েস মুছে ফেলা হয়েছে');
+      toast.success(t('purchases.toastDeleted'));
       loadPurchasesData();
     } catch {
-      toast.error('মুছে ফেলতে সমস্যা হয়েছে');
+      toast.error(t('purchases.toastDeleteError'));
     }
   };
 
   const handleApprovePurchase = async (p: PurchaseInvoice) => {
     try {
       await api.transactions.approve(p.id);
-      toast.success(`ক্রয় ইনভয়েস (${p.purchaseId || p.id}) সফলভাবে অনুমোদন করা হয়েছে! স্টক ও হিসাব হালনাগাদ হয়েছে।`);
+      toast.success(t('purchases.toastApproved', { id: p.purchaseId || p.id }));
       loadPurchasesData();
       if (selectedPurchase && selectedPurchase.id === p.id) {
         setSelectedPurchase({ ...selectedPurchase, status: 'approved' });
       }
     } catch (err: any) {
-      toast.error(err.message || 'অনুমোদন করতে সমস্যা হয়েছে');
+      toast.error(err.message || t('purchases.toastApproveError'));
     }
   };
 
@@ -989,9 +1003,9 @@ export default function PurchasesPage() {
     }
 
     let matchesStatus = true;
-    if (filterStatus === 'পরিশোধিত') {
+    if (filterStatus === 'paid') {
       matchesStatus = p.paymentStatus === 'পরিশোধিত' || p.dueAmount === 0;
-    } else if (filterStatus === 'বকেয়া আছে' || filterStatus === 'বাকি') {
+    } else if (filterStatus === 'due') {
       matchesStatus = p.dueAmount > 0;
     }
 
@@ -1024,7 +1038,7 @@ export default function PurchasesPage() {
     if (!dateVal) return '—';
     try {
       const d = dateVal.toDate ? dateVal.toDate() : new Date(dateVal);
-      return toBengaliDigits(format(d, 'dd MMMM yyyy, hh:mm a', { locale: bn }));
+      return formatDigits(format(d, 'dd MMMM yyyy, hh:mm a', { locale: isBn ? bn : enUS }));
     } catch { return '—'; }
   };
 
@@ -1069,9 +1083,9 @@ export default function PurchasesPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
             <div>
               <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <Truck className="w-6 h-6 md:w-7 md:h-7 text-indigo-600 shrink-0" /> ক্রয় ইনভয়েস তালিকা
+                <Truck className="w-6 h-6 md:w-7 md:h-7 text-indigo-600 shrink-0" /> {t('purchases.pageTitle')}
               </h1>
-              <p className="text-slate-500 text-xs mt-0.5 font-medium">পণ্য ক্রয়ের হিসাব, চালান ও সরবরাহকারীর পাওনা ব্যবস্থাপনা</p>
+              <p className="text-slate-500 text-xs mt-0.5 font-medium">{t('purchases.pageSubtitle')}</p>
             </div>
 
             <div className="flex items-center gap-3">
@@ -1083,7 +1097,7 @@ export default function PurchasesPage() {
                   }}
                   className="w-full md:w-auto justify-center bg-indigo-600 hover:bg-indigo-700 text-white h-10 px-5 rounded-xl md:rounded-md font-bold text-xs shadow-md shadow-indigo-600/20 active:scale-95 transition-all cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 mr-1.5" /> + নতুন ক্রয় ইনভয়েস
+                  <Plus className="w-4 h-4 mr-1.5" /> {t('purchases.newPurchaseBtn')}
                 </Button>
               )}
             </div>
@@ -1092,9 +1106,9 @@ export default function PurchasesPage() {
           {/* SUMMARY CARDS MATCHING SALES INVOICES PAGE */}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-6">
             {[
-              { label: 'মোট ইনভয়েস ক্রয়', value: `৳ ${toBengaliDigits(totalPurchaseAmount.toLocaleString('en-IN'))}`, icon: Receipt, color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-100' },
-              { label: 'মোট ক্যাশ পরিশোধ', value: `৳ ${toBengaliDigits(totalPaidAmount.toLocaleString('en-IN'))}`, icon: Banknote, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-100' },
-              { label: 'মোট বকেয়া চালান', value: `৳ ${toBengaliDigits(totalDueAmount.toLocaleString('en-IN'))}`, icon: AlertCircle, color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-100' },
+              { label: t('purchases.statTotalPurchase'), value: `৳ ${formatDigits(totalPurchaseAmount.toLocaleString('en-IN'))}`, icon: Receipt, color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-100' },
+              { label: t('purchases.statTotalPaid'), value: `৳ ${formatDigits(totalPaidAmount.toLocaleString('en-IN'))}`, icon: Banknote, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-100' },
+              { label: t('purchases.statTotalDue'), value: `৳ ${formatDigits(totalDueAmount.toLocaleString('en-IN'))}`, icon: AlertCircle, color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-100' },
             ].map((s, i) => (
               <Card key={i} className={cn("border-2 shadow-sm rounded-2xl md:rounded-md transition-all hover:shadow-md", i === 0 && "col-span-2 md:col-span-1", s.border, s.bg)}>
                 <CardContent className="p-3.5 md:p-6 flex items-center gap-3 md:gap-4 min-w-0">
@@ -1119,7 +1133,7 @@ export default function PurchasesPage() {
               <div className="relative flex-1 min-w-[240px]">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <Input
-                  placeholder="ইনভয়েস নং, কোম্পানির নাম বা নম্বর..."
+                  placeholder={t('purchases.searchPlaceholder')}
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
@@ -1142,7 +1156,7 @@ export default function PurchasesPage() {
                   setStartDate(start);
                   setEndDate(end);
                 }}
-                placeholder="তারিখ ফিল্টার"
+                placeholder={t('purchases.dateFilterPlaceholder')}
                 compact={false}
               />
 
@@ -1150,12 +1164,18 @@ export default function PurchasesPage() {
               <div className="w-full sm:w-[155px] shrink-0">
                 <Select value={filterApprovalStatus} onValueChange={(val) => setFilterApprovalStatus(val || 'all')}>
                   <SelectTrigger className="rounded-md h-10 bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-700">
-                    <SelectValue placeholder="সব অনুমোদন" />
+                    <SelectValue placeholder={t('purchases.approvalAll')}>
+                      {filterApprovalStatus === 'approved'
+                        ? t('purchases.approvalApproved')
+                        : filterApprovalStatus === 'pending'
+                        ? t('purchases.approvalPending')
+                        : t('purchases.approvalAll')}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="font-bengali text-xs font-bold">
-                    <SelectItem value="all">সব অনুমোদন</SelectItem>
-                    <SelectItem value="approved">🟢 অনুমোদিত</SelectItem>
-                    <SelectItem value="pending">🟡 অপেক্ষমান</SelectItem>
+                    <SelectItem value="all">{t('purchases.approvalAll')}</SelectItem>
+                    <SelectItem value="approved">{t('purchases.approvalApproved')}</SelectItem>
+                    <SelectItem value="pending">{t('purchases.approvalPending')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1163,9 +1183,9 @@ export default function PurchasesPage() {
               {/* Quick Status Pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
                 {[
-                  { id: 'সব', label: 'সব' },
-                  { id: 'পরিশোধিত', label: 'পরিশোধিত' },
-                  { id: 'বকেয়া আছে', label: 'বকেয়া' },
+                  { id: 'all' as const, label: t('purchases.filterAll') },
+                  { id: 'paid' as const, label: t('purchases.filterPaid') },
+                  { id: 'due' as const, label: t('purchases.filterDue') },
                 ].map(p => (
                   <button
                     key={p.id}
@@ -1191,17 +1211,17 @@ export default function PurchasesPage() {
                   className="h-10 px-3.5 rounded-md border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5"
                 >
                   <Filter className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>আরও ফিল্টার</span>
+                  <span>{t('purchases.moreFilters')}</span>
                   {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </Button>
 
-                {(search || startDate || endDate || filterStatus !== 'সব' || filterApprovalStatus !== 'all' || minBill || maxBill) && (
+                {(search || startDate || endDate || filterStatus !== 'all' || filterApprovalStatus !== 'all' || minBill || maxBill) && (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={handleResetFilters}
                     className="h-10 px-2.5 rounded-md text-rose-600 hover:bg-rose-50 font-bold text-xs flex items-center gap-1"
-                    title="ফিল্টার রিসেট করুন"
+                    title={t('purchases.resetFiltersTitle')}
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                   </Button>
@@ -1214,17 +1234,17 @@ export default function PurchasesPage() {
               <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in duration-200">
                 {/* Bill Amount Range */}
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-600">মোট বিল রেঞ্জ (৳)</Label>
+                  <Label className="text-[11px] font-bold text-slate-600">{t('purchases.billRangeLabel')}</Label>
                   <div className="flex items-center gap-1.5">
                     <Input
-                      placeholder="সর্বনিম্ন (৳)"
+                      placeholder={t('purchases.minBillPlaceholder')}
                       value={minBill}
                       onChange={e => setMinBill(e.target.value)}
                       className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
                     />
                     <span className="text-slate-300 text-xs">-</span>
                     <Input
-                      placeholder="সর্বোচ্চ (৳)"
+                      placeholder={t('purchases.maxBillPlaceholder')}
                       value={maxBill}
                       onChange={e => setMaxBill(e.target.value)}
                       className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -1240,15 +1260,20 @@ export default function PurchasesPage() {
             {/* Mobile Card List (md:hidden) */}
             <div className="md:hidden divide-y divide-slate-100">
               {loading ? (
-                <div className="text-center py-16 text-slate-400 font-bengali font-bold text-sm">লোড হচ্ছে...</div>
+                <div className="text-center py-16 text-slate-400 font-bengali font-bold text-sm">{t('purchases.loading')}</div>
               ) : filteredPurchases.length === 0 ? (
                 <div className="text-center py-16 text-slate-400">
                   <Receipt className="w-10 h-10 mx-auto mb-2 opacity-20" />
-                  <p className="font-bengali font-bold text-sm">কোনো ক্রয় ইনভয়েস পাওয়া যায়নি</p>
+                  <p className="font-bengali font-bold text-sm">{t('purchases.noPurchasesFound')}</p>
                 </div>
               ) : (
                 paginatedPurchases.map((p) => {
                   const invNo = p.purchaseId || p.id ? (p.id.startsWith('PUR') ? p.id : `PUR-${p.id.slice(-6).toUpperCase()}`) : 'PUR-000101';
+                  const payStatusLabel = p.paymentStatus === 'পরিশোধিত'
+                    ? t('purchases.statusPaid')
+                    : p.paymentStatus === 'আংশিক'
+                    ? t('purchases.statusPartial')
+                    : t('purchases.statusDue');
                   return (
                     <div
                       key={p.id}
@@ -1259,13 +1284,13 @@ export default function PurchasesPage() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-mono font-bold text-slate-900 text-xs bg-slate-100 px-1.5 py-0.5 rounded">
-                              {toBengaliDigits(invNo)}
+                              {formatDigits(invNo)}
                             </span>
                             <span className="text-[11px] text-slate-500 font-medium">{formatDate(p.createdAt)}</span>
                           </div>
                           <p className="font-black text-slate-900 text-sm mt-1 truncate">{p.supplierName}</p>
                           {p.supplierPhone && (
-                            <p className="text-[11px] text-slate-400 font-mono">{toBengaliDigits(p.supplierPhone)}</p>
+                            <p className="text-[11px] text-slate-400 font-mono">{formatDigits(p.supplierPhone)}</p>
                           )}
                         </div>
 
@@ -1275,7 +1300,7 @@ export default function PurchasesPage() {
                             p.paymentStatus === 'আংশিক' ? 'bg-amber-50 text-amber-700 border-amber-200' :
                             'bg-rose-50 text-rose-700 border-rose-200'
                           )}>
-                            {p.paymentStatus}
+                            {payStatusLabel}
                           </span>
                           <TableRowActionMenu
                             onView={() => setSelectedPurchase(p)}
@@ -1292,21 +1317,21 @@ export default function PurchasesPage() {
 
                       <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
                         <div>
-                          <span className="text-[10px] text-slate-400 block font-semibold">মোট বিল</span>
+                          <span className="text-[10px] text-slate-400 block font-semibold">{t('purchases.mobileTotalBill')}</span>
                           <span className="font-mono font-black text-slate-900">
-                            ৳ {toBengaliDigits((p.totalAmount || 0).toLocaleString('en-IN'))}
+                            ৳ {formatDigits((p.totalAmount || 0).toLocaleString('en-IN'))}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-400 block font-semibold">পরিশোধিত</span>
+                          <span className="text-[10px] text-slate-400 block font-semibold">{t('purchases.mobilePaid')}</span>
                           <span className="font-mono font-bold text-emerald-600">
-                            ৳ {toBengaliDigits((p.paidAmount || 0).toLocaleString('en-IN'))}
+                            ৳ {formatDigits((p.paidAmount || 0).toLocaleString('en-IN'))}
                           </span>
                         </div>
                         <div className="text-right">
-                          <span className="text-[10px] text-slate-400 block font-semibold">পাওনা</span>
+                          <span className="text-[10px] text-slate-400 block font-semibold">{t('purchases.mobileDue')}</span>
                           <span className="font-mono font-black text-rose-600">
-                            ৳ {toBengaliDigits((p.dueAmount || 0).toLocaleString('en-IN'))}
+                            ৳ {formatDigits((p.dueAmount || 0).toLocaleString('en-IN'))}
                           </span>
                         </div>
                       </div>
@@ -1325,64 +1350,69 @@ export default function PurchasesPage() {
                     </TableHead>
                     <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4">
                       <div className="flex items-center gap-1 cursor-pointer select-none">
-                        <span>ইনভয়েস নং</span>
+                        <span>{t('purchases.colInvoiceNo')}</span>
                         <ArrowUpDown className="w-3 h-3 text-slate-400" />
                       </div>
                     </TableHead>
                     <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4">
                       <div className="flex items-center gap-1 cursor-pointer select-none">
-                        <span>তারিখ ও সময়</span>
+                        <span>{t('purchases.colDateTime')}</span>
                         <ArrowUpDown className="w-3 h-3 text-slate-400" />
                       </div>
                     </TableHead>
-                    <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4">কোম্পানি / সরবরাহকারী</TableHead>
+                    <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4">{t('purchases.colSupplier')}</TableHead>
                     <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-right">
                       <div className="flex items-center justify-end gap-1 cursor-pointer select-none">
-                        <span>মোট বিল (৳)</span>
-                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                      </div>
-                    </TableHead>
-                    <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1 cursor-pointer select-none">
-                        <span>পরিশোধিত (৳)</span>
+                        <span>{t('purchases.colTotalBill')}</span>
                         <ArrowUpDown className="w-3 h-3 text-slate-400" />
                       </div>
                     </TableHead>
                     <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-right">
                       <div className="flex items-center justify-end gap-1 cursor-pointer select-none">
-                        <span>কোম্পানির পাওনা (৳)</span>
+                        <span>{t('purchases.colPaid')}</span>
+                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                      </div>
+                    </TableHead>
+                    <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1 cursor-pointer select-none">
+                        <span>{t('purchases.colSupplierDue')}</span>
                         <ArrowUpDown className="w-3 h-3 text-slate-400" />
                       </div>
                     </TableHead>
                     <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-center">
                       <div className="flex items-center justify-center gap-1 cursor-pointer select-none">
-                        <span>পেমেন্ট স্ট্যাটাস</span>
+                        <span>{t('purchases.colPaymentStatus')}</span>
                         <ArrowUpDown className="w-3 h-3 text-slate-400" />
                       </div>
                     </TableHead>
                     <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-4 text-center">
                       <div className="flex items-center justify-center gap-1 cursor-pointer select-none">
-                        <span>স্ট্যাটাস</span>
+                        <span>{t('purchases.colStatus')}</span>
                         <ArrowUpDown className="w-3 h-3 text-slate-400" />
                       </div>
                     </TableHead>
-                    <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-6 text-center">অ্যাকশন</TableHead>
+                    <TableHead className="font-bengali text-slate-600 text-xs font-bold py-4 px-6 text-center">{t('purchases.colAction')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loading ? (
-                    <TableRow><TableCell colSpan={10} className="text-center py-20 text-slate-400 font-bengali font-bold text-lg">লোড হচ্ছে...</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={10} className="text-center py-20 text-slate-400 font-bengali font-bold text-lg">{t('purchases.loading')}</TableCell></TableRow>
                   ) : filteredPurchases.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={10} className="text-center py-20">
                         <div className="flex flex-col items-center justify-center text-slate-400">
                           <Receipt className="w-12 h-12 mb-3 opacity-20" />
-                          <p className="font-bengali font-bold text-lg">কোনো ক্রয় ইনভয়েস পাওয়া যায়নি</p>
+                          <p className="font-bengali font-bold text-lg">{t('purchases.noPurchasesFound')}</p>
                         </div>
                       </TableCell>
                     </TableRow>
                   ) : paginatedPurchases.map((p) => {
                     const invNo = p.purchaseId || p.id ? (p.id.startsWith('PUR') ? p.id : `PUR-${p.id.slice(-6).toUpperCase()}`) : 'PUR-000101';
+                    const payStatusLabel = p.paymentStatus === 'পরিশোধিত'
+                      ? t('purchases.statusPaid')
+                      : p.paymentStatus === 'আংশিক'
+                      ? t('purchases.statusPartial')
+                      : t('purchases.statusDue');
                     return (
                       <TableRow 
                         key={p.id} 
@@ -1393,7 +1423,7 @@ export default function PurchasesPage() {
                           <input type="checkbox" onClick={e => e.stopPropagation()} className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
                         </TableCell>
                         <TableCell className="py-3.5 px-4">
-                          <div className="font-mono font-bold text-slate-900 text-xs">{toBengaliDigits(invNo)}</div>
+                          <div className="font-mono font-bold text-slate-900 text-xs">{formatDigits(invNo)}</div>
                         </TableCell>
                         <TableCell className="py-3.5 px-4 text-slate-600 font-medium">
                           {formatDate(p.createdAt)}
@@ -1401,22 +1431,25 @@ export default function PurchasesPage() {
                         <TableCell className="py-3.5 px-4">
                           <div>
                             <p className="font-black text-slate-900 text-xs">{p.supplierName}</p>
-                            {p.supplierPhone && <p className="text-[10px] text-slate-400 font-mono">{toBengaliDigits(p.supplierPhone)}</p>}
+                            {p.supplierPhone && <p className="text-[10px] text-slate-400 font-mono">{formatDigits(p.supplierPhone)}</p>}
                             {p.commission !== undefined && p.commission > 0 && (
                               <span className="inline-flex items-center gap-1 mt-0.5 text-[9px] font-black bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded border border-emerald-200">
-                                ৳ {toBengaliDigits(p.commission.toLocaleString('en-IN'))} কমিশন ({p.commissionAdjustment === 'deduct' ? 'কর্তন' : 'পেন্ডিং'})
+                                {t('purchases.commissionBadge', {
+                                  amount: formatDigits(p.commission.toLocaleString('en-IN')),
+                                  mode: p.commissionAdjustment === 'deduct' ? t('purchases.commModeDeduct') : t('purchases.commModePending'),
+                                })}
                               </span>
                             )}
                           </div>
                         </TableCell>
                         <TableCell className="py-3.5 px-4 text-right font-mono font-black text-slate-900">
-                          ৳ {toBengaliDigits((p.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                          ৳ {formatDigits((p.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                         </TableCell>
                         <TableCell className="py-3.5 px-4 text-right font-mono font-bold text-emerald-600">
-                          ৳ {toBengaliDigits((p.paidAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                          ৳ {formatDigits((p.paidAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                         </TableCell>
                         <TableCell className="py-3.5 px-4 text-right font-mono font-black text-rose-600">
-                          ৳ {toBengaliDigits((p.dueAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                          ৳ {formatDigits((p.dueAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                         </TableCell>
                         <TableCell className="py-3.5 px-4 text-center">
                           <span className={cn("px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider inline-block border",
@@ -1424,17 +1457,17 @@ export default function PurchasesPage() {
                             p.paymentStatus === 'আংশিক' ? 'bg-amber-50 text-amber-700 border-amber-200' :
                             'bg-rose-50 text-rose-700 border-rose-200'
                           )}>
-                            {p.paymentStatus}
+                            {payStatusLabel}
                           </span>
                         </TableCell>
                         <TableCell className="py-3.5 px-4 text-center">
                           {p.status === 'pending' || p.status === 'draft' || p.status === 'অপেক্ষমান' ? (
                             <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 inline-flex items-center gap-1">
-                              🟡 অপেক্ষমান
+                              {t('purchases.approvalPending')}
                             </span>
                           ) : (
                             <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
-                              🟢 অনুমোদিত
+                              {t('purchases.approvalApproved')}
                             </span>
                           )}
                         </TableCell>
@@ -1461,14 +1494,20 @@ export default function PurchasesPage() {
             {filteredPurchases.length > 0 && (
               <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-4 font-bengali text-xs font-semibold">
                 <div className="text-slate-600 flex items-center gap-2">
-                  <span>
-                    মোট <strong className="text-slate-900 font-bold">{toBengaliDigits(filteredPurchases.length)}</strong> টি ইনভয়েসের মধ্যে <strong className="text-slate-900 font-bold">{toBengaliDigits(startIndex + 1)}</strong> - <strong className="text-slate-900 font-bold">{toBengaliDigits(endIndex)}</strong> টি দেখানো হচ্ছে
-                  </span>
+                  {isBn ? (
+                    <span>
+                      {t('purchases.paginationShowingPrefix')} <strong className="text-slate-900 font-bold">{formatDigits(filteredPurchases.length)}</strong> {t('purchases.paginationShowingMid')} <strong className="text-slate-900 font-bold">{formatDigits(startIndex + 1)}</strong> - <strong className="text-slate-900 font-bold">{formatDigits(endIndex)}</strong> {t('purchases.paginationShowingEnd')}
+                    </span>
+                  ) : (
+                    <span>
+                      {t('purchases.paginationShowingPrefix')} <strong className="text-slate-900 font-bold">{formatDigits(startIndex + 1)}</strong> - <strong className="text-slate-900 font-bold">{formatDigits(endIndex)}</strong> {t('purchases.paginationShowingMid')} <strong className="text-slate-900 font-bold">{formatDigits(filteredPurchases.length)}</strong> {t('purchases.paginationShowingEnd')}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-1.5 text-slate-500">
-                    <span>প্রতি পেজে:</span>
+                    <span>{t('purchases.perPageLabel')}</span>
                     <select
                       value={pageSize}
                       onChange={(e) => {
@@ -1477,10 +1516,10 @@ export default function PurchasesPage() {
                       }}
                       className="h-8 rounded-md bg-white border border-slate-200 px-2 font-bold text-xs text-slate-800 outline-none cursor-pointer"
                     >
-                      <option value={10}>১০ টি</option>
-                      <option value={20}>২০ টি</option>
-                      <option value={50}>৫০ টি</option>
-                      <option value={100}>১০০ টি</option>
+                      <option value={10}>{t('purchases.perPageOption', { count: formatDigits(10) })}</option>
+                      <option value={20}>{t('purchases.perPageOption', { count: formatDigits(20) })}</option>
+                      <option value={50}>{t('purchases.perPageOption', { count: formatDigits(50) })}</option>
+                      <option value={100}>{t('purchases.perPageOption', { count: formatDigits(100) })}</option>
                     </select>
                   </div>
 
@@ -1492,7 +1531,7 @@ export default function PurchasesPage() {
                       onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                       className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40"
                     >
-                      <ChevronLeft className="w-4 h-4 mr-0.5" /> আগের পেজ
+                      <ChevronLeft className="w-4 h-4 mr-0.5" /> {t('purchases.prevPage')}
                     </Button>
 
                     <div className="flex items-center gap-1">
@@ -1513,7 +1552,7 @@ export default function PurchasesPage() {
                                     : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                                 )}
                               >
-                                {toBengaliDigits(page)}
+                                {formatDigits(page)}
                               </button>
                             </div>
                           );
@@ -1527,7 +1566,7 @@ export default function PurchasesPage() {
                       onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                       className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40"
                     >
-                      পরের পেজ <ChevronRight className="w-4 h-4 ml-0.5" />
+                      {t('purchases.nextPage')} <ChevronRight className="w-4 h-4 ml-0.5" />
                     </Button>
                   </div>
                 </div>
@@ -1548,7 +1587,7 @@ export default function PurchasesPage() {
                   size="icon"
                   onClick={() => { setIsCreateOpen(false); resetForm(); }}
                   className="w-9 h-9 rounded-md bg-blue-100 hover:bg-blue-200 text-blue-700 font-bold shadow-xs flex-shrink-0 transition-colors"
-                  title="তালিকায় ফিরে যান"
+                  title={t('purchases.backToListTitle')}
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </Button>
@@ -1558,7 +1597,7 @@ export default function PurchasesPage() {
                       "text-[10px] font-black tracking-widest uppercase px-2.5 py-0.5 rounded-md border flex items-center gap-1",
                       purchaseType === 'rod' ? "bg-orange-50 text-orange-700 border-orange-200" : "bg-blue-50 text-blue-700 border-blue-200"
                     )}>
-                      {purchaseType === 'rod' ? '🏗️ রড ইনভয়েস (ROD)' : '🧱 সিমেন্ট ইনভয়েস (CEMENT)'}
+                      {purchaseType === 'rod' ? t('purchases.badgeRodInvoice') : t('purchases.badgeCementInvoice')}
                     </span>
                     <button
                       type="button"
@@ -1566,15 +1605,17 @@ export default function PurchasesPage() {
                         const newType = purchaseType === 'rod' ? 'cement' : 'rod';
                         setPurchaseType(newType);
                         setSelectedSupplier(null);
-                        toast.info(`ইনভয়েস টাইপ "${newType === 'rod' ? 'রড' : 'সিমেন্ট'}" এ পরিবর্তন করা হয়েছে`);
+                        toast.info(t('purchases.toastTypeChanged', { type: newType === 'rod' ? t('purchases.catRod') : t('purchases.catCement') }));
                       }}
                       className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
                     >
-                      (টাইপ পরিবর্তন করুন)
+                      {t('purchases.changeTypeBtn')}
                     </button>
                   </div>
                   <h1 className="text-lg font-black text-slate-900 tracking-tight leading-none">
-                    {editingPurchaseId ? 'ক্রয় ইনভয়েস সম্পাদনা' : `নতুন ${purchaseType === 'rod' ? 'রড' : 'সিমেন্ট'} ক্রয় ইনভয়েস এন্ট্রি`}
+                    {editingPurchaseId
+                      ? t('purchases.editPurchaseTitle')
+                      : t('purchases.newPurchaseEntryTitle', { type: purchaseType === 'rod' ? t('purchases.catRod') : t('purchases.catCement') })}
                   </h1>
                 </div>
               </div>
@@ -1584,7 +1625,7 @@ export default function PurchasesPage() {
                 size="icon" 
                 onClick={() => { setIsCreateOpen(false); resetForm(); }}
                 className="h-9 w-9 rounded-md hover:bg-rose-50 hover:text-rose-600 text-slate-500 transition-colors"
-                title="বন্ধ করুন"
+                title={t('purchases.closeTitle')}
               >
                 <X className="w-5 h-5" />
               </Button>
@@ -1602,8 +1643,8 @@ export default function PurchasesPage() {
                   <CardContent className="p-5 space-y-4">
                     <div className="flex items-center justify-between">
                       <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-black flex items-center justify-center">1</span>
-                        Company & Basics (কোম্পানি ও প্রাথমিক তথ্য)
+                        <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-black flex items-center justify-center">{formatDigits(1)}</span>
+                        {t('purchases.step1Title')}
                       </Label>
                       <button
                         type="button"
@@ -1613,7 +1654,7 @@ export default function PurchasesPage() {
                         }}
                         className="text-xs font-bold text-orange-600 hover:underline flex items-center gap-1"
                       >
-                        {isNewSupplier ? '← তালিকা থেকে বাছুন' : '+ নতুন কোম্পানি এন্ট্রি করুন'}
+                        {isNewSupplier ? t('purchases.selectFromListBtn') : t('purchases.newSupplierEntryBtn')}
                       </button>
                     </div>
 
@@ -1621,7 +1662,7 @@ export default function PurchasesPage() {
                       {/* Select Company / Supplier */}
                       <div className="space-y-1.5">
                         <Label className="text-xs font-bold text-slate-600">
-                          Company / Supplier ({purchaseType === 'rod' ? 'রড সরবরাহকারী' : 'সিমেন্ট সরবরাহকারী'}) <span className="text-rose-500">*</span>
+                          {t('purchases.supplierFieldLabel', { type: purchaseType === 'rod' ? t('purchases.rodSupplierType') : t('purchases.cementSupplierType') })} <span className="text-rose-500">*</span>
                         </Label>
                         {!isNewSupplier ? (
                           <SupplierSearchSelect
@@ -1629,24 +1670,24 @@ export default function PurchasesPage() {
                             selectedSupplier={selectedSupplier}
                             onSelectSupplier={(supp) => setSelectedSupplier(supp)}
                             onAddNewClick={() => setIsNewSupplier(true)}
-                            placeholder={purchaseType === 'rod' ? "রড সরবরাহকারী কোম্পানি খুঁজুন..." : "সিমেন্ট সরবরাহকারী কোম্পানি খুঁজুন..."}
+                            placeholder={purchaseType === 'rod' ? t('purchases.searchRodSupplierPlaceholder') : t('purchases.searchCementSupplierPlaceholder')}
                           />
                         ) : (
                           <div className="space-y-2">
                             <Input
                               required
-                              placeholder="কোম্পানি / সরবরাহকারীর নাম"
+                              placeholder={t('purchases.newSupplierNamePlaceholder')}
                               value={newSupplierData.name || newSupplierData.businessName}
                               onChange={e => setNewSupplierData({ ...newSupplierData, name: e.target.value, businessName: e.target.value })}
                               className="rounded-xl h-10 bg-slate-50 border-slate-200 text-xs font-bold"
                             />
                             <Input
-                              placeholder="মোবাইল নম্বর (১১ ডিজিট)"
+                              placeholder={t('purchases.newSupplierPhonePlaceholder')}
                               value={newSupplierData.phone}
                               maxLength={11}
                               onChange={e => {
-                                const val = toBengaliDigits(e.target.value).replace(/[^০-৯]/g, '').slice(0, 11);
-                                setNewSupplierData({ ...newSupplierData, phone: val });
+                                const digits = toEnglishDigits(e.target.value).replace(/[^0-9]/g, '').slice(0, 11);
+                                setNewSupplierData({ ...newSupplierData, phone: formatDigits(digits) });
                               }}
                               className="rounded-xl h-10 bg-slate-50 border-slate-200 text-xs font-bold font-bengali tracking-wide"
                             />
@@ -1656,21 +1697,21 @@ export default function PurchasesPage() {
 
                       {/* Invoice Number */}
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-slate-600">Purchase Invoice No</Label>
+                        <Label className="text-xs font-bold text-slate-600">{t('purchases.purchaseInvoiceNoLabel')}</Label>
                         <Input
                           disabled
-                          value="Auto (Will generate)"
+                          value={t('purchases.autoGenerateVal')}
                           className="rounded-xl h-11 bg-slate-100 border-slate-200 text-xs font-bold text-slate-500 cursor-not-allowed"
                         />
                       </div>
 
                       {/* Purchase Date */}
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-slate-700">ক্রয়ের তারিখ <span className="text-rose-500">*</span></Label>
+                        <Label className="text-xs font-bold text-slate-700">{t('purchases.purchaseDateLabel')} <span className="text-rose-500">*</span></Label>
                         <BengaliDatePicker
                           value={purchaseDate || format(new Date(), 'yyyy-MM-dd')}
                           onChange={val => setPurchaseDate(val)}
-                          placeholder="ক্রয়ের তারিখ"
+                          placeholder={t('purchases.purchaseDatePlaceholder')}
                           className="w-full"
                         />
                       </div>
@@ -1685,13 +1726,13 @@ export default function PurchasesPage() {
                           </div>
                           <div>
                             <span className="font-black text-slate-900">{selectedSupplier.businessName || selectedSupplier.name}</span>
-                            {selectedSupplier.phone && <span className="ml-2 text-slate-600 font-semibold">({selectedSupplier.phone})</span>}
+                            {selectedSupplier.phone && <span className="ml-2 text-slate-600 font-semibold">({formatDigits(selectedSupplier.phone)})</span>}
                             {selectedSupplier.address && <p className="text-slate-500 text-[11px] font-semibold">{selectedSupplier.address}</p>}
                           </div>
                         </div>
                         <div className="text-right">
-                          <span className="text-[11px] text-rose-600 font-bold block">কোম্পানির পূর্বের মোট পাওনা (Previous Supplier Due)</span>
-                          <span className="font-black text-rose-700 text-base">৳ {selectedSupplierDue.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                          <span className="text-[11px] text-rose-600 font-bold block">{t('purchases.prevSupplierDueLabel')}</span>
+                          <span className="font-black text-rose-700 text-base">৳ {formatDigits(selectedSupplierDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                         </div>
                       </div>
                     )}
@@ -1703,8 +1744,8 @@ export default function PurchasesPage() {
                   <CardContent className="p-5 space-y-4">
                     <div className="flex items-center justify-between">
                       <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-black flex items-center justify-center">2</span>
-                        Item Lines (ক্রয়কৃত পণ্যসমূহ)
+                        <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-black flex items-center justify-center">{formatDigits(2)}</span>
+                        {t('purchases.step2Title')}
                       </Label>
                     </div>
 
@@ -1714,10 +1755,13 @@ export default function PurchasesPage() {
                         {/* 1. Single Input Field (Dropdown + Search) */}
                         <div className="md:col-span-4 space-y-1.5">
                           <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                            <span>পণ্য নির্বাচন করুন <span className="text-rose-500">*</span></span>
+                            <span>{t('purchases.selectProductLabel')} <span className="text-rose-500">*</span></span>
                             {selectedPurchaseProduct && (
                               <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                                বর্তমান স্টক: {toBengaliDigits(selectedPurchaseProduct.stock ?? 0)} {selectedPurchaseProduct.unit || 'পিস'}
+                                {t('purchases.currentStockBadge', {
+                                  stock: formatDigits(selectedPurchaseProduct.stock ?? 0),
+                                  unit: td(selectedPurchaseProduct.unit || 'পিস'),
+                                })}
                               </span>
                             )}
                           </Label>
@@ -1738,7 +1782,7 @@ export default function PurchasesPage() {
                                 setItemUnit('পিস');
                               }
                             }}
-                            placeholder="ক্রয়কৃত পণ্য সার্চ করুন বা ড্রপডাউনে ক্লিক করুন..."
+                            placeholder={t('purchases.searchProductPlaceholder')}
                             onlyInStock={false}
                           />
                         </div>
@@ -1746,8 +1790,8 @@ export default function PurchasesPage() {
                         {/* 2. Quantity Input */}
                         <div className="md:col-span-2 space-y-1.5">
                           <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                            <span>পরিমাণ <span className="text-rose-500">*</span></span>
-                            <span className="text-[10px] text-slate-500 font-bold">({selectedPurchaseProduct?.unit || itemUnit || 'পিস'})</span>
+                            <span>{t('purchases.qtyLabel')} <span className="text-rose-500">*</span></span>
+                            <span className="text-[10px] text-slate-500 font-bold">({td(selectedPurchaseProduct?.unit || itemUnit || 'পিস')})</span>
                           </Label>
                           <Input
                             type="number"
@@ -1761,14 +1805,14 @@ export default function PurchasesPage() {
                                 handleAddLineItem();
                               }
                             }}
-                            placeholder="১"
+                            placeholder={t('purchases.qtyPlaceholder')}
                             className="h-10 bg-white border-slate-300 font-bold text-center text-sm"
                           />
                         </div>
 
                         {/* 3. Purchase Rate Input */}
                         <div className="md:col-span-2 space-y-1.5">
-                          <Label className="text-xs font-bold text-slate-700">ক্রয় মূল্য (৳) <span className="text-rose-500">*</span></Label>
+                          <Label className="text-xs font-bold text-slate-700">{t('purchases.buyPriceLabel')} <span className="text-rose-500">*</span></Label>
                           <Input
                             type="number"
                             min="0"
@@ -1781,14 +1825,14 @@ export default function PurchasesPage() {
                                 handleAddLineItem();
                               }
                             }}
-                            placeholder="০.০০"
+                            placeholder={t('purchases.pricePlaceholder')}
                             className="h-10 bg-white border-slate-300 font-bold text-center text-sm"
                           />
                         </div>
 
                         {/* 4. Sell Rate Input (optional) */}
                         <div className="md:col-span-2 space-y-1.5">
-                          <Label className="text-xs font-bold text-slate-700">নতুন বিক্রয় দর (৳)</Label>
+                          <Label className="text-xs font-bold text-slate-700">{t('purchases.newSellPriceLabel')}</Label>
                           <Input
                             type="number"
                             min="0"
@@ -1801,7 +1845,7 @@ export default function PurchasesPage() {
                                 handleAddLineItem();
                               }
                             }}
-                            placeholder="০.০০"
+                            placeholder={t('purchases.pricePlaceholder')}
                             className="h-10 bg-white border-slate-300 font-bold text-center text-sm"
                           />
                         </div>
@@ -1814,7 +1858,7 @@ export default function PurchasesPage() {
                             disabled={!selectedPurchaseProduct && !selectedProductId}
                             className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-md shadow-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-40"
                           >
-                            <Plus className="w-4 h-4" /> কার্টে যোগ করুন
+                            <Plus className="w-4 h-4" /> {t('purchases.addToCartBtn')}
                           </Button>
                         </div>
                       </div>
@@ -1825,7 +1869,7 @@ export default function PurchasesPage() {
                     <div className="md:hidden space-y-2.5">
                       {cart.length === 0 ? (
                         <div className="border border-dashed border-slate-200 rounded-2xl py-8 px-4 text-center text-xs text-slate-400 font-semibold bg-slate-50/50">
-                          কার্ট খালি। উপর থেকে পণ্য নির্বাচন করে যোগ করুন।
+                          {t('purchases.emptyCartMsg')}
                         </div>
                       ) : (
                         cart.map((item, idx) => {
@@ -1839,7 +1883,7 @@ export default function PurchasesPage() {
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                   <p className="text-xs font-black text-slate-900 leading-snug">
-                                    {toBengaliDigits(idx + 1)}. {item.name || parsed.categoryName}
+                                    {formatDigits(idx + 1)}. {item.name || td(parsed.categoryName)}
                                   </p>
                                   <div className="flex flex-wrap items-center gap-1.5 mt-1">
                                     {(item.brand || parsed.brandName) && (
@@ -1849,7 +1893,7 @@ export default function PurchasesPage() {
                                     )}
                                     {(item.category || parsed.sizeName) && (
                                       <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[10px] font-bold border border-indigo-200/70">
-                                        {item.category || parsed.sizeName}
+                                        {td(item.category || parsed.sizeName)}
                                       </span>
                                     )}
                                   </div>
@@ -1858,7 +1902,7 @@ export default function PurchasesPage() {
                                   type="button"
                                   onClick={() => handleRemoveCartItem(item.id, idx)}
                                   className="p-1.5 text-rose-500 bg-rose-50 hover:bg-rose-100 rounded-xl cursor-pointer transition-colors shrink-0"
-                                  title="আইটেম বাদ দিন"
+                                  title={t('purchases.removeItemTitle')}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -1897,11 +1941,11 @@ export default function PurchasesPage() {
                         <TableHeader className="bg-slate-50">
                           <TableRow className="text-[11px]">
                             <TableHead className="w-10 text-center font-black">#</TableHead>
-                            <TableHead className="font-black">পণ্যের নাম</TableHead>
-                            <TableHead className="text-center font-black">ব্র্যান্ড</TableHead>
-                            <TableHead className="text-center font-black">ক্যাটাগরি / সাইজ</TableHead>
-                            <TableHead className="text-center font-black">পরিমাণ</TableHead>
-                            <TableHead className="text-right font-black">মোট ক্রয় মূল্য (৳)</TableHead>
+                            <TableHead className="font-black">{t('purchases.cartColProduct')}</TableHead>
+                            <TableHead className="text-center font-black">{t('purchases.cartColBrand')}</TableHead>
+                            <TableHead className="text-center font-black">{t('purchases.cartColCategorySize')}</TableHead>
+                            <TableHead className="text-center font-black">{t('purchases.cartColQty')}</TableHead>
+                            <TableHead className="text-right font-black">{t('purchases.cartColTotalBuy')}</TableHead>
                             <TableHead className="w-10 text-center font-black">🗑️</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -1909,7 +1953,7 @@ export default function PurchasesPage() {
                           {cart.length === 0 ? (
                             <TableRow>
                               <TableCell colSpan={7} className="text-center py-8 text-xs text-slate-400 font-semibold">
-                                কার্ট খালি। উপর থেকে পণ্য নির্বাচন করে যোগ করুন।
+                                {t('purchases.emptyCartMsg')}
                               </TableCell>
                             </TableRow>
                           ) : cart.map((item, idx) => {
@@ -1950,29 +1994,29 @@ export default function PurchasesPage() {
                               : landedUnitPrice;
                             return (
                               <TableRow key={item.id ? `${item.id}-${idx}` : `${item.name}-${idx}`} className="text-xs border-b border-slate-100">
-                                <TableCell className="text-center font-bold text-slate-400">{toBengaliDigits(idx + 1)}</TableCell>
+                                <TableCell className="text-center font-bold text-slate-400">{formatDigits(idx + 1)}</TableCell>
                                 <TableCell className="font-bold text-slate-900">
-                                  <div>{item.name || parsed.categoryName}</div>
+                                  <div>{item.name || td(parsed.categoryName)}</div>
                                   {isWacEnabled && projectedAvgCost > 0 && (
                                     <div className="text-[10px] font-semibold text-indigo-600 mt-0.5 flex flex-wrap items-center gap-1">
-                                      <span>গড় ক্রয়মূল্য:</span>
+                                      <span>{t('purchases.avgCostLabel')}</span>
                                       {prevStock > 0 && prevCost > 0 && (
                                         <>
-                                          <span className="text-slate-400 line-through">৳{toBengaliDigits((Math.round(prevCost * 100) / 100).toLocaleString('bn-BD'))}</span>
+                                          <span className="text-slate-400 line-through">৳{formatDigits((Math.round(prevCost * 100) / 100).toLocaleString('en-IN'))}</span>
                                           <span className="text-slate-400">➔</span>
                                         </>
                                       )}
                                       <span className="bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded font-bold">
-                                        ৳{toBengaliDigits((Math.round(projectedAvgCost * 100) / 100).toLocaleString('bn-BD'))}
+                                        ৳{formatDigits((Math.round(projectedAvgCost * 100) / 100).toLocaleString('en-IN'))}
                                       </span>
                                       {commDiscPerUnit > 0 && (
                                         <span className="text-[9px] text-amber-700 font-medium">
-                                          (-৳{toBengaliDigits((Math.round(commDiscPerUnit * 100) / 100).toLocaleString('bn-BD'))} কমিশন ছাড়)
+                                          {t('purchases.commDiscPerUnitLabel', { amount: formatDigits((Math.round(commDiscPerUnit * 100) / 100).toLocaleString('en-IN')) })}
                                         </span>
                                       )}
                                       {extraPerUnit > 0 && (
                                         <span className="text-[9px] text-emerald-700 font-medium">
-                                          (+৳{toBengaliDigits((Math.round(extraPerUnit * 100) / 100).toLocaleString('bn-BD'))} খরচসহ)
+                                          {t('purchases.extraCostPerUnitLabel', { amount: formatDigits((Math.round(extraPerUnit * 100) / 100).toLocaleString('en-IN')) })}
                                         </span>
                                       )}
                                     </div>
@@ -1989,7 +2033,7 @@ export default function PurchasesPage() {
                                       PCC
                                     </span>
                                   ) : (
-                                    item.category || parsed.sizeName || '—'
+                                    td(item.category || parsed.sizeName) || '—'
                                   )}
                                 </TableCell>
                                 <TableCell className="text-center">
@@ -2013,13 +2057,13 @@ export default function PurchasesPage() {
                                           handleUpdateCartTotal(item.id || idx, isNaN(val) ? 0 : val, idx);
                                         }}
                                         className="w-28 h-8 text-right font-black text-indigo-700 bg-indigo-50/70 border-indigo-200 text-xs rounded-lg px-2 focus:bg-white"
-                                        title="মোট মূল্য পরিবর্তন করলে সিস্টেম স্বয়ংক্রিয় ভাগ করে নিবে"
+                                        title={t('purchases.lineTotalTooltip')}
                                       />
                                     </div>
                                   </div>
                                 </TableCell>
                                 <TableCell className="text-center">
-                                  <button type="button" onClick={() => handleRemoveCartItem(item.id, idx)} className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer transition-colors" title="আইটেম বাদ দিন">
+                                  <button type="button" onClick={() => handleRemoveCartItem(item.id, idx)} className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer transition-colors" title={t('purchases.removeItemTitle')}>
                                     <Trash2 className="w-4 h-4" />
                                   </button>
                                 </TableCell>
@@ -2041,8 +2085,8 @@ export default function PurchasesPage() {
                   <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs">
                     <CardContent className="p-5 space-y-4">
                       <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-black flex items-center justify-center">3</span>
-                        Commission & Charges (কমিশন ও খরচ)
+                        <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-black flex items-center justify-center">{formatDigits(3)}</span>
+                        {t('purchases.step3Title')}
                       </Label>
 
                       {/* COMMISSION & PENDING COMMISSION INPUT SECTION */}
@@ -2050,35 +2094,45 @@ export default function PurchasesPage() {
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5 text-emerald-950 font-bold">
                             <span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center">%</span>
-                            <span className="text-xs font-black text-emerald-900">কোম্পানি কমিশন / পেন্ডিং কমিশন (Commission)</span>
+                            <span className="text-xs font-black text-emerald-900">{t('purchases.commissionSectionTitle')}</span>
                           </div>
                           {computedCommission > 0 && (
                             <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-                              মোট কমিশন: ৳ {toBengaliDigits(computedCommission.toLocaleString('en-IN'))}
+                              {t('purchases.totalCommissionBadge', { amount: formatDigits(computedCommission.toLocaleString('en-IN')) })}
                             </span>
                           )}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                           <div className="space-y-1">
-                            <Label className="text-[10px] font-bold text-slate-600">কমিশন টাইপ</Label>
+                            <Label className="text-[10px] font-bold text-slate-600">{t('purchases.commissionTypeLabel')}</Label>
                             <Select value={commissionType} onValueChange={(v: any) => setCommissionType(v)}>
                               <SelectTrigger className="rounded-lg h-9 bg-white border-emerald-200 text-xs font-bold text-slate-800">
-                                <SelectValue />
+                                <SelectValue>
+                                  {commissionType === 'flat'
+                                    ? t('purchases.commTypeFlat')
+                                    : commissionType === 'percentage'
+                                    ? t('purchases.commTypePercentage')
+                                    : purchaseType === 'rod'
+                                    ? t('purchases.commTypePerKgTon')
+                                    : purchaseType === 'cement'
+                                    ? t('purchases.commTypePerBag')
+                                    : t('purchases.commTypePerUnit')}
+                                </SelectValue>
                               </SelectTrigger>
                               <SelectContent className="font-bengali text-xs font-bold">
-                                <SelectItem value="flat">ফিক্সড মোট টাকা (৳)</SelectItem>
+                                <SelectItem value="flat">{t('purchases.commTypeFlat')}</SelectItem>
                                 <SelectItem value="per_unit">
-                                  {purchaseType === 'rod' ? 'প্রতি কেজি / টন রেট (৳)' : purchaseType === 'cement' ? 'প্রতি বস্তা রেট (৳)' : 'প্রতি একক রেট (৳)'}
+                                  {purchaseType === 'rod' ? t('purchases.commTypePerKgTon') : purchaseType === 'cement' ? t('purchases.commTypePerBag') : t('purchases.commTypePerUnit')}
                                 </SelectItem>
-                                <SelectItem value="percentage">শতকরা হার (%)</SelectItem>
+                                <SelectItem value="percentage">{t('purchases.commTypePercentage')}</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
 
                           <div className="space-y-1">
                             <Label className="text-[10px] font-bold text-slate-600">
-                              {commissionType === 'flat' ? 'কমিশন পরিমাণ (৳)' : commissionType === 'percentage' ? 'কমিশন হার (%)' : (purchaseType === 'rod' ? 'কমিশন রেট (৳/কেজি)' : 'কমিশন রেট (৳/বস্তা)')}
+                              {commissionType === 'flat' ? t('purchases.commAmountLabel') : commissionType === 'percentage' ? t('purchases.commPercentLabel') : (purchaseType === 'rod' ? t('purchases.commRateKgLabel') : t('purchases.commRateBagLabel'))}
                             </Label>
                             <Input 
                               type="number"
@@ -2092,20 +2146,22 @@ export default function PurchasesPage() {
                                   setCommissionRate(val);
                                 }
                               }}
-                              placeholder="০.০০"
+                              placeholder={t('purchases.pricePlaceholder')}
                               className="rounded-lg h-9 bg-white border-emerald-200 text-xs font-black text-emerald-700"
                             />
                           </div>
 
                           <div className="space-y-1">
-                            <Label className="text-[10px] font-bold text-slate-600">কমিশন সমন্বয় পদ্ধতি</Label>
+                            <Label className="text-[10px] font-bold text-slate-600">{t('purchases.commAdjustmentLabel')}</Label>
                             <Select value={commissionAdjustment} onValueChange={(v: any) => setCommissionAdjustment(v)}>
                               <SelectTrigger className="rounded-lg h-9 bg-white border-emerald-200 text-xs font-bold text-slate-800">
-                                <SelectValue />
+                                <SelectValue>
+                                  {commissionAdjustment === 'deduct' ? t('purchases.commAdjDeductOpt') : t('purchases.commAdjPendingOpt')}
+                                </SelectValue>
                               </SelectTrigger>
                               <SelectContent className="font-bengali text-xs font-bold">
-                                <SelectItem value="pending">🟡 পেন্ডিং কমিশনে যোগ হবে</SelectItem>
-                                <SelectItem value="deduct">✂️ চালান বিল থেকে কর্তন হবে</SelectItem>
+                                <SelectItem value="pending">{t('purchases.commAdjPendingOpt')}</SelectItem>
+                                <SelectItem value="deduct">{t('purchases.commAdjDeductOpt')}</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
@@ -2114,13 +2170,13 @@ export default function PurchasesPage() {
                         {/* Helper info badge */}
                         <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-600 bg-white/80 p-1.5 rounded-lg border border-emerald-100">
                           <span>
-                            {purchaseType === 'rod' && rodTotalKg > 0 && `রড মাল: ${toBengaliDigits(rodTotalKg)} কেজি`}
-                            {purchaseType === 'cement' && cementTotalBags > 0 && `সিমেন্ট মাল: ${toBengaliDigits(cementTotalBags)} বস্তা`}
-                            {!((purchaseType === 'rod' && rodTotalKg > 0) || (purchaseType === 'cement' && cementTotalBags > 0)) && `মোট পরিমাণ: ${toBengaliDigits(totalCartUnits)}`}
-                            {commissionType === 'per_unit' && commissionRate > 0 && ` × ৳${toBengaliDigits(commissionRate)}/একক`}
+                            {purchaseType === 'rod' && rodTotalKg > 0 && t('purchases.helperRodQty', { qty: formatDigits(rodTotalKg) })}
+                            {purchaseType === 'cement' && cementTotalBags > 0 && t('purchases.helperCementQty', { qty: formatDigits(cementTotalBags) })}
+                            {!((purchaseType === 'rod' && rodTotalKg > 0) || (purchaseType === 'cement' && cementTotalBags > 0)) && t('purchases.helperTotalQty', { qty: formatDigits(totalCartUnits) })}
+                            {commissionType === 'per_unit' && commissionRate > 0 && t('purchases.helperPerUnitRate', { rate: formatDigits(commissionRate) })}
                           </span>
                           <span className="font-black text-emerald-800">
-                            {commissionAdjustment === 'pending' ? '📌 পেন্ডিং কমিশন তালিকায় জমা হবে' : '📉 ইনভয়েস নিট বিলে কর্তন হবে'}
+                            {commissionAdjustment === 'pending' ? t('purchases.helperPendingBadge') : t('purchases.helperDeductBadge')}
                           </span>
                         </div>
                       </div>
@@ -2130,7 +2186,7 @@ export default function PurchasesPage() {
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 font-bengali">
                           <div className="flex justify-between items-center">
                             <Label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
-                              🏗️ Unloading Labor (লেবার খরচ ৳)
+                              {t('purchases.laborCostLabel')}
                             </Label>
                           </div>
                           <Input 
@@ -2141,7 +2197,7 @@ export default function PurchasesPage() {
                             className="rounded-xl h-9 bg-white border-slate-200 text-xs font-bold text-amber-600 shadow-2xs"
                           />
                           <div className="pt-1.5 border-t border-slate-200/70">
-                            <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">পরিশোধের অপশন:</span>
+                            <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">{t('purchases.payerOptionLabel')}</span>
                             <div className="grid grid-cols-2 gap-2 text-xs font-bold">
                               <label className={cn(
                                 "flex items-center gap-1.5 p-1.5 px-2 rounded-lg border cursor-pointer transition-colors shadow-2xs",
@@ -2158,8 +2214,8 @@ export default function PurchasesPage() {
                                   className="accent-indigo-600 w-3.5 h-3.5 cursor-pointer"
                                 />
                                 <div className="leading-tight">
-                                  <span className="block text-[11px]">দোকান দিবে</span>
-                                  <span className="text-[9px] font-normal text-indigo-700">(ড্রয়ারে যুক্ত)</span>
+                                  <span className="block text-[11px]">{t('purchases.shopWillPay')}</span>
+                                  <span className="text-[9px] font-normal text-indigo-700">{t('purchases.shopWillPayHint')}</span>
                                 </div>
                               </label>
 
@@ -2178,8 +2234,8 @@ export default function PurchasesPage() {
                                   className="accent-orange-600 w-3.5 h-3.5 cursor-pointer"
                                 />
                                 <div className="leading-tight">
-                                  <span className="block text-[11px]">সাপ্লায়ার দিবে</span>
-                                  <span className="text-[9px] font-normal text-orange-700">(লেজারে যুক্ত)</span>
+                                  <span className="block text-[11px]">{t('purchases.supplierWillPay')}</span>
+                                  <span className="text-[9px] font-normal text-orange-700">{t('purchases.supplierWillPayHint')}</span>
                                 </div>
                               </label>
                             </div>
@@ -2190,7 +2246,7 @@ export default function PurchasesPage() {
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 font-bengali">
                           <div className="flex justify-between items-center">
                             <Label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
-                              🚚 Shipping / Freight (গাড়ি ভাড়া ৳)
+                              {t('purchases.shippingCostLabel')}
                             </Label>
                           </div>
                           <Input 
@@ -2201,7 +2257,7 @@ export default function PurchasesPage() {
                             className="rounded-xl h-9 bg-white border-slate-200 text-xs font-bold text-blue-600 shadow-2xs"
                           />
                           <div className="pt-1.5 border-t border-slate-200/70">
-                            <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">পরিশোধের অপশন:</span>
+                            <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">{t('purchases.payerOptionLabel')}</span>
                             <div className="grid grid-cols-2 gap-2 text-xs font-bold">
                               <label className={cn(
                                 "flex items-center gap-1.5 p-1.5 px-2 rounded-lg border cursor-pointer transition-colors shadow-2xs",
@@ -2218,8 +2274,8 @@ export default function PurchasesPage() {
                                   className="accent-indigo-600 w-3.5 h-3.5 cursor-pointer"
                                 />
                                 <div className="leading-tight">
-                                  <span className="block text-[11px]">দোকান দিবে</span>
-                                  <span className="text-[9px] font-normal text-indigo-700">(ড্রয়ারে যুক্ত)</span>
+                                  <span className="block text-[11px]">{t('purchases.shopWillPay')}</span>
+                                  <span className="text-[9px] font-normal text-indigo-700">{t('purchases.shopWillPayHint')}</span>
                                 </div>
                               </label>
 
@@ -2238,8 +2294,8 @@ export default function PurchasesPage() {
                                   className="accent-orange-600 w-3.5 h-3.5 cursor-pointer"
                                 />
                                 <div className="leading-tight">
-                                  <span className="block text-[11px]">সাপ্লায়ার দিবে</span>
-                                  <span className="text-[9px] font-normal text-orange-700">(লেজারে যুক্ত)</span>
+                                  <span className="block text-[11px]">{t('purchases.supplierWillPay')}</span>
+                                  <span className="text-[9px] font-normal text-orange-700">{t('purchases.supplierWillPayHint')}</span>
                                 </div>
                               </label>
                             </div>
@@ -2253,9 +2309,9 @@ export default function PurchasesPage() {
                           type="button"
                           onClick={handleSaveDefaultCharges}
                           className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 shrink-0"
-                          title="এই গাড়ি ভাড়া ও লেবার খরচ ভবিষ্যৎ ক্রয়ের জন্য ডিফল্ট সেভ রাখুন"
+                          title={t('purchases.saveDefaultTooltip')}
                         >
-                          📌 {purchaseType === 'rod' ? 'রড ও রিং' : 'সিমেন্ট'} ডিফল্ট সেভ করুন
+                          {t('purchases.saveDefaultBtn', { cat: purchaseType === 'rod' ? t('purchases.catRodRing') : t('purchases.catCement') })}
                         </button>
 
                         {isWacEnabled && (
@@ -2270,9 +2326,9 @@ export default function PurchasesPage() {
                                 ? "bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100/80"
                                 : "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
                             )}
-                            title="চালু থাকলে গাড়ি ভাড়া ও লেবার খরচ প্রতি ইউনিট পণ্যের গড় ক্রয়মূল্যে স্বয়ংক্রিয়ভাবে যোগ হবে"
+                            title={t('purchases.autoLandedCostTooltip')}
                           >
-                            <span>অটো ল্যান্ডেড কস্ট</span>
+                            <span>{t('purchases.autoLandedCostLabel')}</span>
                             <span
                               className={cn(
                                 "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
@@ -2306,8 +2362,8 @@ export default function PurchasesPage() {
                   <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs">
                     <CardContent className="p-5 space-y-4">
                       <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-black flex items-center justify-center">4</span>
-                        Register Payment (পেমেন্ট তথ্য)
+                        <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-black flex items-center justify-center">{formatDigits(4)}</span>
+                        {t('purchases.step4Title')}
                       </Label>
 
                       <div className="flex items-center gap-4 text-xs font-bold pt-1">
@@ -2319,7 +2375,7 @@ export default function PurchasesPage() {
                             onChange={() => setPaymentOption('now')}
                             className="accent-orange-600"
                           />
-                          <span>● Record Payment Now</span>
+                          <span>{t('purchases.recordPaymentNow')}</span>
                         </label>
 
                         <label className="flex items-center gap-1.5 cursor-pointer">
@@ -2330,7 +2386,7 @@ export default function PurchasesPage() {
                             onChange={() => setPaymentOption('later')}
                             className="accent-orange-600"
                           />
-                          <span>○ Record Later</span>
+                          <span>{t('purchases.recordPaymentLater')}</span>
                         </label>
                       </div>
 
@@ -2338,22 +2394,30 @@ export default function PurchasesPage() {
                         <div className="space-y-3 pt-1 font-bengali">
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-bold text-slate-600">Payment Method (পেমেন্ট মাধ্যম)</Label>
+                              <Label className="text-[11px] font-bold text-slate-600">{t('purchases.paymentMethodLabel')}</Label>
                               <Select value={paymentMethod} onValueChange={(val: string | null) => setPaymentMethod(val || 'Cash')}>
                                 <SelectTrigger className="rounded-xl h-10 bg-slate-50 border-slate-200 text-xs font-bold">
-                                  <SelectValue />
+                                  <SelectValue>
+                                    {paymentMethod === 'Bank'
+                                      ? t('purchases.methodBank')
+                                      : paymentMethod === 'BankToBank'
+                                      ? t('purchases.methodBankToBank')
+                                      : paymentMethod === 'Cheque'
+                                      ? t('purchases.methodCheque')
+                                      : t('purchases.methodCash')}
+                                  </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent className="font-bengali text-xs font-bold">
-                                  <SelectItem value="Cash">💵 Cash (নগদ)</SelectItem>
-                                  <SelectItem value="Bank">🏦 Bank Transfer (ব্যাংক)</SelectItem>
-                                  <SelectItem value="BankToBank">🔄 Bank to Bank Transfer (ব্যাংক-টু-ব্যাংক)</SelectItem>
-                                  <SelectItem value="Cheque">📄 Cheque (চেক)</SelectItem>
+                                  <SelectItem value="Cash">{t('purchases.methodCash')}</SelectItem>
+                                  <SelectItem value="Bank">{t('purchases.methodBank')}</SelectItem>
+                                  <SelectItem value="BankToBank">{t('purchases.methodBankToBank')}</SelectItem>
+                                  <SelectItem value="Cheque">{t('purchases.methodCheque')}</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
 
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-bold text-slate-600">Paid Amount (পরিশোধিত ৳)</Label>
+                              <Label className="text-[11px] font-bold text-slate-600">{t('purchases.paidAmountLabel')}</Label>
                               <Input 
                                 type="number"
                                 value={paidAmount || ''}
@@ -2368,31 +2432,31 @@ export default function PurchasesPage() {
                           {paymentMethod === 'Bank' && (
                             <div className="p-3 bg-blue-50/60 border border-blue-100 rounded-xl space-y-2.5 font-bengali text-xs animate-in fade-in-0">
                               <p className="font-bold text-blue-900 flex items-center gap-1">
-                                🏦 গ্রহীতা (সাপ্লায়ারের) ব্যাংক তথ্য
+                                {t('purchases.supplierBankHeading')}
                               </p>
                               <div className="grid grid-cols-2 gap-2">
                                 <div>
-                                  <Label className="text-[10px] font-bold text-slate-600">গ্রহীতা ব্যাংকের নাম</Label>
+                                  <Label className="text-[10px] font-bold text-slate-600">{t('purchases.receiverBankNameLabel')}</Label>
                                   <Input 
-                                    placeholder="ইসলামী ব্যাংক / ডাচ-বাংলা / ব্যাংকের নাম" 
+                                    placeholder={t('purchases.bankNamePlaceholder')} 
                                     value={supplierBankName} 
                                     onChange={e => setSupplierBankName(e.target.value)}
                                     className="h-8 rounded-lg bg-white text-xs font-bold text-slate-800"
                                   />
                                 </div>
                                 <div>
-                                  <Label className="text-[10px] font-bold text-slate-600">গ্রহীতার অ্যাকাউন্ট নং / নাম</Label>
+                                  <Label className="text-[10px] font-bold text-slate-600">{t('purchases.receiverAccLabel')}</Label>
                                   <Input 
-                                    placeholder="A/C No or Name" 
+                                    placeholder={t('purchases.accNoPlaceholder')} 
                                     value={supplierAccountNo} 
                                     onChange={e => setSupplierAccountNo(e.target.value)}
                                     className="h-8 rounded-lg bg-white text-xs font-mono font-bold text-slate-800"
                                   />
                                 </div>
                                 <div className="col-span-2">
-                                  <Label className="text-[10px] font-bold text-slate-600">ট্রানজেকশন / রেফারেন্স আইডি (অপশনাল)</Label>
+                                  <Label className="text-[10px] font-bold text-slate-600">{t('purchases.txnRefOptionalLabel')}</Label>
                                   <Input 
-                                    placeholder="Txn ID / Ref No" 
+                                    placeholder={t('purchases.txnRefPlaceholder')} 
                                     value={supplierTxnRef} 
                                     onChange={e => setSupplierTxnRef(e.target.value)}
                                     className="h-8 rounded-lg bg-white text-xs font-mono font-bold text-slate-800"
@@ -2406,28 +2470,35 @@ export default function PurchasesPage() {
                           {paymentMethod === 'BankToBank' && (
                             <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl space-y-3 font-bengali text-xs animate-in fade-in-0">
                               <p className="font-bold text-indigo-900 flex items-center gap-1">
-                                🔄 ব্যাংক-টু-ব্যাংক ট্রান্সফার বিস্তারিত
+                                {t('purchases.b2bHeading')}
                               </p>
                               
                               {/* SENDER SHOP BANK */}
                               <div className="space-y-1">
                                 <Label className="text-[10px] font-bold text-indigo-950 block">
-                                  ১. প্রেরকের ব্যাংক অ্যাকাউন্ট (দোকানের সেভ করা অ্যাকাউন্ট)
+                                  {t('purchases.b2bSenderLabel')}
                                 </Label>
                                 <Select value={selectedShopBank} onValueChange={(val: string | null) => setSelectedShopBank(val || '')}>
                                   <SelectTrigger className="h-8 rounded-lg bg-white text-xs font-bold border-indigo-200">
-                                    <SelectValue />
+                                    <SelectValue placeholder={t('purchases.selectShopBankPlaceholder')}>
+                                      {(() => {
+                                        const found = savedBanks.find(b => `${b.name} (${b.accNo})` === selectedShopBank);
+                                        return found
+                                          ? t('purchases.bankBalanceFormat', { name: found.name, accNo: found.accNo, balance: formatDigits(found.balance.toLocaleString('en-IN')) })
+                                          : (selectedShopBank || t('purchases.selectShopBankPlaceholder'));
+                                      })()}
+                                    </SelectValue>
                                   </SelectTrigger>
                                   <SelectContent className="font-bengali text-xs font-bold">
                                     {savedBanks.length > 0 ? (
                                       savedBanks.map(b => (
                                         <SelectItem key={b.id} value={`${b.name} (${b.accNo})`}>
-                                          {b.name} - {b.accNo} (ব্যালেন্স: ৳ {b.balance.toLocaleString('bn-BD')})
+                                          {t('purchases.bankBalanceFormat', { name: b.name, accNo: b.accNo, balance: formatDigits(b.balance.toLocaleString('en-IN')) })}
                                         </SelectItem>
                                       ))
                                     ) : (
                                       <SelectItem value="none" disabled>
-                                        ⚠️ কোনো ব্যাংক যুক্ত নেই (আগে ব্যাংক যোগ করুন)
+                                        {t('purchases.noBanksAdded')}
                                       </SelectItem>
                                     )}
                                   </SelectContent>
@@ -2437,31 +2508,31 @@ export default function PurchasesPage() {
                               {/* RECEIVER SUPPLIER BANK INPUTS */}
                               <div className="space-y-2 pt-2 border-t border-indigo-100">
                                 <Label className="text-[10px] font-bold text-slate-700 block">
-                                  ২. গ্রহীতার ব্যাংক তথ্য (সাপ্লায়ারের ব্যাংক অ্যাকাউন্ট)
+                                  {t('purchases.b2bReceiverLabel')}
                                 </Label>
                                 <div className="grid grid-cols-2 gap-2">
                                   <div>
-                                    <Label className="text-[10px] font-bold text-slate-600">গ্রহীতা ব্যাংকের নাম</Label>
+                                    <Label className="text-[10px] font-bold text-slate-600">{t('purchases.receiverBankNameLabel')}</Label>
                                     <Input 
-                                      placeholder="ইসলামী ব্যাংক / ডাচ-বাংলা / ব্যাংকের নাম" 
+                                      placeholder={t('purchases.bankNamePlaceholder')} 
                                       value={supplierBankName} 
                                       onChange={e => setSupplierBankName(e.target.value)}
                                       className="h-8 rounded-lg bg-white text-xs"
                                     />
                                   </div>
                                   <div>
-                                    <Label className="text-[10px] font-bold text-slate-600">গ্রহীতার অ্যাকাউন্ট নং / নাম</Label>
+                                    <Label className="text-[10px] font-bold text-slate-600">{t('purchases.receiverAccLabel')}</Label>
                                     <Input 
-                                      placeholder="A/C No or Name" 
+                                      placeholder={t('purchases.accNoPlaceholder')} 
                                       value={supplierAccountNo} 
                                       onChange={e => setSupplierAccountNo(e.target.value)}
                                       className="h-8 rounded-lg bg-white text-xs font-mono"
                                     />
                                   </div>
                                   <div className="col-span-2">
-                                    <Label className="text-[10px] font-bold text-slate-600">ট্রানজেকশন / রেফারেন্স আইডি</Label>
+                                    <Label className="text-[10px] font-bold text-slate-600">{t('purchases.txnRefLabel')}</Label>
                                     <Input 
-                                      placeholder="Txn ID / Ref No" 
+                                      placeholder={t('purchases.txnRefPlaceholder')} 
                                       value={supplierTxnRef} 
                                       onChange={e => setSupplierTxnRef(e.target.value)}
                                       className="h-8 rounded-lg bg-white text-xs font-mono"
@@ -2476,11 +2547,11 @@ export default function PurchasesPage() {
                           {paymentMethod === 'Cheque' && (
                             <div className="p-3.5 bg-purple-50/70 border border-purple-200 rounded-xl space-y-2.5 font-bengali text-xs animate-in fade-in-0">
                               <p className="font-bold text-purple-900 flex items-center gap-1.5">
-                                📄 চেকের বিবরণ (দোকানের ব্যাংক একাউন্ট নির্বাচন করুন)
+                                {t('purchases.chequeHeading')}
                               </p>
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                 <div>
-                                  <Label className="text-[10px] font-bold text-slate-700">দোকানের ব্যাংক অ্যাকাউন্ট</Label>
+                                  <Label className="text-[10px] font-bold text-slate-700">{t('purchases.shopBankAccountLabel')}</Label>
                                   <Select 
                                     value={bankName || selectedShopBank} 
                                     onValueChange={(val: string | null) => {
@@ -2489,25 +2560,33 @@ export default function PurchasesPage() {
                                     }}
                                   >
                                     <SelectTrigger className="h-8 rounded-lg bg-white text-xs font-bold border-purple-200">
-                                      <SelectValue placeholder="দোকানের ব্যাংক নির্বাচন করুন" />
+                                      <SelectValue placeholder={t('purchases.selectShopBankPlaceholder')}>
+                                        {(() => {
+                                          const cur = bankName || selectedShopBank;
+                                          const found = savedBanks.find(b => `${b.name} (${b.accNo})` === cur);
+                                          return found
+                                            ? t('purchases.bankBalanceFormat', { name: found.name, accNo: found.accNo, balance: formatDigits(found.balance.toLocaleString('en-IN')) })
+                                            : (cur || t('purchases.selectShopBankPlaceholder'));
+                                        })()}
+                                      </SelectValue>
                                     </SelectTrigger>
                                     <SelectContent className="font-bengali text-xs font-bold">
                                       {savedBanks.length > 0 ? (
                                         savedBanks.map(b => (
                                           <SelectItem key={b.id} value={`${b.name} (${b.accNo})`}>
-                                            {b.name} - {b.accNo} (ব্যালেন্স: ৳ {b.balance.toLocaleString('bn-BD')})
+                                            {t('purchases.bankBalanceFormat', { name: b.name, accNo: b.accNo, balance: formatDigits(b.balance.toLocaleString('en-IN')) })}
                                           </SelectItem>
                                         ))
                                       ) : (
                                         <SelectItem value="none" disabled>
-                                          ⚠️ কোনো ব্যাংক যুক্ত নেই (আগে ব্যাংক যোগ করুন)
+                                          {t('purchases.noBanksAdded')}
                                         </SelectItem>
                                       )}
                                     </SelectContent>
                                   </Select>
                                 </div>
                                 <div>
-                                  <Label className="text-[10px] font-bold text-slate-700">চেক নম্বর</Label>
+                                  <Label className="text-[10px] font-bold text-slate-700">{t('purchases.chequeNoLabel')}</Label>
                                   <Input 
                                     placeholder="CQ-10023" 
                                     value={chequeNo} 
@@ -2516,11 +2595,11 @@ export default function PurchasesPage() {
                                   />
                                 </div>
                                 <div>
-                                  <Label className="text-[10px] font-bold text-slate-700">চেকের তারিখ</Label>
+                                  <Label className="text-[10px] font-bold text-slate-700">{t('purchases.chequeDateLabel')}</Label>
                                   <BengaliDatePicker
                                     value={chequeDate}
                                     onChange={val => setChequeDate(val)}
-                                    placeholder="তারিখ নির্বাচন"
+                                    placeholder={t('purchases.selectDatePlaceholder')}
                                     className="w-full"
                                   />
                                 </div>
@@ -2538,15 +2617,15 @@ export default function PurchasesPage() {
                 <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs">
                   <CardContent className="p-5 space-y-3">
                     <Label className="text-xs uppercase tracking-wider font-black text-slate-700 flex items-center gap-1.5">
-                      <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-black flex items-center justify-center">5</span>
-                      Notes (Optional) (বিশেষ নির্দেশনার নোট)
+                      <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-600 text-[11px] font-black flex items-center justify-center">{formatDigits(5)}</span>
+                      {t('purchases.step5Title')}
                     </Label>
 
                     <textarea
                       rows={3}
                       value={purchaseNote}
                       onChange={e => setPurchaseNote(e.target.value)}
-                      placeholder="Add any note or special instructions..."
+                      placeholder={t('purchases.notePlaceholder')}
                       className="w-full rounded-xl p-3 bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-orange-500"
                     />
                   </CardContent>
@@ -2563,108 +2642,103 @@ export default function PurchasesPage() {
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <div className="flex items-center gap-2">
                         <Receipt className="w-4 h-4 text-orange-600" />
-                        <h3 className="text-sm font-black text-slate-900 tracking-tight">Purchase Summary</h3>
+                        <h3 className="text-sm font-black text-slate-900 tracking-tight">{t('purchases.summaryTitle')}</h3>
                       </div>
                       <span className="bg-orange-50 text-orange-600 text-[10px] font-black px-2 py-0.5 rounded border border-orange-200 uppercase tracking-widest">
-                        DRAFT
+                        {t('purchases.draftBadge')}
                       </span>
                     </div>
 
                     <div className="space-y-2 text-xs font-semibold">
                       <div className="flex justify-between text-slate-500">
-                        <span>Company / Supplier</span>
-                        <span className="font-bold text-slate-900">{selectedSupplier?.businessName || selectedSupplier?.name || 'UNSELECTED'}</span>
+                        <span>{t('purchases.summarySupplier')}</span>
+                        <span className="font-bold text-slate-900">{selectedSupplier?.businessName || selectedSupplier?.name || t('purchases.unselectedVal')}</span>
                       </div>
 
                       <div className="flex justify-between text-slate-500">
-                        <span>Contact Number</span>
-                        <span className="font-bold text-slate-800">{selectedSupplier?.phone || '+880 1XXX XXXXXX'}</span>
+                        <span>{t('purchases.summaryPhone')}</span>
+                        <span className="font-bold text-slate-800">{selectedSupplier?.phone ? formatDigits(selectedSupplier.phone) : '+880 1XXX XXXXXX'}</span>
                       </div>
 
                       <div className="flex justify-between text-slate-500">
-                        <span>Address</span>
-                        <span className="font-bold text-slate-800 text-right max-w-[120px] truncate">{selectedSupplier?.address || 'No address provided'}</span>
+                        <span>{t('purchases.summaryAddress')}</span>
+                        <span className="font-bold text-slate-800 text-right max-w-[120px] truncate">{selectedSupplier?.address || t('purchases.noAddressVal')}</span>
                       </div>
 
                       <div className="flex justify-between text-slate-500 pt-2 border-t border-slate-100">
-                        <span>Purchase No</span>
-                        <span className="font-bold text-slate-800">Auto (Will generate)</span>
+                        <span>{t('purchases.summaryPurchaseNo')}</span>
+                        <span className="font-bold text-slate-800">{t('purchases.autoGenerateVal')}</span>
                       </div>
 
                       <div className="flex justify-between text-slate-500">
-                        <span>Purchase Date</span>
-                        <span className="font-bold text-slate-800">{format(new Date(), 'dd MMM yyyy')}</span>
+                        <span>{t('purchases.summaryPurchaseDate')}</span>
+                        <span className="font-bold text-slate-800">{formatDigits(format(new Date(), 'dd MMM yyyy', { locale: isBn ? bn : enUS }))}</span>
                       </div>
 
                       <div className="flex justify-between text-slate-500">
-                        <span>Invoice Type</span>
-                        <span className="font-bold text-slate-800">PURCHASE</span>
+                        <span>{t('purchases.summaryInvoiceType')}</span>
+                        <span className="font-bold text-slate-800">{t('purchases.invoiceTypePurchase')}</span>
                       </div>
 
                       <div className="space-y-1.5 pt-3 border-t border-slate-100">
                         <div className="flex justify-between text-slate-600">
-                          <span>Items Subtotal</span>
-                          <span className="font-bold text-slate-900">৳ {cartSubtotal.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                          <span>{t('purchases.summaryItemsSubtotal')}</span>
+                          <span className="font-bold text-slate-900">৳ {formatDigits(cartSubtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                         </div>
 
                         {shippingCost > 0 && (
                           <div className="flex justify-between items-center text-blue-600 font-bengali">
                             <span className="flex items-center gap-1.5">
-                              <span>Shipping / Freight</span>
+                              <span>{t('purchases.summaryShipping')}</span>
                               <span className={cn(
                                 "text-[9px] px-1.5 py-0.5 rounded-sm font-bold",
                                 shippingPayer === 'supplier' ? "bg-orange-100 text-orange-800" : "bg-blue-100 text-blue-800"
                               )}>
-                                {shippingPayer === 'supplier' ? 'সাপ্লায়ার দিবে (লেজারে)' : 'দোকান দিবে (ড্রয়ারে)'}
+                                {shippingPayer === 'supplier' ? t('purchases.payerSupplierLedger') : t('purchases.payerShopDrawer')}
                               </span>
                             </span>
-                            <span className="font-bold">+ ৳ {shippingCost.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                            <span className="font-bold">+ ৳ {formatDigits(shippingCost.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                           </div>
                         )}
 
                         {laborCost > 0 && (
                           <div className="flex justify-between items-center text-amber-600 font-bengali">
                             <span className="flex items-center gap-1.5">
-                              <span>Unloading Labor</span>
+                              <span>{t('purchases.summaryLabor')}</span>
                               <span className={cn(
                                 "text-[9px] px-1.5 py-0.5 rounded-sm font-bold",
                                 laborPayer === 'supplier' ? "bg-orange-100 text-orange-800" : "bg-amber-100 text-amber-800"
                               )}>
-                                {laborPayer === 'supplier' ? 'সাপ্লায়ার দিবে (লেজারে)' : 'দোকান দিবে (ড্রয়ারে)'}
+                                {laborPayer === 'supplier' ? t('purchases.payerSupplierLedger') : t('purchases.payerShopDrawer')}
                               </span>
                             </span>
-                            <span className="font-bold">+ ৳ {laborCost.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                            <span className="font-bold">+ ৳ {formatDigits(laborCost.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                           </div>
                         )}
 
                         {computedCommission > 0 && (
                           <div className="flex justify-between items-center text-emerald-700 bg-emerald-50/80 p-2 rounded-lg border border-emerald-200">
                             <div>
-                              <span className="font-bold block text-xs">Company Commission</span>
+                              <span className="font-bold block text-xs">{t('purchases.summaryCommission')}</span>
                               <span className="text-[10px] text-emerald-600 font-semibold">
-                                {commissionAdjustment === 'pending' ? 'পেন্ডিং কমিশন তালিকায় জমা হবে' : 'ইনভয়েস বিলে কর্তন'}
+                                {commissionAdjustment === 'pending' ? t('purchases.summaryCommPendingHint') : t('purchases.summaryCommDeductHint')}
                               </span>
                             </div>
-                            <span className="font-black font-mono text-sm">৳ {computedCommission.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                            <span className="font-black font-mono text-sm">৳ {formatDigits(computedCommission.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                           </div>
                         )}
 
                         {(() => {
-                          const goodsTotal = Math.max(0, cartSubtotal - (commissionAdjustment === 'deduct' ? computedCommission : 0));
-                          const supplierShipCharge = shippingPayer === 'supplier' ? (shippingCost || 0) : 0;
-                          const supplierLabCharge = laborPayer === 'supplier' ? (laborCost || 0) : 0;
-                          const effectiveSupplierBill = goodsTotal + supplierShipCharge + supplierLabCharge;
-                          const currentInvoiceSupplierDue = paymentOption === 'now' ? Math.max(0, effectiveSupplierBill - paidAmount) : effectiveSupplierBill;
                           return (
                             <>
                               <div className="flex justify-between text-slate-700 font-bold pt-1">
-                                <span>Purchase Total</span>
-                                <span className="font-black text-slate-900">৳ {cartTotalAmount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                                <span>{t('purchases.summaryPurchaseTotal')}</span>
+                                <span className="font-black text-slate-900">৳ {formatDigits(cartTotalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                               </div>
 
                               <div className="flex justify-between text-rose-600 font-bold">
-                                <span>Previous Supplier Due</span>
-                                <span className="font-black">৳ {selectedSupplierDue.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                                <span>{t('purchases.summaryPrevDue')}</span>
+                                <span className="font-black">৳ {formatDigits(selectedSupplierDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                               </div>
                             </>
                           );
@@ -2680,14 +2754,14 @@ export default function PurchasesPage() {
                         return (
                           <div className="pt-3 border-t border-slate-100 flex justify-between items-baseline">
                             <div>
-                              <span className="text-xs font-bold text-slate-700 block">Grand Total (with Due)</span>
+                              <span className="text-xs font-bold text-slate-700 block">{t('purchases.summaryGrandTotal')}</span>
                               <span className="text-[10px] text-slate-400 font-bold">
                                 {supplierShipCharge > 0 || supplierLabCharge > 0 
-                                  ? "পণ্যের পাওনা + পরিবহন/লেবার + পূর্বের পাওনা" 
-                                  : "পণ্যের পাওনা + কোম্পানির পূর্বের পাওনা"}
+                                  ? t('purchases.grandTotalWithChargesFormula') 
+                                  : t('purchases.grandTotalBaseFormula')}
                               </span>
                             </div>
-                            <span className="text-2xl font-black text-orange-600">৳ {(currentInvoiceSupplierDue + selectedSupplierDue).toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                            <span className="text-2xl font-black text-orange-600">৳ {formatDigits((currentInvoiceSupplierDue + selectedSupplierDue).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                           </div>
                         );
                       })()}
@@ -2701,13 +2775,13 @@ export default function PurchasesPage() {
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <div className="flex items-center gap-2">
                         <Banknote className="w-4 h-4 text-emerald-600" />
-                        <h3 className="text-sm font-black text-slate-900 tracking-tight">Payment Summary</h3>
+                        <h3 className="text-sm font-black text-slate-900 tracking-tight">{t('purchases.paymentSummaryTitle')}</h3>
                       </div>
                     </div>
 
                     <div className="text-center py-2 bg-slate-50 rounded-xl border border-slate-100">
                       <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase block">
-                        {paidAmount > 0 ? `PAID: ৳ ${paidAmount.toLocaleString()}` : 'NO PAYMENT RECORDED'}
+                        {paidAmount > 0 ? t('purchases.paidSummaryBadge', { amount: formatDigits(paidAmount.toLocaleString('en-IN')) }) : t('purchases.noPaymentRecorded')}
                       </span>
                     </div>
 
@@ -2719,8 +2793,8 @@ export default function PurchasesPage() {
                       const currentInvoiceSupplierDue = paymentOption === 'now' ? Math.max(0, effectiveSupplierBill - paidAmount) : effectiveSupplierBill;
                       return (
                         <div className="flex justify-between items-center text-xs border-t border-slate-100 pt-3">
-                          <span className="font-bold text-slate-600">Remaining Supplier Due</span>
-                          <span className="text-lg font-black text-rose-600">৳ {currentInvoiceSupplierDue.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                          <span className="font-bold text-slate-600">{t('purchases.remainingSupplierDue')}</span>
+                          <span className="text-lg font-black text-rose-600">৳ {formatDigits(currentInvoiceSupplierDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                         </div>
                       );
                     })()}
@@ -2734,7 +2808,7 @@ export default function PurchasesPage() {
               <div className="bg-white border-t border-slate-300 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm font-bengali flex-shrink-0 mt-6 rounded-b-md">
                 <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                   <Lightbulb className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                  <span>💡 ফর্ম জমা দেওয়ার আগে তথ্য যাচাই করুন। ক্রয়ের মালামাল সরাসরি গুদামের স্টকে যোগ হবে।</span>
+                  <span>{t('purchases.footerVerifyTip')}</span>
                 </div>
 
                 <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -2744,13 +2818,13 @@ export default function PurchasesPage() {
                     onClick={() => { setIsCreateOpen(false); resetForm(); }}
                     className="rounded-md h-11 px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50"
                   >
-                    বাতিল করুন
+                    {t('purchases.cancelBtn')}
                   </Button>
                   <Button 
                     type="submit" 
                     className="bg-blue-600 hover:bg-blue-700 text-white rounded-md h-11 px-6 font-black shadow-md shadow-blue-600/20 active:scale-95 transition-all text-sm"
                   >
-                    💾 ক্রয় চালান সম্পূর্ণ করুন ✓
+                    {t('purchases.completePurchaseBtn')}
                   </Button>
                 </div>
               </div>
@@ -2765,16 +2839,16 @@ export default function PurchasesPage() {
           <div className="bg-slate-900 p-5 text-white flex justify-between items-center print:hidden rounded-t-2xl">
             <DialogHeader>
               <DialogTitle className="text-xl font-black flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-blue-400" /> ক্রয় ইনভয়েস ক্যাশ মেমো
+                <Receipt className="w-5 h-5 text-blue-400" /> {t('purchases.printModalTitle')}
               </DialogTitle>
-              <p className="text-slate-400 font-mono text-xs mt-0.5">মেমো নং: #{selectedPurchase?.id?.toUpperCase()}</p>
+              <p className="text-slate-400 font-mono text-xs mt-0.5">{t('purchases.printMemoNo', { id: selectedPurchase?.id?.toUpperCase() || '' })}</p>
             </DialogHeader>
             <div className="flex gap-2">
               <Button 
                 onClick={() => printElement('printable-memo-wrapper')}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl px-5 h-10 shadow-md flex items-center gap-2"
               >
-                <Printer className="w-4 h-4" /> মেমো প্রিন্ট করুন
+                <Printer className="w-4 h-4" /> {t('purchases.printMemoBtn')}
               </Button>
             </div>
           </div>
@@ -2786,10 +2860,10 @@ export default function PurchasesPage() {
           )}
           <div className="p-4 bg-white border-t border-slate-200 flex justify-between items-center print:hidden rounded-b-2xl">
             <div className="text-xs text-slate-500 font-bold">
-              * ক্রয় চালান ও মেমো রেকর্ড কপি।
+              {t('purchases.printFooterNote')}
             </div>
             <Button variant="outline" onClick={() => setIsPrintMemoOpen(false)} className="rounded-xl font-bold text-slate-600 border-slate-200">
-              বন্ধ করুন
+              {t('purchases.closeBtn')}
             </Button>
           </div>
         </DialogContent>
@@ -2800,10 +2874,10 @@ export default function PurchasesPage() {
         <DialogContent className="max-w-md bg-white rounded-2xl p-6 font-bengali shadow-2xl">
           <DialogHeader className="text-center pb-2 border-b border-slate-100">
             <DialogTitle className="text-lg font-black text-slate-900 flex items-center justify-center gap-2">
-              <Truck className="w-5 h-5 text-blue-600" /> ক্রয় ইনভয়েস টাইপ নির্বাচন করুন
+              <Truck className="w-5 h-5 text-blue-600" /> {t('purchases.typeModalTitle')}
             </DialogTitle>
             <p className="text-slate-500 text-xs mt-1">
-              আপনি কোন ধরনের পণ্য ক্রয়ের জন্য ইনভয়েস তৈরি করতে চান?
+              {t('purchases.typeModalSubtitle')}
             </p>
           </DialogHeader>
 
@@ -2824,11 +2898,11 @@ export default function PurchasesPage() {
               </div>
               <div className="flex-1">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-black text-slate-900 text-sm group-hover:text-orange-700">রড ক্রয় ইনভয়েস (Rod)</h3>
-                  <span className="text-[10px] font-black text-orange-700 bg-orange-100 border border-orange-300 px-2 py-0.5 rounded-md">রড + রিং</span>
+                  <h3 className="font-black text-slate-900 text-sm group-hover:text-orange-700">{t('purchases.rodOptionTitle')}</h3>
+                  <span className="text-[10px] font-black text-orange-700 bg-orange-100 border border-orange-300 px-2 py-0.5 rounded-md">{t('purchases.rodOptionBadge')}</span>
                 </div>
                 <p className="text-[11px] font-semibold text-slate-500 mt-1 leading-snug">
-                  বিএসআরএম, কেএসআরএম ইত্যাদি। শুধুমাত্র <strong className="text-slate-700">রড সরবরাহকারী</strong> এবং আইটেমে <strong className="text-slate-700">রড ও রিং</strong> দেখাবে।
+                  {t('purchases.rodOptionDescBefore')} <strong className="text-slate-700">{t('purchases.rodOptionDescStrong1')}</strong> {t('purchases.rodOptionDescMid')} <strong className="text-slate-700">{t('purchases.rodOptionDescStrong2')}</strong> {t('purchases.rodOptionDescAfter')}
                 </p>
               </div>
             </button>
@@ -2849,11 +2923,11 @@ export default function PurchasesPage() {
               </div>
               <div className="flex-1">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-black text-slate-900 text-sm group-hover:text-blue-700">সিমেন্ট ক্রয় ইনভয়েস (Cement)</h3>
-                  <span className="text-[10px] font-black text-blue-700 bg-blue-100 border border-blue-300 px-2 py-0.5 rounded-md">সিমেন্ট</span>
+                  <h3 className="font-black text-slate-900 text-sm group-hover:text-blue-700">{t('purchases.cementOptionTitle')}</h3>
+                  <span className="text-[10px] font-black text-blue-700 bg-blue-100 border border-blue-300 px-2 py-0.5 rounded-md">{t('purchases.cementOptionBadge')}</span>
                 </div>
                 <p className="text-[11px] font-semibold text-slate-500 mt-1 leading-snug">
-                  শাহ, সেভেন রিংস ইত্যাদি। শুধুমাত্র <strong className="text-slate-700">সিমেন্ট সরবরাহকারী</strong> এবং আইটেমে শুধুমাত্র <strong className="text-slate-700">সিমেন্ট</strong> দেখাবে।
+                  {t('purchases.cementOptionDescBefore')} <strong className="text-slate-700">{t('purchases.cementOptionDescStrong1')}</strong> {t('purchases.cementOptionDescMid')} <strong className="text-slate-700">{t('purchases.cementOptionDescStrong2')}</strong> {t('purchases.cementOptionDescAfter')}
                 </p>
               </div>
             </button>

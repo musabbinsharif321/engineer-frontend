@@ -1,3 +1,5 @@
+import { translate, type AppLanguage } from '@/lib/i18n';
+
 export interface SiteAdvanceAdjustment {
   id: string;
   saleId: string;
@@ -22,7 +24,8 @@ export interface SiteAdvanceAdjustment {
  */
 export function computeSiteAdvanceAdjustments(
   party: any,
-  allTransactions: any[]
+  allTransactions: any[],
+  lang: AppLanguage = 'bn'
 ): SiteAdvanceAdjustment[] {
   if (!party || !Array.isArray(allTransactions) || allTransactions.length === 0) {
     return [];
@@ -85,7 +88,7 @@ export function computeSiteAdvanceAdjustments(
               siteName: sName,
               adjustedAmount: canCover,
               date: tx.createdAt || new Date().toISOString(),
-              description: `পূর্বের সাধারণ অগ্রিম জমা থেকে সমন্বয় (চালান #${invNo})`
+              description: translate(lang, 'partyProfile.adjPrevAdvance', { invNo })
             });
           }
 
@@ -150,7 +153,7 @@ export function computeSiteAdvanceAdjustments(
               siteName: inv.siteName,
               adjustedAmount: cover,
               date: tx.createdAt || new Date().toISOString(),
-              description: `সাধারণ জমা থেকে বকেয়া সমন্বয় (চালান #${inv.invoiceNo})`,
+              description: translate(lang, 'partyProfile.adjGeneralPayment', { invNo: inv.invoiceNo }),
               sourcePaymentId: String(tx.id)
             });
           }
@@ -186,7 +189,7 @@ export function computeSiteAdvanceAdjustments(
               siteName: inv.siteName,
               adjustedAmount: cover,
               date: tx.createdAt || new Date().toISOString(),
-              description: `ফেরত সমন্বয় (চালান #${inv.invoiceNo})`
+              description: translate(lang, 'partyProfile.adjReturn', { invNo: inv.invoiceNo })
             });
           }
           advancePool += avail;

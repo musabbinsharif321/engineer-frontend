@@ -5,7 +5,8 @@ import { createPortal } from 'react-dom';
 import { Search, X, ChevronDown, Check, Plus, Phone, UserCheck, HardHat } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { toBengaliDigits } from '@/lib/bengaliUtils';
+import { formatDigits } from '@/lib/bengaliUtils';
+import { useTranslation } from '@/lib/languageContext';
 
 export interface EngineerOption {
   id: string | number;
@@ -33,11 +34,13 @@ export function EngineerSearchSelect({
   engineers,
   selectedEngineer,
   onSelectEngineer,
-  placeholder = 'ইঞ্জিনিয়ারের নাম বা মোবাইল নম্বর দিয়ে খুঁজুন...',
+  placeholder,
   className,
   onAddNewClick,
   disabled = false,
 }: EngineerSearchSelectProps) {
+  const { t, td, lang, isEn } = useTranslation();
+  const resolvedPlaceholder = placeholder || t('searchSelect.engineerPlaceholder');
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [coords, setCoords] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 });
@@ -123,7 +126,7 @@ export function EngineerSearchSelect({
   const isClient = typeof document !== 'undefined';
 
   return (
-    <div ref={containerRef} className={cn('relative w-full font-bengali', className)}>
+    <div ref={containerRef} className={cn('relative w-full', isEn ? 'font-sans' : 'font-bengali', className)}>
       {/* Search Input Box */}
       <div
         className={cn(
@@ -147,7 +150,7 @@ export function EngineerSearchSelect({
               type="button"
               onClick={handleClear}
               className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors ml-2 shrink-0"
-              title="ইঞ্জিনিয়ার পরিবর্তন বা বাদ দিন"
+              title={t('searchSelect.clearEngineer')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -168,7 +171,7 @@ export function EngineerSearchSelect({
               updatePosition();
               setIsOpen(true);
             }}
-            placeholder={selectedEngineer ? selectedEngineer.name : placeholder}
+            placeholder={selectedEngineer ? selectedEngineer.name : resolvedPlaceholder}
             className="w-full bg-transparent px-3 py-2.5 text-xs font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-medium focus:outline-hidden"
           />
         )}
@@ -209,12 +212,12 @@ export function EngineerSearchSelect({
               width: `${Math.max(coords.width, 320)}px`,
               zIndex: 99999,
             }}
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden font-bengali animate-in fade-in zoom-in-95 duration-150 max-h-[320px] flex flex-col"
+            className={cn('bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[320px] flex flex-col', isEn ? 'font-sans' : 'font-bengali')}
           >
             {/* Header / Search Info */}
             <div className="p-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-xs">
               <span className="font-bold text-slate-500">
-                ইঞ্জিনিয়ার তালিকা ({toBengaliDigits(filteredEngineers.length)} জন)
+                {t('searchSelect.engineerListCount', { count: formatDigits(filteredEngineers.length, lang) })}
               </span>
               {onAddNewClick && (
                 <button
@@ -225,7 +228,7 @@ export function EngineerSearchSelect({
                   }}
                   className="text-orange-600 hover:text-orange-700 font-bold text-xs flex items-center gap-1 hover:underline"
                 >
-                  <Plus className="w-3.5 h-3.5" /> নতুন যোগ করুন
+                  <Plus className="w-3.5 h-3.5" /> {t('searchSelect.addNew')}
                 </button>
               )}
             </div>
@@ -244,13 +247,13 @@ export function EngineerSearchSelect({
                   !selectedEngineer ? 'bg-slate-100 text-slate-900 font-black' : 'text-slate-600'
                 )}
               >
-                <span>কোনো ইঞ্জিনিয়ার নির্দিষ্ট নেই (ঐচ্ছিক)</span>
+                <span>{t('searchSelect.noEngineerOptional')}</span>
                 {!selectedEngineer && <Check className="w-4 h-4 text-emerald-600" />}
               </button>
 
               {filteredEngineers.length === 0 ? (
                 <div className="p-6 text-center text-slate-400 text-xs">
-                  <p className="font-medium">কোনো ইঞ্জিনিয়ার পাওয়া যায়নি</p>
+                  <p className="font-medium">{t('searchSelect.noEngineerFound')}</p>
                   {onAddNewClick && (
                     <Button
                       type="button"
@@ -262,7 +265,7 @@ export function EngineerSearchSelect({
                       }}
                       className="mt-2 text-xs font-bold text-orange-600 border-orange-200 hover:bg-orange-50 rounded-xl"
                     >
-                      <Plus className="w-3.5 h-3.5 mr-1" /> &ldquo;{searchQuery}&rdquo; যোগ করুন
+                      <Plus className="w-3.5 h-3.5 mr-1" /> {t('searchSelect.addQuotedItem', { query: searchQuery })}
                     </Button>
                   )}
                 </div>
@@ -293,7 +296,7 @@ export function EngineerSearchSelect({
                             {eng.name}
                             {eng.customerType && (
                               <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-semibold">
-                                {eng.customerType}
+                                {td(eng.customerType)}
                               </span>
                             )}
                           </div>
@@ -302,8 +305,8 @@ export function EngineerSearchSelect({
                             {eng.businessName && <span>• {eng.businessName}</span>}
                             {((eng.rodCommissionRate || 0) > 0 || (eng.cementCommissionRate || 0) > 0) && (
                               <span className="text-[10px] bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.2 rounded border border-emerald-200">
-                                {eng.rodCommissionRate ? `রড: ৳${toBengaliDigits(eng.rodCommissionRate)}/কেজি ` : ''}
-                                {eng.cementCommissionRate ? `সিমেন্ট: ৳${toBengaliDigits(eng.cementCommissionRate)}/বস্তা` : ''}
+                                {eng.rodCommissionRate ? `${t('searchSelect.rodRatePrefix')} ৳${formatDigits(eng.rodCommissionRate, lang)}${t('searchSelect.perKg')} ` : ''}
+                                {eng.cementCommissionRate ? `${t('searchSelect.cementRatePrefix')} ৳${formatDigits(eng.cementCommissionRate, lang)}${t('searchSelect.perBag')}` : ''}
                               </span>
                             )}
                           </div>

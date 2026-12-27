@@ -10,6 +10,7 @@ import {
   EyeOff,
   HardHat,
   KeyRound,
+  Languages,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -24,6 +25,7 @@ import {
 import { toast } from 'sonner';
 import { api, PortalProfile } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
+import { useLanguage } from '@/lib/languageContext';
 import { CustomerPortalView, CustomerTab } from '@/components/portal/CustomerPortalView';
 import { EngineerPortalView, EngineerTab } from '@/components/portal/EngineerPortalView';
 
@@ -31,6 +33,7 @@ const PWD_BANNER_DISMISS_KEY = 'hts_portal_pwd_hint_dismissed_v1';
 
 export default function PortalPage() {
   const { user, logout } = useAuth();
+  const { lang, toggleLang, t } = useLanguage();
   const [profiles, setProfiles] = useState<PortalProfile[]>([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -71,10 +74,10 @@ export default function PortalPage() {
         setSelectedIdx(0);
       }
       if (isManualRefresh) {
-        toast.success('তথ্য আপডেট করা হয়েছে');
+        toast.success(t('portal.dataUpdatedToast'));
       }
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'পোর্টাল ডেটা লোড করা যায়নি।';
+      const msg = e instanceof Error ? e.message : t('portal.loadError');
       setError(msg);
     } finally {
       setLoading(false);
@@ -98,7 +101,7 @@ export default function PortalPage() {
         }
       } catch (e: unknown) {
         if (!active) return;
-        const msg = e instanceof Error ? e.message : 'পোর্টাল ডেটা লোড করা যায়নি।';
+        const msg = e instanceof Error ? e.message : t('portal.loadError');
         setError(msg);
       } finally {
         if (active) setLoading(false);
@@ -124,23 +127,23 @@ export default function PortalPage() {
     e.preventDefault();
     const pwd = newPassword.trim();
     if (pwd.length < 6) {
-      toast.error('নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+      toast.error(t('portal.pwdMinLengthErr'));
       return;
     }
     if (pwd !== confirmPassword.trim()) {
-      toast.error('দুইটি পাসওয়ার্ড মেলেনি।');
+      toast.error(t('portal.pwdMismatchErr'));
       return;
     }
     try {
       setSavingPwd(true);
       await api.auth.updateProfile({ password: pwd });
-      toast.success('পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে!');
+      toast.success(t('portal.pwdChangedSuccess'));
       dismissPwdBanner();
       setPwdModalOpen(false);
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'পাসওয়ার্ড পরিবর্তন করা যায়নি।';
+      const msg = err instanceof Error ? err.message : t('portal.pwdChangeFailed');
       toast.error(msg);
     } finally {
       setSavingPwd(false);
@@ -156,10 +159,10 @@ export default function PortalPage() {
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
   }[] = [
-    { id: 'overview', label: 'ওভারভিউ', icon: LayoutDashboard },
-    { id: 'ledger', label: 'লেজার', icon: Receipt },
-    { id: 'sites', label: 'সাইটসমূহ', icon: MapPin },
-    { id: 'payments', label: 'পেমেন্ট', icon: CreditCard, badge: pendingChequeCount },
+    { id: 'overview', label: t('portal.navOverview'), icon: LayoutDashboard },
+    { id: 'ledger', label: t('portal.navLedger'), icon: Receipt },
+    { id: 'sites', label: t('portal.navSites'), icon: MapPin },
+    { id: 'payments', label: t('portal.navPayments'), icon: CreditCard, badge: pendingChequeCount },
   ];
 
   const engineerNavItems: {
@@ -167,17 +170,17 @@ export default function PortalPage() {
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
-    { id: 'overview', label: 'ওভারভিউ', icon: LayoutDashboard },
-    { id: 'commissions', label: 'কমিশন', icon: CheckCircle2 },
-    { id: 'payouts', label: 'উত্তোলন', icon: Wallet },
-    { id: 'clients', label: 'ক্লায়েন্ট', icon: Users },
+    { id: 'overview', label: t('portal.navOverview'), icon: LayoutDashboard },
+    { id: 'commissions', label: t('portal.navCommissions'), icon: CheckCircle2 },
+    { id: 'payouts', label: t('portal.navPayouts'), icon: Wallet },
+    { id: 'clients', label: t('portal.navClients'), icon: Users },
   ];
 
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f8f7f3] flex flex-col items-center justify-center p-6 font-bengali">
         <div className="w-11 h-11 border-4 border-[#b88e2d] border-t-transparent rounded-full animate-spin mb-3" />
-        <p className="text-sm font-bold text-[#4a3b2c]">আপনার পোর্টাল লোড হচ্ছে...</p>
+        <p className="text-sm font-bold text-[#4a3b2c]">{t('portal.loadingPortal')}</p>
       </div>
     );
   }
@@ -199,16 +202,16 @@ export default function PortalPage() {
             </div>
             <div className="min-w-0">
               <h1 className="text-sm sm:text-base font-extrabold truncate leading-tight">
-                {activeProfile?.shop?.business_name || 'HTS GHOR পোর্টাল'}
+                {activeProfile?.shop?.business_name || t('portal.defaultPortalTitle')}
               </h1>
               <div className="flex items-center gap-2 text-[11px] text-amber-200 font-semibold mt-0.5">
                 {activeProfile?.portal_type === 'engineer' ? (
                   <span className="inline-flex items-center gap-1">
-                    <HardHat className="w-3.5 h-3.5" /> ইঞ্জিনিয়ার পোর্টাল
+                    <HardHat className="w-3.5 h-3.5" /> {t('portal.engineerPortalSubtitle')}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1">
-                    <User className="w-3.5 h-3.5" /> গ্রাহক পোর্টাল
+                    <User className="w-3.5 h-3.5" /> {t('portal.customerPortalSubtitle')}
                   </span>
                 )}
                 {user?.email && (
@@ -221,28 +224,37 @@ export default function PortalPage() {
           {/* Header Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             <button
+              onClick={toggleLang}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-extrabold transition cursor-pointer"
+              title={lang === 'bn' ? 'Switch to English' : 'বাংলায় পরিবর্তন করুন'}
+              aria-label="Toggle language"
+            >
+              <Languages className="w-3.5 h-3.5 text-amber-300" />
+              <span>{lang === 'bn' ? 'EN' : 'বাংলা'}</span>
+            </button>
+            <button
               onClick={() => loadPortal(true)}
               disabled={refreshing}
               className="inline-flex items-center justify-center p-2 rounded-xl bg-white/10 hover:bg-white/20 transition cursor-pointer disabled:opacity-60"
-              title="রিফ্রেশ"
-              aria-label="রিফ্রেশ"
+              title={t('portal.refreshLabel')}
+              aria-label={t('portal.refreshLabel')}
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={() => setPwdModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition cursor-pointer"
-              title="পাসওয়ার্ড পরিবর্তন"
+              title={t('portal.changePasswordTitle')}
             >
               <KeyRound className="w-3.5 h-3.5 text-amber-300" />
-              <span className="hidden sm:inline">পাসওয়ার্ড</span>
+              <span className="hidden sm:inline">{t('portal.passwordShort')}</span>
             </button>
             <button
               onClick={() => logout()}
               className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-rose-500/90 hover:bg-rose-600 text-xs font-bold transition cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline sm:inline">লগ আউট</span>
+              <span className="hidden xs:inline sm:inline">{t('portal.logoutBtn')}</span>
             </button>
           </div>
         </div>
@@ -306,7 +318,7 @@ export default function PortalPage() {
             <div className="flex items-center gap-2.5 text-xs text-amber-950 min-w-0">
               <ShieldAlert className="w-4 h-4 text-amber-700 flex-shrink-0" />
               <p className="font-semibold">
-                নিরাপত্তার জন্য প্রথমবার লগইন করলে আপনার অটো-জেনারেটেড পাসওয়ার্ডটি পরিবর্তন করে নিন।
+                {t('portal.pwdBannerText')}
               </p>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
@@ -314,12 +326,12 @@ export default function PortalPage() {
                 onClick={() => setPwdModalOpen(true)}
                 className="px-3 py-1.5 rounded-xl bg-[#0f293a] text-white text-[11px] font-bold cursor-pointer"
               >
-                পাসওয়ার্ড পরিবর্তন
+                {t('portal.changePasswordTitle')}
               </button>
               <button
                 onClick={dismissPwdBanner}
                 className="p-1 rounded-lg hover:bg-amber-200/60 text-amber-900 cursor-pointer"
-                aria-label="বন্ধ করুন"
+                aria-label={t('portal.closeLabel')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -331,7 +343,7 @@ export default function PortalPage() {
         {profiles.length > 1 && (
           <div className="bg-white rounded-2xl border border-[#e6dcc8] p-3 shadow-2xs">
             <p className="text-[11px] font-bold text-[#7a6751] mb-2">
-              আপনার যুক্ত দোকান / প্রোফাইল নির্বাচন করুন:
+              {t('portal.selectProfilePrompt')}
             </p>
             <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
               {profiles.map((prof, idx) => {
@@ -353,7 +365,7 @@ export default function PortalPage() {
                     )}
                     <span>{prof.shop.business_name}</span>
                     <span className="opacity-85">
-                      ({prof.portal_type === 'engineer' ? 'ইঞ্জিনিয়ার' : 'গ্রাহক'})
+                      ({prof.portal_type === 'engineer' ? t('portal.roleEngineer') : t('portal.roleCustomer')})
                     </span>
                   </button>
                 );
@@ -373,7 +385,7 @@ export default function PortalPage() {
               onClick={() => loadPortal(true)}
               className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer flex-shrink-0"
             >
-              আবার চেষ্টা করুন
+              {t('portal.tryAgainBtn')}
             </button>
           </div>
         )}
@@ -385,11 +397,10 @@ export default function PortalPage() {
               <User className="w-7 h-7" />
             </div>
             <h2 className="text-base font-extrabold text-[#0f293a]">
-              কোনো পোর্টাল প্রোফাইল পাওয়া যায়নি
+              {t('portal.noProfileFoundTitle')}
             </h2>
             <p className="text-xs text-[#6b583e] max-w-md mx-auto">
-              আপনার জিমেইল ({user?.email}) এখনো কোনো দোকানের কাস্টমার বা ইঞ্জিনিয়ার প্রোফাইলে যুক্ত
-              নেই। অনুগ্রহ করে দোকানের সাথে যোগাযোগ করুন।
+              {t('portal.noProfileFoundDesc', { email: user?.email || '' })}
             </p>
           </div>
         )}
@@ -415,7 +426,7 @@ export default function PortalPage() {
       {/* Mobile Sticky Bottom Navigation Bar */}
       {activeProfile && (
         <nav
-          aria-label="পোর্টাল নেভিগেশন"
+          aria-label={t('portal.portalNavAria')}
           className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#e6dcc8] shadow-[0_-4px_20px_rgba(15,41,58,0.08)]"
         >
           <div className="grid grid-cols-4 max-w-lg mx-auto">
@@ -490,15 +501,15 @@ export default function PortalPage() {
                 </div>
                 <div>
                   <h3 className="text-sm sm:text-base font-extrabold text-[#0f293a]">
-                    পাসওয়ার্ড পরিবর্তন করুন
+                    {t('portal.changePwdModalTitle')}
                   </h3>
-                  <p className="text-[11px] text-[#7a6751]">কমপক্ষে ৬ অক্ষরের শক্তিশালী পাসওয়ার্ড দিন</p>
+                  <p className="text-[11px] text-[#7a6751]">{t('portal.changePwdModalSub')}</p>
                 </div>
               </div>
               <button
                 onClick={() => setPwdModalOpen(false)}
                 className="p-1.5 rounded-xl hover:bg-slate-100 cursor-pointer"
-                aria-label="বন্ধ করুন"
+                aria-label={t('portal.closeLabel')}
               >
                 <X className="w-5 h-5 text-slate-500" />
               </button>
@@ -506,13 +517,13 @@ export default function PortalPage() {
 
             <form onSubmit={handleChangePassword} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-[#5c4c3a] mb-1">নতুন পাসওয়ার্ড</label>
+                <label className="block text-xs font-bold text-[#5c4c3a] mb-1">{t('portal.newPasswordLabel')}</label>
                 <div className="relative">
                   <input
                     type={showNewPwd ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="কমপক্ষে ৬ অক্ষর"
+                    placeholder={t('portal.newPasswordPlaceholder')}
                     required
                     className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#e6dcc8] text-sm focus:outline-none focus:border-[#b88e2d]"
                   />
@@ -520,7 +531,7 @@ export default function PortalPage() {
                     type="button"
                     onClick={() => setShowNewPwd((v) => !v)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7a6751] cursor-pointer"
-                    aria-label="পাসওয়ার্ড দেখুন"
+                    aria-label={t('portal.showPasswordAria')}
                   >
                     {showNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -528,13 +539,13 @@ export default function PortalPage() {
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#5c4c3a] mb-1">
-                  পাসওয়ার্ড নিশ্চিত করুন
+                  {t('portal.confirmPasswordLabel')}
                 </label>
                 <input
                   type={showNewPwd ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="পুনরায় লিখুন"
+                  placeholder={t('portal.confirmPasswordPlaceholder')}
                   required
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#e6dcc8] text-sm focus:outline-none focus:border-[#b88e2d]"
                 />
@@ -545,14 +556,14 @@ export default function PortalPage() {
                   onClick={() => setPwdModalOpen(false)}
                   className="px-4 py-2 rounded-xl border border-[#e6dcc8] text-xs font-bold text-[#5c4c3a] cursor-pointer"
                 >
-                  বাতিল
+                  {t('portal.cancelBtn')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingPwd}
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#b88e2d] to-[#d4af37] text-white text-xs font-bold shadow cursor-pointer disabled:opacity-60"
                 >
-                  {savingPwd ? 'সংরক্ষণ হচ্ছে...' : 'পাসওয়ার্ড সেভ করুন'}
+                  {savingPwd ? t('portal.savingBtn') : t('portal.savePasswordBtn')}
                 </button>
               </div>
             </form>

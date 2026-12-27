@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X, Check } from 'lucide-react';
-import { toBengaliDigits } from '@/lib/bengaliUtils';
-import { BENGALI_MONTHS, BENGALI_WEEKDAYS, formatBengaliDate } from './BengaliDateRangePicker';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { formatDigits } from '@/lib/bengaliUtils';
+import { useTranslation } from '@/lib/languageContext';
+import { BENGALI_MONTHS, BENGALI_WEEKDAYS, ENGLISH_MONTHS, ENGLISH_WEEKDAYS, formatBengaliDate } from './BengaliDateRangePicker';
 
 interface BengaliDatePickerProps {
   value: string; // 'YYYY-MM-DD'
@@ -17,11 +18,15 @@ interface BengaliDatePickerProps {
 export const BengaliDatePicker: React.FC<BengaliDatePickerProps> = ({
   value,
   onChange,
-  placeholder = 'তারিখ নির্বাচন করুন',
+  placeholder,
   className = '',
   align = 'left',
   disabled = false,
 }) => {
+  const { t, lang, isEn } = useTranslation();
+  const resolvedPlaceholder = placeholder || t('datePicker.selectDate');
+  const months = isEn ? ENGLISH_MONTHS : BENGALI_MONTHS;
+  const weekdays = isEn ? ENGLISH_WEEKDAYS : BENGALI_WEEKDAYS;
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -81,7 +86,7 @@ export const BengaliDatePicker: React.FC<BengaliDatePickerProps> = ({
   };
 
   return (
-    <div className={`relative inline-block font-bengali text-xs ${isOpen ? 'z-50' : 'z-10'} ${className}`} ref={containerRef}>
+    <div className={`relative inline-block ${isEn ? 'font-sans' : 'font-bengali'} text-xs ${isOpen ? 'z-50' : 'z-10'} ${className}`} ref={containerRef}>
       {/* Trigger Button */}
       <div
         onClick={toggleOpen}
@@ -90,7 +95,7 @@ export const BengaliDatePicker: React.FC<BengaliDatePickerProps> = ({
         } ${value ? 'text-slate-900 font-bold' : 'text-slate-400 font-medium'}`}
       >
         <CalendarIcon className={`w-3.5 h-3.5 shrink-0 ${value ? 'text-blue-600' : 'text-slate-400'}`} />
-        <span className="truncate">{value ? formatBengaliDate(value) : placeholder}</span>
+        <span className="truncate">{value ? formatBengaliDate(value, lang) : resolvedPlaceholder}</span>
         {value && !disabled && (
           <button
             type="button"
@@ -99,7 +104,7 @@ export const BengaliDatePicker: React.FC<BengaliDatePickerProps> = ({
               onChange('');
             }}
             className="text-slate-400 hover:text-rose-600 p-0.5 rounded-full ml-auto cursor-pointer"
-            title="তারিখ মুছুন"
+            title={t('datePicker.clearDate')}
           >
             <X className="w-3 h-3" />
           </button>
@@ -123,7 +128,7 @@ export const BengaliDatePicker: React.FC<BengaliDatePickerProps> = ({
               <ChevronLeft className="w-4 h-4" />
             </button>
             <div className="font-black text-sm text-slate-800">
-              {BENGALI_MONTHS[month]} {toBengaliDigits(year)}
+              {months[month]} {formatDigits(year, lang)}
             </div>
             <button
               type="button"
@@ -136,7 +141,7 @@ export const BengaliDatePicker: React.FC<BengaliDatePickerProps> = ({
 
           {/* Weekdays */}
           <div className="grid grid-cols-7 text-center font-bold text-[11px] text-slate-400 mb-1.5">
-            {BENGALI_WEEKDAYS.map(w => (
+            {weekdays.map(w => (
               <div key={w} className="py-1">{w}</div>
             ))}
           </div>
@@ -147,7 +152,7 @@ export const BengaliDatePicker: React.FC<BengaliDatePickerProps> = ({
               const d = daysInPrevMonth - firstDayIndex + idx + 1;
               return (
                 <div key={`prev-${idx}`} className="py-1.5 text-slate-300 font-medium select-none">
-                  {toBengaliDigits(d)}
+                  {formatDigits(d, lang)}
                 </div>
               );
             })}
@@ -168,7 +173,7 @@ export const BengaliDatePicker: React.FC<BengaliDatePickerProps> = ({
                       : 'hover:bg-slate-100 text-slate-700'
                   }`}
                 >
-                  {toBengaliDigits(day)}
+                  {formatDigits(day, lang)}
                 </div>
               );
             })}
@@ -181,14 +186,14 @@ export const BengaliDatePicker: React.FC<BengaliDatePickerProps> = ({
               onClick={handleToday}
               className="text-xs font-bold text-blue-600 hover:text-blue-700 cursor-pointer"
             >
-              আজকের তারিখ
+              {t('datePicker.todayDate')}
             </button>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
               className="text-xs font-bold text-slate-500 hover:text-slate-700 cursor-pointer"
             >
-              বন্ধ করুন
+              {t('datePicker.close')}
             </button>
           </div>
 

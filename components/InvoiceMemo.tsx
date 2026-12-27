@@ -4,9 +4,11 @@ import React, { useState } from 'react';
 import { format } from 'date-fns';
 import { Printer, FileText, User, Truck, ClipboardList, CreditCard, Edit3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { toBengaliDigits, numberToBengaliWords, parseProductDetails, cleanLegacyBengaliText } from '@/lib/bengaliUtils';
+import { formatDigits, numberToWords, parseProductDetails, cleanLegacyBengaliText } from '@/lib/bengaliUtils';
 import { printElement } from '@/lib/printUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useLanguage } from '@/lib/languageContext';
+import { translate, translateDomainValue, type TranslationKey, type TranslationParams } from '@/lib/i18n';
 
 export interface OrderItem {
   id?: string;
@@ -106,20 +108,27 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
   showPrintButton = true
 }) => {
   const { shopName, settings: globalSettings } = useShopSettings();
+  const { t, effectivePrintLang } = useLanguage();
+  const pLang = effectivePrintLang;
+  const pt = (key: TranslationKey, params?: TranslationParams) => translate(pLang, key, params);
+  const ptd = (val: string | null | undefined) => translateDomainValue(val, pLang);
+  const pDig = (val: string | number | undefined | null) => formatDigits(val, pLang);
+  const pCur = (val: number) => pDig(Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }));
+
   const handleTriggerPrint = () => {
-    printElement('printable-memo-wrapper');
+    printElement('printable-memo-wrapper', pLang);
   };
 
   const [shop] = useState(() => {
     const defaultShop = {
       name: '',
       proprietor: '',
-      tagline: 'পাইকারী ও খুচরা বিক্রয় কেন্দ্র',
+      tagline: '',
       address: '',
       phone: '',
       email: '',
       website: '',
-      terms: 'বিঃ দ্রঃ— ১. বিক্রিত মালামাল সাইটে হস্তান্তরের পর ফেরত বা বদল করা হয় না। ২. সাইটে মালামাল গণন পূর্বক বুঝে নেওয়ার অনুরোধ করা যাচ্ছে।',
+      terms: '',
       software: 'Hasanah Tech Solution',
       softwareCompany: 'Hasanah Tech Solution',
       softwarePhone: '01349345353',
@@ -292,6 +301,8 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
   const isPartial = (paidAmount + advanceAdjusted) > 0 && finalGrandDue > 0;
   const paymentStatusText = isPaid ? 'PAID' : isPartial ? 'PARTIAL' : 'UNPAID';
 
+  const displayTagline = shop.tagline || pt('printMemos.defaultTagline');
+
   return (
     <div className="w-full font-bengali overflow-x-auto print:overflow-visible">
       {/* Top action bar for web preview */}
@@ -299,7 +310,7 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 bg-[#1f1910] text-white p-3 px-3.5 sm:px-6 rounded-t-2xl print:hidden shadow-md">
           <div className="flex items-center gap-2 text-xs font-bold">
             <FileText className="w-4 h-4 text-[#d4af37] shrink-0" />
-            <span>প্রিন্ট কপি প্রিভিউ (Standard Sales Invoice Format)</span>
+            <span>{t('printMemos.salesPreviewHeader')}</span>
           </div>
           <button
             type="button"
@@ -307,7 +318,7 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
             className="bg-gradient-to-r from-[#b88e2d] to-[#d4af37] hover:from-[#a37c22] hover:to-[#be9b2d] text-white text-xs font-black px-5 py-2 rounded-xl flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer border border-[#c59b27]"
           >
             <Printer className="w-4 h-4 text-white" />
-            <span>ইনভয়েস প্রিন্ট করুন</span>
+            <span>{t('printMemos.printInvoiceBtn')}</span>
           </button>
         </div>
       )}
@@ -339,9 +350,9 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
               <h1 className="text-xl font-black text-slate-900 tracking-tight leading-tight">
                 {propShopInfo?.name || shopName}
               </h1>
-              {shop.tagline && (
+              {displayTagline && (
                 <p className="text-[11px] font-bold text-[#8c6b1c]">
-                  {shop.tagline}
+                  {displayTagline}
                 </p>
               )}
               {displayAddress && (
@@ -351,7 +362,7 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
               )}
               {displayPhone && (
                 <p className="text-[11px]">
-                  📞 {displayPhone}
+                  📞 {pDig(displayPhone)}
                 </p>
               )}
               {displayEmail && (
@@ -370,10 +381,10 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
           {/* Center Document Title */}
           <div className="col-span-3 text-center">
             <h2 className="text-3xl font-black text-slate-900 tracking-wide font-bengali">
-              বিক্রয় চালান
+              {pt('printMemos.salesTitle')}
             </h2>
             <p className="text-xs font-bold text-orange-600 tracking-wider font-bengali mt-0.5">
-              (বিক্রয় ইনভয়েস ও ক্যাশ মেমো)
+              {pt('printMemos.salesSubtitle')}
             </p>
           </div>
 
@@ -381,25 +392,25 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
           <div className="col-span-4 text-right">
             <div className="border border-slate-400 rounded-lg p-2.5 bg-white text-xs font-bold text-slate-800 space-y-1 inline-block text-left w-full max-w-[240px] font-bengali">
               <div className="flex justify-between items-center">
-                <span className="text-slate-700">বিক্রয় চালান নং</span>
-                <span>: <span className="font-mono font-black text-slate-900">{toBengaliDigits(invoiceNo)}</span></span>
+                <span className="text-slate-700">{pt('printMemos.salesChalanNo')}</span>
+                <span>: <span className="font-mono font-black text-slate-900">{pDig(invoiceNo)}</span></span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-700">চালানের তারিখ</span>
-                <span>: <span className="font-mono">{dateStr}</span></span>
+                <span className="text-slate-700">{pt('printMemos.chalanDate')}</span>
+                <span>: <span className="font-mono">{pDig(dateStr)}</span></span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-700">চালানের ধরন</span>
-                <span>: <span className="font-bold text-slate-900">বিক্রয়</span></span>
+                <span className="text-slate-700">{pt('printMemos.chalanType')}</span>
+                <span>: <span className="font-bold text-slate-900">{pt('printMemos.chalanTypeSale')}</span></span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-700">পেমেন্ট স্ট্যাটাস</span>
-                <span>: <span className={`font-bold ${isPaid ? 'text-emerald-700' : isPartial ? 'text-amber-700' : 'text-rose-700'}`}>{isPaid ? 'পরিশোধিত' : isPartial ? 'আংশিক পরিশোধিত' : 'অপরিশোধিত'}</span></span>
+                <span className="text-slate-700">{pt('printMemos.paymentStatus')}</span>
+                <span>: <span className={`font-bold ${isPaid ? 'text-emerald-700' : isPartial ? 'text-amber-700' : 'text-rose-700'}`}>{isPaid ? pt('printMemos.statusPaid') : isPartial ? pt('printMemos.statusPartial') : pt('printMemos.statusUnpaid')}</span></span>
               </div>
               {invoice.id && (
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-700">রেফারেন্স / অর্ডার নং</span>
-                  <span>: <span className="font-mono font-bold text-slate-900">{toBengaliDigits(invoice.id)}</span></span>
+                  <span className="text-slate-700">{pt('printMemos.refOrderNo')}</span>
+                  <span>: <span className="font-mono font-bold text-slate-900">{pDig(invoice.id)}</span></span>
                 </div>
               )}
             </div>
@@ -414,72 +425,72 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
           <div className="border border-slate-300 rounded-lg p-2.5 bg-white space-y-1.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-orange-600 pb-1 border-b border-slate-200">
               <User className="w-3.5 h-3.5 text-orange-600" />
-              <span>গ্রাহক ও ক্লায়েন্ট তথ্য</span>
+              <span>{pt('printMemos.customerInfoTitle')}</span>
             </div>
             
             <div className="space-y-1 font-medium text-slate-800">
               <div className="flex">
-                <span className="w-28 shrink-0 font-bold text-slate-900">গ্রাহকের নাম</span>
+                <span className="w-28 shrink-0 font-bold text-slate-900">{pt('printMemos.customerNameLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
-                <span className="font-bold text-slate-900">{invoice.customerName || 'খুচরা গ্রাহক'}</span>
+                <span className="font-bold text-slate-900">{invoice.customerName || pt('printMemos.retailCustomerFallback')}</span>
               </div>
               {effectiveSiteName && (
                 <div className="flex">
-                  <span className="w-28 shrink-0 font-bold text-orange-600">প্রজেক্ট / সাইট</span>
+                  <span className="w-28 shrink-0 font-bold text-orange-600">{pt('printMemos.projectSiteLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
                   <span className="font-bold text-slate-900">{effectiveSiteName}</span>
                 </div>
               )}
               <div className="flex">
-                <span className="w-28 shrink-0 text-slate-700">যোগাযোগ ব্যক্তি</span>
+                <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.contactPersonLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
                 <span>{invoice.siteContact || invoice.contactPerson || meta.contactPerson || '—'}</span>
               </div>
               <div className="flex">
-                <span className="w-28 shrink-0 text-slate-700">মোবাইল নম্বর</span>
+                <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.mobileNoLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
-                <span className="font-mono">{invoice.customerPhone ? toBengaliDigits(invoice.customerPhone) : '—'}</span>
+                <span className="font-mono">{invoice.customerPhone ? pDig(invoice.customerPhone) : '—'}</span>
               </div>
               <div className="flex">
-                <span className="w-28 shrink-0 text-slate-700">ঠিকানা</span>
+                <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.addressLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
                 <span className="leading-tight">{invoice.customerAddress || '—'}</span>
               </div>
               {(invoice.engineerName || meta.engineerName) && (
                 <div className="flex">
-                  <span className="w-28 shrink-0 font-bold text-slate-700">ইঞ্জিনিয়ার</span>
+                  <span className="w-28 shrink-0 font-bold text-slate-700">{pt('printMemos.engineerLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
                   <span className="font-bold text-slate-900">
                     {invoice.engineerName || meta.engineerName}
-                    {(invoice.engineerPhone || meta.engineerPhone) ? ` (${toBengaliDigits(invoice.engineerPhone || meta.engineerPhone)})` : ''}
+                    {(invoice.engineerPhone || meta.engineerPhone) ? ` (${pDig(invoice.engineerPhone || meta.engineerPhone)})` : ''}
                   </span>
                 </div>
               )}
               {(invoice.tin || meta.tin) && (
                 <div className="flex">
-                  <span className="w-28 shrink-0 text-slate-700">TIN নম্বর</span>
+                  <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.tinNoLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
                   <span className="font-mono">{invoice.tin || meta.tin}</span>
                 </div>
               )}
               {(invoice.bin || meta.bin) && (
                 <div className="flex">
-                  <span className="w-28 shrink-0 text-slate-700">BIN নম্বর</span>
+                  <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.binNoLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
                   <span className="font-mono">{invoice.bin || meta.bin}</span>
                 </div>
               )}
               {invoice.creditLimit !== undefined && (
                 <div className="flex">
-                  <span className="w-28 shrink-0 text-slate-700">বাকি বা ঋণের সীমা</span>
+                  <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.creditLimitLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
-                  <span className="font-mono font-semibold">৳ {toBengaliDigits(Number(invoice.creditLimit).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                  <span className="font-mono font-semibold">৳ {pCur(Number(invoice.creditLimit))}</span>
                 </div>
               )}
               <div className="flex">
-                <span className="w-28 shrink-0 text-slate-700">পূর্বের বকেয়া</span>
+                <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.previousDueLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
-                <span className="font-mono font-bold text-slate-900">৳ {toBengaliDigits(effectivePreviousBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                <span className="font-mono font-bold text-slate-900">৳ {pCur(effectivePreviousBalance)}</span>
               </div>
             </div>
           </div>
@@ -488,58 +499,58 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
           <div className="border border-slate-300 rounded-lg p-2.5 bg-white space-y-1.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-orange-600 pb-1 border-b border-slate-200">
               <Truck className="w-3.5 h-3.5 text-orange-600" />
-              <span>ডেলিভারি ও পরিবহন তথ্য</span>
+              <span>{pt('printMemos.deliveryInfoTitle')}</span>
             </div>
             
             <div className="space-y-1 font-medium text-slate-800">
               <div className="flex">
-                <span className="w-32 shrink-0 font-bold text-slate-900">গাড়ি / ট্রাক নম্বর</span>
+                <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.vehicleNoLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
-                <span className="font-bold text-slate-900">{effectiveVehicleNo ? toBengaliDigits(effectiveVehicleNo) : '—'}</span>
+                <span className="font-bold text-slate-900">{effectiveVehicleNo ? pDig(effectiveVehicleNo) : '—'}</span>
               </div>
               <div className="flex">
-                <span className="w-32 shrink-0 text-slate-700">ড্রাইভার নাম</span>
+                <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.driverNameLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
                 <span>{effectiveDriverName || '—'}</span>
               </div>
               <div className="flex">
-                <span className="w-32 shrink-0 text-slate-700">ড্রাইভার মোবাইল</span>
+                <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.driverPhoneLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
-                <span className="font-mono">{effectiveDriverPhone ? toBengaliDigits(effectiveDriverPhone) : '—'}</span>
+                <span className="font-mono">{effectiveDriverPhone ? pDig(effectiveDriverPhone) : '—'}</span>
               </div>
               {effectiveDeliveryFrom && (
                 <div className="flex">
-                  <span className="w-32 shrink-0 text-slate-700">প্রেরণকারী স্থান</span>
+                  <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.deliveryFromLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
                   <span>{effectiveDeliveryFrom}</span>
                 </div>
               )}
               {effectiveDeliveryTo && (
                 <div className="flex">
-                  <span className="w-32 shrink-0 text-slate-700">গন্তব্য স্থান</span>
+                  <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.deliveryToLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
                   <span>{effectiveDeliveryTo}</span>
                 </div>
               )}
               {effectiveSiteName && (
                 <div className="flex">
-                  <span className="w-32 shrink-0 font-bold text-orange-600">ডেলিভারি প্রজেক্ট/সাইট</span>
+                  <span className="w-32 shrink-0 font-bold text-orange-600">{pt('printMemos.deliverySiteLabel')}</span>
                   <span className="shrink-0 px-1">:</span>
                   <span className="font-bold text-slate-900">{effectiveSiteName}</span>
                 </div>
               )}
               <div className="flex">
-                <span className="w-32 shrink-0 text-slate-700">ডেলিভারি ঠিকানা</span>
+                <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.deliveryAddressLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
                 <span>{effectiveDeliveryAddress || '—'}</span>
               </div>
               <div className="flex">
-                <span className="w-32 shrink-0 text-slate-700">ডেলিভারি তারিখ</span>
+                <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.deliveryDateLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
-                <span className="font-mono">{dateStr}</span>
+                <span className="font-mono">{pDig(dateStr)}</span>
               </div>
               <div className="flex">
-                <span className="w-32 shrink-0 text-slate-700">সাইট কন্টাক্ট / গ্রহীতা</span>
+                <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.siteContactReceiverLabel')}</span>
                 <span className="shrink-0 px-1">:</span>
                 <span>{effectiveSiteContact || effectiveReceivedBy || '—'}</span>
               </div>
@@ -552,26 +563,26 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
         <div>
           <div className="flex items-center gap-1.5 text-xs font-bold text-orange-600 py-1">
             <ClipboardList className="w-3.5 h-3.5 text-orange-600" />
-            <span>পণ্যের বিবরণ</span>
+            <span>{pt('printMemos.itemDetailsTitle')}</span>
           </div>
 
           <table className="w-full text-xs border-collapse border border-slate-400">
             <thead>
               <tr className="bg-slate-100 font-bold border border-slate-400 text-slate-900 text-center">
-                <th className="border border-slate-400 py-1.5 px-1 w-[5%]">ক্রমিক</th>
-                <th className="border border-slate-400 py-1.5 px-2 text-left w-[32%] font-bengali">পণ্যের নাম ও বিবরণ</th>
-                <th className="border border-slate-400 py-1.5 px-2 w-[14%]">ব্র্যান্ড</th>
-                <th className="border border-slate-400 py-1.5 px-2 w-[15%]">গ্রেড/সাইজ</th>
-                <th className="border border-slate-400 py-1.5 px-2 w-[12%] font-bengali">পরিমাণ</th>
-                <th className="border border-slate-400 py-1.5 px-2 w-[8%] font-bengali">একক</th>
-                <th className="border border-slate-400 py-1.5 px-2 text-right w-[10%] font-bengali">একক মূল্য (৳)</th>
-                <th className="border border-slate-400 py-1.5 px-2 text-right w-[12%] font-bengali">মোট মূল্য (৳)</th>
+                <th className="border border-slate-400 py-1.5 px-1 w-[5%]">{pt('printMemos.colSl')}</th>
+                <th className="border border-slate-400 py-1.5 px-2 text-left w-[32%] font-bengali">{pt('printMemos.colProductDesc')}</th>
+                <th className="border border-slate-400 py-1.5 px-2 w-[14%]">{pt('printMemos.colBrand')}</th>
+                <th className="border border-slate-400 py-1.5 px-2 w-[15%]">{pt('printMemos.colGradeSize')}</th>
+                <th className="border border-slate-400 py-1.5 px-2 w-[12%] font-bengali">{pt('printMemos.colQty')}</th>
+                <th className="border border-slate-400 py-1.5 px-2 w-[8%] font-bengali">{pt('printMemos.colUnit')}</th>
+                <th className="border border-slate-400 py-1.5 px-2 text-right w-[10%] font-bengali">{pt('printMemos.colUnitPrice')}</th>
+                <th className="border border-slate-400 py-1.5 px-2 text-right w-[12%] font-bengali">{pt('printMemos.colTotalPrice')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-300">
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-4 text-center text-slate-400 font-bold">কোনো পণ্য পাওয়া যায়নি</td>
+                  <td colSpan={8} className="py-4 text-center text-slate-400 font-bold">{pt('printMemos.noProductsFound')}</td>
                 </tr>
               ) : (
                 items.map((item, idx) => {
@@ -591,23 +602,23 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
                     itemExtraPerUnit = cementUnitExtra;
                   }
 
-                  const bundleInfo = item.bundle ? `(${toBengaliDigits(item.bundle)} বান্ডিল)` : item.pieces ? `(${toBengaliDigits(item.pieces)} পিস)` : '';
+                  const bundleInfo = item.bundle ? pt('printMemos.bundleCountParen', { count: pDig(item.bundle) }) : item.pieces ? pt('printMemos.piecesCountParen', { count: pDig(item.pieces) }) : '';
 
                   return (
                     <tr key={idx} className="text-slate-900 font-medium">
-                      <td className="border border-slate-300 py-1.5 px-1 text-center font-mono">{toBengaliDigits(idx + 1)}</td>
+                      <td className="border border-slate-300 py-1.5 px-1 text-center font-mono">{pDig(idx + 1)}</td>
                       <td className="border border-slate-300 py-1.5 px-2 text-left font-bold">
                         <span>{cleanLegacyBengaliText(item.name)}</span> <span className="text-slate-500 text-[11px] font-normal">{bundleInfo}</span>
                       </td>
                       <td className="border border-slate-300 py-1.5 px-2 text-center">{item.brand || '—'}</td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-center">{item.variant || '—'}</td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-center font-mono font-bold">{toBengaliDigits(itemQty.toLocaleString('en-IN'))}</td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-center">{isRing ? 'কেজি' : (item.unit || 'পিস')}</td>
+                      <td className="border border-slate-300 py-1.5 px-2 text-center">{item.variant ? ptd(item.variant) : '—'}</td>
+                      <td className="border border-slate-300 py-1.5 px-2 text-center font-mono font-bold">{pDig(itemQty.toLocaleString('en-IN'))}</td>
+                      <td className="border border-slate-300 py-1.5 px-2 text-center">{ptd(isRing ? 'কেজি' : (item.unit || 'পিস'))}</td>
                       <td className="border border-slate-300 py-1.5 px-2 text-right font-mono font-bold">
-                        ৳ {toBengaliDigits(itemPrice.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                        ৳ {pCur(itemPrice)}
                       </td>
                       <td className="border border-slate-300 py-1.5 px-2 text-right font-mono font-black text-slate-900">
-                        ৳ {toBengaliDigits(itemTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                        ৳ {pCur(itemTotal)}
                       </td>
                     </tr>
                   );
@@ -625,14 +636,14 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
             
             {/* Amount in words */}
             <div className="font-bold text-xs text-slate-800 font-bengali">
-              মোট (কথায়): <span className="font-black">{numberToBengaliWords(grandTotalPayable)} টাকা মাত্র।</span>
+              {pt('printMemos.totalInWords')} <span className="font-black">{numberToWords(grandTotalPayable, pLang)}</span>
             </div>
 
             {/* Payment Information Box */}
             <div className="border border-slate-300 rounded-lg p-2.5 bg-white space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-bold text-orange-600 pb-1 border-b border-slate-200">
                 <CreditCard className="w-3.5 h-3.5 text-orange-600" />
-                <span>পেমেন্ট বিবরণী</span>
+                <span>{pt('printMemos.paymentDetailsTitle')}</span>
               </div>
               <div className="space-y-1 font-medium text-slate-800 pt-0.5">
                 {(() => {
@@ -654,28 +665,28 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
                   return (
                     <>
                       <div className="flex">
-                        <span className="w-28 shrink-0 text-slate-700">পেমেন্ট মাধ্যম</span>
+                        <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.paymentMethodLabel')}</span>
                         <span className="shrink-0 px-1">:</span>
                         <span className="font-bold text-slate-900">
-                          {isBankToBank ? '🔄 ব্যাংক-টু-ব্যাংক ট্রান্সফার' :
-                           isBank ? '🏦 ব্যাংক ট্রান্সফার' :
-                           isCheque ? '📄 চেক' :
-                           isSplit ? '💵+📄 স্প্লিট পেমেন্ট (ক্যাশ ও চেক)' :
-                           pmLower.includes('mobile') ? '📱 মোবাইল ব্যাংকিং' :
-                           '💵 নগদ'}
+                          {isBankToBank ? pt('printMemos.pmBankToBank') :
+                           isBank ? pt('printMemos.pmBank') :
+                           isCheque ? pt('printMemos.pmCheque') :
+                           isSplit ? pt('printMemos.pmSplit') :
+                           pmLower.includes('mobile') ? pt('printMemos.pmMobileBanking') :
+                           pt('printMemos.pmCash')}
                         </span>
                       </div>
 
                       <div className="flex">
-                        <span className="w-28 shrink-0 text-slate-700">পরিশোধিত জমা</span>
+                        <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.paidDepositLabel')}</span>
                         <span className="shrink-0 px-1">:</span>
-                        <span className="font-mono font-bold text-slate-900">৳ {toBengaliDigits(paidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                        <span className="font-mono font-bold text-slate-900">৳ {pCur(paidAmount)}</span>
                       </div>
 
                       <div className="flex">
-                        <span className="w-28 shrink-0 text-slate-700">পেমেন্ট তারিখ</span>
+                        <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.paymentDateLabel')}</span>
                         <span className="shrink-0 px-1">:</span>
-                        <span className="font-mono">{dateStr}</span>
+                        <span className="font-mono">{pDig(dateStr)}</span>
                       </div>
 
                       {/* BANK-TO-BANK TRANSFER DETAILS */}
@@ -683,23 +694,23 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
                         <div className="mt-1 p-2 bg-indigo-50/70 border border-indigo-200 rounded-md text-[11px] font-medium space-y-1 text-slate-800">
                           {shopBank && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-indigo-950">• গ্রহীতা (দোকান ব্যাংক)</span>
+                              <span className="w-32 shrink-0 font-bold text-indigo-950">{pt('printMemos.receiverShopBankBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
                               <span className="font-bold text-slate-900 font-mono">{shopBank}</span>
                             </div>
                           )}
                           {(custBank || custAcc) && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">• প্রেরক (কাস্টমার ব্যাংক)</span>
+                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.senderCustomerBankBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
-                              <span className="font-bold text-slate-900 font-mono">{custBank} {custAcc ? `(হিসাব নং: ${toBengaliDigits(custAcc)})` : ''}</span>
+                              <span className="font-bold text-slate-900 font-mono">{custBank} {custAcc ? pt('printMemos.accNoParen', { acc: pDig(custAcc) }) : ''}</span>
                             </div>
                           )}
                           {txnRef && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">• লেনদেন রেফারেন্স নং</span>
+                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.txnRefNoBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-bold text-slate-900">{toBengaliDigits(txnRef)}</span>
+                              <span className="font-mono font-bold text-slate-900">{pDig(txnRef)}</span>
                             </div>
                           )}
                         </div>
@@ -710,23 +721,23 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
                         <div className="mt-1 p-2 bg-blue-50/70 border border-blue-200 rounded-md text-[11px] font-medium space-y-1 text-slate-800">
                           {(shopBank || custBank) && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-blue-950">• ব্যাংক অ্যাকাউন্ট</span>
+                              <span className="w-32 shrink-0 font-bold text-blue-950">{pt('printMemos.bankAccountBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
                               <span className="font-bold text-slate-900 font-mono">{shopBank || custBank}</span>
                             </div>
                           )}
                           {custAcc && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">• অ্যাকাউন্ট নম্বর</span>
+                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.accountNumberBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-bold text-slate-900">{toBengaliDigits(custAcc)}</span>
+                              <span className="font-mono font-bold text-slate-900">{pDig(custAcc)}</span>
                             </div>
                           )}
                           {txnRef && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">• রেফারেন্স আইডি</span>
+                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.referenceIdBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-bold text-slate-900">{toBengaliDigits(txnRef)}</span>
+                              <span className="font-mono font-bold text-slate-900">{pDig(txnRef)}</span>
                             </div>
                           )}
                         </div>
@@ -737,23 +748,23 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
                         <div className="mt-1 p-2 bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium space-y-1 text-slate-800">
                           {chqNo && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">• চেক নম্বর</span>
+                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.chequeNoBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-black text-slate-900">{toBengaliDigits(chqNo)}</span>
+                              <span className="font-mono font-black text-slate-900">{pDig(chqNo)}</span>
                             </div>
                           )}
                           {chqBank && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">• ইস্যু প্রদানকারী ব্যাংক</span>
+                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.issuingBankBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
                               <span className="font-bold text-slate-900">{chqBank}</span>
                             </div>
                           )}
                           {chqDate && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">• চেকের তারিখ</span>
+                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.chequeDateBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-bold text-slate-900">{toBengaliDigits(chqDate)}</span>
+                              <span className="font-mono font-bold text-slate-900">{pDig(chqDate)}</span>
                             </div>
                           )}
                         </div>
@@ -763,25 +774,25 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
                       {isSplit && (
                         <div className="mt-1 p-2 bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium space-y-1 text-slate-800">
                           <div className="flex">
-                            <span className="w-32 shrink-0 font-bold text-slate-900">• ক্যাশ জমা</span>
+                            <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.cashDepositBullet')}</span>
                             <span className="shrink-0 px-1">:</span>
-                            <span className="font-mono font-bold text-emerald-700">৳ {toBengaliDigits(Number(invoice.cashPaidAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                            <span className="font-mono font-bold text-emerald-700">৳ {pCur(Number(invoice.cashPaidAmount || 0))}</span>
                           </div>
                           <div className="flex">
-                            <span className="w-32 shrink-0 font-bold text-slate-900">• চেক পেমেন্ট</span>
+                            <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.chequePaymentBullet')}</span>
                             <span className="shrink-0 px-1">:</span>
-                            <span className="font-mono font-bold text-indigo-700">৳ {toBengaliDigits(Number(invoice.chequePaidAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                            <span className="font-mono font-bold text-indigo-700">৳ {pCur(Number(invoice.chequePaidAmount || 0))}</span>
                           </div>
                           {chqNo && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">• চেক নম্বর</span>
+                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.chequeNoBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-bold text-slate-900">{toBengaliDigits(chqNo)}</span>
+                              <span className="font-mono font-bold text-slate-900">{pDig(chqNo)}</span>
                             </div>
                           )}
                           {chqBank && (
                             <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">• ব্যাংক</span>
+                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.bankBullet')}</span>
                               <span className="shrink-0 px-1">:</span>
                               <span className="font-bold text-slate-900">{chqBank}</span>
                             </div>
@@ -791,7 +802,7 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
 
                       {cleanUserNote && (
                         <div className="flex items-start pt-1 border-t border-slate-200 mt-1">
-                          <span className="w-28 shrink-0 font-bold text-slate-900">কাস্টমার নোট</span>
+                          <span className="w-28 shrink-0 font-bold text-slate-900">{pt('printMemos.customerNoteLabel')}</span>
                           <span className="shrink-0 px-1">:</span>
                           <span className="font-bengali text-slate-800 leading-tight">
                             {cleanUserNote}
@@ -811,34 +822,34 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
             <div className="border border-slate-400 font-bold text-xs divide-y divide-slate-300 bg-white font-bengali">
               
               <div className="flex justify-between items-center p-1.5 px-2">
-                <span className="text-slate-800 font-medium">পণ্যের মোট মূল্য (সবটোটাল)</span>
-                <span className="font-mono">৳ {toBengaliDigits(subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                <span className="text-slate-800 font-medium">{pt('printMemos.subtotalProducts')}</span>
+                <span className="font-mono">৳ {pCur(subtotal)}</span>
               </div>
 
               {(rodLaborCost > 0 || (effectiveLaborCost > 0 && cementUnloadingCost === 0 && rodUnloadingCost === 0)) && (
                 rodLoadingToCustomer ? (
                   <div className="flex justify-between items-center p-1.5 px-2">
                     <div className="flex flex-col text-left">
-                      <span className="text-slate-800 font-medium">লেবার খরচ (রড লোডিং)</span>
+                      <span className="text-slate-800 font-medium">{pt('printMemos.rodLoadingLabor')}</span>
                       {rodLaborRate > 0 && (
                         <span className="text-[9px] text-slate-500 font-normal">
-                          রড: ৳{toBengaliDigits(rodLaborRate)}/কেজি
+                          {pt('printMemos.rodRatePerKg', { rate: pDig(rodLaborRate) })}
                         </span>
                       )}
                     </div>
-                    <span className="font-mono">+ ৳ {toBengaliDigits((rodLaborCost > 0 ? rodLaborCost : effectiveLaborCost).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                    <span className="font-mono">+ ৳ {pCur(rodLaborCost > 0 ? rodLaborCost : effectiveLaborCost)}</span>
                   </div>
                 ) : (
                   <div className="flex justify-between items-center p-1.5 px-2 bg-sky-50/40 text-[11px]">
                     <div className="flex flex-col text-left">
-                      <span className="text-sky-900 font-medium">রড লোডিং লেবার (দোকান প্রদেয়)</span>
+                      <span className="text-sky-900 font-medium">{pt('printMemos.rodLoadingShopPays')}</span>
                       {rodLaborRate > 0 && (
                         <span className="text-[9px] text-slate-500 font-normal">
-                          {toBengaliDigits(rodRingWeight)} কেজি @ ৳{toBengaliDigits(rodLaborRate)}/কেজি (গ্রাহকের জন্য প্রযোজ্য নয়)
+                          {pt('printMemos.rodWeightRateNotCharged', { weight: pDig(rodRingWeight), rate: pDig(rodLaborRate) })}
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-sky-700 font-bold">দোকান বহন করবে</span>
+                    <span className="font-mono text-sky-700 font-bold">{pt('printMemos.shopBearsCost')}</span>
                   </div>
                 )
               )}
@@ -847,26 +858,26 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
                 rodUnloadingToCustomer ? (
                   <div className="flex justify-between items-center p-1.5 px-2">
                     <div className="flex flex-col text-left">
-                      <span className="text-slate-800 font-medium">রড আনলোডিং লেবার</span>
+                      <span className="text-slate-800 font-medium">{pt('printMemos.rodUnloadingLabor')}</span>
                       {rodUnloadingRate > 0 && (
                         <span className="text-[9px] text-slate-500 font-normal">
-                          {toBengaliDigits(rodRingWeight)} কেজি @ ৳{toBengaliDigits(rodUnloadingRate)}/কেজি
+                          {pt('printMemos.rodWeightRate', { weight: pDig(rodRingWeight), rate: pDig(rodUnloadingRate) })}
                         </span>
                       )}
                     </div>
-                    <span className="font-mono">+ ৳ {toBengaliDigits(rodUnloadingCost.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                    <span className="font-mono">+ ৳ {pCur(rodUnloadingCost)}</span>
                   </div>
                 ) : (
                   <div className="flex justify-between items-center p-1.5 px-2 bg-teal-50/40 text-[11px]">
                     <div className="flex flex-col text-left">
-                      <span className="text-teal-900 font-medium">রড আনলোডিং লেবার (দোকান প্রদেয়)</span>
+                      <span className="text-teal-900 font-medium">{pt('printMemos.rodUnloadingShopPays')}</span>
                       {rodUnloadingRate > 0 && (
                         <span className="text-[9px] text-slate-500 font-normal">
-                          {toBengaliDigits(rodRingWeight)} কেজি @ ৳{toBengaliDigits(rodUnloadingRate)}/কেজি (গ্রাহকের জন্য প্রযোজ্য নয়)
+                          {pt('printMemos.rodWeightRateNotCharged', { weight: pDig(rodRingWeight), rate: pDig(rodUnloadingRate) })}
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-teal-700 font-bold">দোকান বহন করবে</span>
+                    <span className="font-mono text-teal-700 font-bold">{pt('printMemos.shopBearsCost')}</span>
                   </div>
                 )
               )}
@@ -875,26 +886,26 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
                 cementUnloadingToCustomer ? (
                   <div className="flex justify-between items-center p-1.5 px-2">
                     <div className="flex flex-col text-left">
-                      <span className="text-slate-800 font-medium">সিমেন্ট আনলোডিং লেবার</span>
+                      <span className="text-slate-800 font-medium">{pt('printMemos.cementUnloadingLabor')}</span>
                       {cementUnloadingRate > 0 && (
                         <span className="text-[9px] text-slate-500 font-normal">
-                          {toBengaliDigits(cementBags)} বস্তা @ ৳{toBengaliDigits(cementUnloadingRate)}/বস্তা
+                          {pt('printMemos.cementBagsRate', { bags: pDig(cementBags), rate: pDig(cementUnloadingRate) })}
                         </span>
                       )}
                     </div>
-                    <span className="font-mono">+ ৳ {toBengaliDigits(cementUnloadingCost.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                    <span className="font-mono">+ ৳ {pCur(cementUnloadingCost)}</span>
                   </div>
                 ) : (
                   <div className="flex justify-between items-center p-1.5 px-2 bg-emerald-50/40 text-[11px]">
                     <div className="flex flex-col text-left">
-                      <span className="text-emerald-900 font-medium">সিমেন্ট আনলোডিং লেবার (দোকান প্রদেয়)</span>
+                      <span className="text-emerald-900 font-medium">{pt('printMemos.cementUnloadingShopPays')}</span>
                       {cementUnloadingRate > 0 && (
                         <span className="text-[9px] text-slate-500 font-normal">
-                          {toBengaliDigits(cementBags)} বস্তা @ ৳{toBengaliDigits(cementUnloadingRate)}/বস্তা (গ্রাহকের জন্য প্রযোজ্য নয়)
+                          {pt('printMemos.cementBagsRateNotCharged', { bags: pDig(cementBags), rate: pDig(cementUnloadingRate) })}
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-emerald-700 font-bold">দোকান বহন করবে</span>
+                    <span className="font-mono text-emerald-700 font-bold">{pt('printMemos.shopBearsCost')}</span>
                   </div>
                 )
               )}
@@ -903,22 +914,22 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
                 cementLoadingToCustomer ? (
                   <div className="flex justify-between items-center p-1.5 px-2">
                     <div className="flex flex-col text-left">
-                      <span className="text-slate-800 font-medium">সিমেন্ট লোডিং লেবার</span>
+                      <span className="text-slate-800 font-medium">{pt('printMemos.cementLoadingLabor')}</span>
                       <span className="text-[9px] text-slate-500 font-normal">
-                        {toBengaliDigits(cementBags)} বস্তা @ ৳{toBengaliDigits(cementLaborRate)}/বস্তা
+                        {pt('printMemos.cementBagsRate', { bags: pDig(cementBags), rate: pDig(cementLaborRate) })}
                       </span>
                     </div>
-                    <span className="font-mono">+ ৳ {toBengaliDigits((cementLaborRate * cementBags).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                    <span className="font-mono">+ ৳ {pCur(cementLaborRate * cementBags)}</span>
                   </div>
                 ) : (
                   <div className="flex justify-between items-center p-1.5 px-2 bg-amber-50/40 text-[11px]">
                     <div className="flex flex-col text-left">
-                      <span className="text-amber-900 font-medium">সিমেন্ট লোডিং চার্জ (দোকান প্রদেয়)</span>
+                      <span className="text-amber-900 font-medium">{pt('printMemos.cementLoadingShopPays')}</span>
                       <span className="text-[9px] text-slate-500 font-normal">
-                        {toBengaliDigits(cementBags)} বস্তা @ ৳{toBengaliDigits(cementLaborRate)}/বস্তা (গ্রাহকের জন্য প্রযোজ্য নয়)
+                        {pt('printMemos.cementBagsRateNotCharged', { bags: pDig(cementBags), rate: pDig(cementLaborRate) })}
                       </span>
                     </div>
-                    <span className="font-mono text-amber-700 font-bold">দোকান বহন করবে</span>
+                    <span className="font-mono text-amber-700 font-bold">{pt('printMemos.shopBearsCost')}</span>
                   </div>
                 )
               )}
@@ -927,66 +938,66 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
                 shippingCostToCustomer ? (
                   <div className="flex justify-between items-center p-1.5 px-2">
                     <div className="flex flex-col text-left">
-                      <span className="text-slate-800 font-medium">পরিবহন ভাড়া / গাড়ি ভাড়া</span>
+                      <span className="text-slate-800 font-medium">{pt('printMemos.transportFreightCost')}</span>
                       {(rodShippingRate > 0 || cementShippingRate > 0) && (
                         <span className="text-[9px] text-slate-500 font-normal">
-                          {rodShippingRate > 0 ? `রড: ৳${toBengaliDigits(rodShippingRate)}/কেজি ` : ''}
-                          {cementShippingRate > 0 ? `সিমেন্ট: ৳${toBengaliDigits(cementShippingRate)}/বস্তা` : ''}
+                          {rodShippingRate > 0 ? `${pt('printMemos.rodRatePerKg', { rate: pDig(rodShippingRate) })} ` : ''}
+                          {cementShippingRate > 0 ? pt('printMemos.cementRatePerBag', { rate: pDig(cementShippingRate) }) : ''}
                         </span>
                       )}
                     </div>
-                    <span className="font-mono">+ ৳ {toBengaliDigits(rawShippingCost.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                    <span className="font-mono">+ ৳ {pCur(rawShippingCost)}</span>
                   </div>
                 ) : (
                   <div className="flex justify-between items-center p-1.5 px-2 bg-blue-50/40 text-[11px]">
                     <div className="flex flex-col text-left">
-                      <span className="text-blue-900 font-medium">পরিবহন ভাড়া / গাড়ি ভাড়া (দোকান প্রদেয়)</span>
+                      <span className="text-blue-900 font-medium">{pt('printMemos.transportShopPays')}</span>
                       <span className="text-[9px] text-slate-500 font-normal">
-                        মোট ৳{toBengaliDigits(rawShippingCost.toLocaleString('en-IN', { minimumFractionDigits: 2 }))} (গ্রাহকের বিলে যুক্ত নয়)
+                        {pt('printMemos.totalNotInBill', { amount: pCur(rawShippingCost) })}
                       </span>
                     </div>
-                    <span className="font-mono text-blue-700 font-bold">দোকান বহন করবে</span>
+                    <span className="font-mono text-blue-700 font-bold">{pt('printMemos.shopBearsCost')}</span>
                   </div>
                 )
               )}
 
               {effectiveDiscount > 0 && (
                 <div className="flex justify-between items-center p-1.5 px-2">
-                  <span className="text-slate-800 font-medium">বিশেষ ছাড় (ডিসকাউন্ট)</span>
-                  <span className="font-mono text-slate-900">- ৳ {toBengaliDigits(effectiveDiscount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                  <span className="text-slate-800 font-medium">{pt('printMemos.specialDiscount')}</span>
+                  <span className="font-mono text-slate-900">- ৳ {pCur(effectiveDiscount)}</span>
                 </div>
               )}
 
               <div className="flex justify-between items-center p-1.5 px-2 bg-slate-50 font-bold text-slate-900">
-                <span>সর্বমোট ইনভয়েস বিল</span>
-                <span className="font-mono">৳ {toBengaliDigits(totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                <span>{pt('printMemos.grandInvoiceBill')}</span>
+                <span className="font-mono">৳ {pCur(totalAmount)}</span>
               </div>
 
               {advanceAdjusted > 0 ? (
                 <div className="flex justify-between items-center p-1.5 px-2 text-emerald-700">
-                  <span className="font-medium">পূর্বের অগ্রিম সমন্বয়</span>
-                  <span className="font-mono font-bold">- ৳ {toBengaliDigits(advanceAdjusted.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                  <span className="font-medium">{pt('printMemos.advanceAdjusted')}</span>
+                  <span className="font-mono font-bold">- ৳ {pCur(advanceAdjusted)}</span>
                 </div>
               ) : (
                 <div className="flex justify-between items-center p-1.5 px-2 text-rose-700">
-                  <span className="font-medium">পূর্বের জের / বকেয়া</span>
-                  <span className="font-mono font-bold">+ ৳ {toBengaliDigits(effectivePreviousBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                  <span className="font-medium">{pt('printMemos.previousBalanceDue')}</span>
+                  <span className="font-mono font-bold">+ ৳ {pCur(effectivePreviousBalance)}</span>
                 </div>
               )}
 
               <div className="flex justify-between items-center p-2 px-2 text-xs bg-orange-50 font-black text-orange-950 border-t border-orange-200">
-                <span>{advanceAdjusted > 0 ? 'সমন্বয় পরবর্তী প্রদেয় বিল' : 'সর্বমোট প্রদেয় বিল (বকেয়াসহ)'}</span>
-                <span className="font-mono text-sm">৳ {toBengaliDigits(grandTotalPayable.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                <span>{advanceAdjusted > 0 ? pt('printMemos.payableAfterAdvance') : pt('printMemos.grandTotalPayableWithDue')}</span>
+                <span className="font-mono text-sm">৳ {pCur(grandTotalPayable)}</span>
               </div>
 
               <div className="flex justify-between items-center p-2 px-2 text-xs text-emerald-700 font-black">
-                <span>আজকের পরিশোধিত জমা</span>
-                <span className="font-mono">৳ {toBengaliDigits(paidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                <span>{pt('printMemos.todayPaidDeposit')}</span>
+                <span className="font-mono">৳ {pCur(paidAmount)}</span>
               </div>
 
               <div className="flex justify-between items-center p-2 px-2 text-sm text-rose-600 font-black">
-                <span>সর্বশেষ অবশিষ্ট বকেয়া</span>
-                <span className="font-mono">৳ {toBengaliDigits(finalGrandDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                <span>{pt('printMemos.finalRemainingDue')}</span>
+                <span className="font-mono">৳ {pCur(finalGrandDue)}</span>
               </div>
 
             </div>
@@ -998,34 +1009,34 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
         <div className="grid grid-cols-4 gap-2 text-center text-xs font-bold pt-3 pb-1 border-t border-slate-300 mt-2 keep-together">
           
           <div>
-            <p className="font-bold text-slate-900 font-bengali">প্রস্তুতকারীর স্বাক্ষর</p>
-            <p className="text-[10px] text-slate-500 font-bengali font-semibold">(রেকর্ডকারী)</p>
+            <p className="font-bold text-slate-900 font-bengali">{pt('printMemos.preparedBySig')}</p>
+            <p className="text-[10px] text-slate-500 font-bengali font-semibold">{pt('printMemos.recorderSub')}</p>
             <div className="w-28 mx-auto border-b border-dashed border-slate-400 my-2" />
             <p className="font-bold text-slate-800 font-bengali">{effectivePreparedBy || '—'}</p>
-            <p className="text-[10px] text-slate-600 font-mono font-medium mt-0.5">তারিখ: {dateStr}</p>
+            <p className="text-[10px] text-slate-600 font-mono font-medium mt-0.5">{pt('printMemos.dateLabel')} {pDig(dateStr)}</p>
           </div>
 
           <div>
-            <p className="font-bold text-slate-900 font-bengali">হিসাব রক্ষকের স্বাক্ষর</p>
-            <p className="text-[10px] text-slate-500 font-bengali font-semibold">(যাচাইকৃত)</p>
+            <p className="font-bold text-slate-900 font-bengali">{pt('printMemos.accountantSig')}</p>
+            <p className="text-[10px] text-slate-500 font-bengali font-semibold">{pt('printMemos.verifiedSub')}</p>
             <div className="w-28 mx-auto border-b border-dashed border-slate-400 my-2" />
             <p className="font-bold text-slate-800 font-bengali">{effectiveAuthorizedBy || '—'}</p>
-            <p className="text-[10px] text-slate-600 font-mono font-medium mt-0.5">তারিখ: {dateStr}</p>
+            <p className="text-[10px] text-slate-600 font-mono font-medium mt-0.5">{pt('printMemos.dateLabel')} {pDig(dateStr)}</p>
           </div>
 
           <div>
-            <p className="font-bold text-slate-900 font-bengali">ব্যবস্থাপকের স্বাক্ষর</p>
-            <p className="text-[10px] text-slate-500 font-bengali font-semibold">(অনুমোদিত)</p>
+            <p className="font-bold text-slate-900 font-bengali">{pt('printMemos.managerSig')}</p>
+            <p className="text-[10px] text-slate-500 font-bengali font-semibold">{pt('printMemos.authorizedSub')}</p>
             <div className="w-28 mx-auto border-b border-dashed border-slate-400 my-2" />
             <p className="font-bold text-slate-800 font-bengali">{shop.proprietor || '—'}</p>
-            <p className="text-[10px] text-slate-600 font-mono font-medium mt-0.5">তারিখ: {dateStr}</p>
+            <p className="text-[10px] text-slate-600 font-mono font-medium mt-0.5">{pt('printMemos.dateLabel')} {pDig(dateStr)}</p>
           </div>
 
           <div>
-            <p className="font-bold text-slate-900 font-bengali">গ্রাহকের স্বাক্ষর</p>
-            <p className="text-[10px] text-slate-500 font-bengali font-semibold">(গ্রহীতার সই)</p>
+            <p className="font-bold text-slate-900 font-bengali">{pt('printMemos.customerSig')}</p>
+            <p className="text-[10px] text-slate-500 font-bengali font-semibold">{pt('printMemos.receiverSignSub')}</p>
             <div className="w-28 mx-auto border-b border-slate-400 my-2" />
-            <p className="text-[10px] text-slate-600 font-mono font-medium mt-2">তারিখ: ____________</p>
+            <p className="text-[10px] text-slate-600 font-mono font-medium mt-2">{pt('printMemos.signatureDateBlank')}</p>
           </div>
 
         </div>
@@ -1058,16 +1069,16 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
               <rect x="22" y="26" width="8" height="4" fill="#000" />
             </svg>
             <div className="font-bengali text-[9.5px] text-slate-500 leading-tight">
-              <p>ধন্যবাদ আমাদের সাথে থাকার জন্য।</p>
-              <p className="text-slate-400">আবার ব্যবসা করার সুযোগ দিন।</p>
+              <p>{pt('printMemos.thankYouStaying')}</p>
+              <p className="text-slate-400">{pt('printMemos.businessAgain')}</p>
             </div>
           </div>
 
           {/* Center Software Contact */}
           <div className="text-center text-[9px] text-slate-400 space-y-0.5">
-            <p className="text-slate-500">সফটওয়্যার পরিচালনায়: <strong className="font-semibold text-slate-600">{shop.softwareCompany || shop.software || 'Hasanah Tech Solution'}</strong></p>
+            <p className="text-slate-500">{pt('printMemos.poweredBy')} <strong className="font-semibold text-slate-600">{shop.softwareCompany || shop.software || 'Hasanah Tech Solution'}</strong></p>
             <p className="text-slate-400 font-mono text-[8.5px]">
-              {shop.softwarePhone && <span>হটলাইন: <strong className="font-semibold text-slate-600">{toBengaliDigits(shop.softwarePhone)}</strong></span>}
+              {shop.softwarePhone && <span>{pt('printMemos.hotline')} <strong className="font-semibold text-slate-600">{pDig(shop.softwarePhone)}</strong></span>}
               {shop.softwareWebsite && <span> • {shop.softwareWebsite}</span>}
             </p>
           </div>

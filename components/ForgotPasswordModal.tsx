@@ -17,6 +17,8 @@ import {
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { toEnglishDigits } from '@/lib/bengaliUtils';
+import { useLanguage } from '@/lib/languageContext';
+import { dictionaries } from '@/lib/i18n';
 
 interface ForgotPasswordModalProps {
   open: boolean;
@@ -26,71 +28,16 @@ interface ForgotPasswordModalProps {
   onResetSuccess: (email: string) => void;
 }
 
-const COPY = {
-  bn: {
-    title: 'পাসওয়ার্ড রিসেট করুন',
-    step1Sub: 'আপনার নিবন্ধিত ইমেইল/জিমেইল ঠিকানা দিন। আমরা ৬ সংখ্যার OTP কোড পাঠাব।',
-    step2Sub: 'ঠিকানায় ৬ সংখ্যার OTP কোড পাঠানো হয়েছে। নিচে OTP এবং নতুন পাসওয়ার্ড দিন।',
-    emailLabel: 'নিবন্ধিত ইমেইল ঠিকানা',
-    emailPlaceholder: 'example@gmail.com',
-    otpLabel: '৬ সংখ্যার OTP কোড',
-    otpHint: 'ইনবক্সে না পেলে Spam/Junk ফোল্ডার চেক করুন।',
-    newPassLabel: 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)',
-    newPassPlaceholder: 'নতুন পাসওয়ার্ড লিখুন',
-    confirmPassLabel: 'নতুন পাসওয়ার্ড নিশ্চিত করুন',
-    confirmPassPlaceholder: 'পাসওয়ার্ডটি আবার লিখুন',
-    sendOtpBtn: 'ইমেইলে OTP পাঠান',
-    sendingOtp: 'OTP পাঠানো হচ্ছে...',
-    resetBtn: 'পাসওয়ার্ড পরিবর্তন করুন',
-    resetting: 'পাসওয়ার্ড পরিবর্তন হচ্ছে...',
-    resendOtp: 'আবার OTP পাঠান',
-    changeEmail: 'ইমেইল পরিবর্তন করুন',
-    invalidEmail: 'অনুগ্রহ করে একটি সঠিক ইমেইল/জিমেইল ঠিকানা দিন।',
-    invalidOtp: 'অনুগ্রহ করে ইমেইলে পাওয়া ৬ সংখ্যার সঠিক OTP কোডটি দিন।',
-    shortPass: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।',
-    mismatchPass: 'নতুন পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মেলেনি।',
-    otpSentFallback: 'আপনার ইমেইলে ৬ সংখ্যার OTP কোড পাঠানো হয়েছে!',
-    resetSuccessFallback: 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে! এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।',
-    sendErrFallback: 'OTP পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
-    resetErrFallback: 'পাসওয়ার্ড পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।',
-  },
-  en: {
-    title: 'Reset Password',
-    step1Sub: 'Enter your registered email address. We will send a 6-digit OTP code.',
-    step2Sub: 'We sent a 6-digit OTP code to this email. Enter the OTP and your new password below.',
-    emailLabel: 'Registered Email Address',
-    emailPlaceholder: 'example@gmail.com',
-    otpLabel: '6-Digit OTP Code',
-    otpHint: 'Check your Spam/Junk folder if not in Inbox.',
-    newPassLabel: 'New Password (min 6 characters)',
-    newPassPlaceholder: 'Enter new password',
-    confirmPassLabel: 'Confirm New Password',
-    confirmPassPlaceholder: 'Re-enter new password',
-    sendOtpBtn: 'Send OTP to Email',
-    sendingOtp: 'Sending OTP...',
-    resetBtn: 'Reset Password',
-    resetting: 'Resetting password...',
-    resendOtp: 'Resend OTP',
-    changeEmail: 'Change email',
-    invalidEmail: 'Please enter a valid email address.',
-    invalidOtp: 'Please enter the 6-digit OTP sent to your email.',
-    shortPass: 'New password must be at least 6 characters.',
-    mismatchPass: 'Passwords do not match.',
-    otpSentFallback: 'A 6-digit OTP code has been sent to your email!',
-    resetSuccessFallback: 'Password reset successfully! Please log in with your new password.',
-    sendErrFallback: 'Could not send OTP. Please try again.',
-    resetErrFallback: 'Could not reset password. Please try again.',
-  },
-};
-
 export function ForgotPasswordModal({
   open,
   initialEmail = '',
-  lang = 'bn',
+  lang,
   onClose,
   onResetSuccess,
 }: ForgotPasswordModalProps) {
-  const t = COPY[lang];
+  const { lang: globalLang } = useLanguage();
+  const activeLang = lang ?? globalLang;
+  const t = dictionaries[activeLang].forgotPassword;
   const [step, setStep] = useState<'email' | 'verify'>('email');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
@@ -213,7 +160,7 @@ export function ForgotPasswordModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-bengali"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs ${activeLang === 'en' ? 'font-sans' : 'font-bengali'}`}
       onClick={() => {
         if (!sendingOtp && !resetting) onClose();
       }}

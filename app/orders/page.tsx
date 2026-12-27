@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { cn, fixMiliName } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,7 @@ import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { InvoiceMemo } from '@/components/InvoiceMemo';
 import { printElement } from '@/lib/printUtils';
-import { toBengaliDigits, toEnglishDigits, formatProductName } from '@/lib/bengaliUtils';
+import { toEnglishDigits, formatProductName } from '@/lib/bengaliUtils';
 import { CustomerSearchSelect } from '@/components/CustomerSearchSelect';
 import { ProductSearchSelect, ProductOption } from '@/components/ProductSearchSelect';
 import { CascadingProductSelector, SelectedProductDetails } from '@/components/CascadingProductSelector';
@@ -31,6 +31,7 @@ import { CartItemQtyInput } from '@/components/CartItemQtyInput';
 import { BengaliDateRangePicker } from '@/components/ui/BengaliDateRangePicker';
 import { BengaliDatePicker } from '@/components/ui/BengaliDatePicker';
 import { useAuth } from '@/lib/authContext';
+import { useLanguage } from '@/lib/languageContext';
 
 interface Product { 
   id: string; 
@@ -96,13 +97,14 @@ interface Order {
 export default function OrdersPage() {
   const router = useRouter();
   const { canEditInvoice, canDeleteInvoice, canCreateInvoice, isViewer } = useAuth();
+  const { t, td, isBn, formatDigits } = useLanguage();
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filterStage, setFilterStage] = useState('সব');
-  const [filterStatus, setFilterStatus] = useState('সব');
+  const [filterStage, setFilterStage] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
@@ -114,7 +116,7 @@ export default function OrdersPage() {
     setSearch('');
     setStartDate('');
     setEndDate('');
-    setFilterStatus('সব');
+    setFilterStatus('all');
     setMinBill('');
     setMaxBill('');
   };
@@ -217,13 +219,13 @@ export default function OrdersPage() {
   const [orderNote, setOrderNote] = useState<string>('');
 
   // Reference ERP Form Screen-Matched States
-  const [orderDate, setOrderDate] = useState('২৮/০৭/২০২৬');
-  const [deliveryDate, setDeliveryDate] = useState('৩১/০৭/২০২৬');
+  const [orderDate, setOrderDate] = useState(() => format(new Date(), 'dd/MM/yyyy'));
+  const [deliveryDate, setDeliveryDate] = useState(() => format(new Date(), 'dd/MM/yyyy'));
   const [requiredDelivery, setRequiredDelivery] = useState('না');
-  const [itemUnit, setItemUnit] = useState('বস্তা (Bag)');
-  const [salesRepresentative, setSalesRepresentative] = useState('রাশেদ আহমেদ');
-  const [referenceReceiver, setReferenceReceiver] = useState('মোঃ করিম উদ্দিন');
-  const [deliveryAddressText, setDeliveryAddressText] = useState('বাড়ি নং-১২, রোড নং-৫, মিরপুর, ঢাকা-১২১৬');
+  const [itemUnit, setItemUnit] = useState('বস্তা');
+  const [salesRepresentative, setSalesRepresentative] = useState('');
+  const [referenceReceiver, setReferenceReceiver] = useState('');
+  const [deliveryAddressText, setDeliveryAddressText] = useState('');
   const [deliveryInstruction, setDeliveryInstruction] = useState('');
   const [customerNoteText, setCustomerNoteText] = useState('');
   const [internalNoteText, setInternalNoteText] = useState('');
@@ -233,9 +235,9 @@ export default function OrdersPage() {
   // Pagination States
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
-  const [paymentMethodSelect, setPaymentMethodSelect] = useState('ক্যাশ');
+  const [paymentMethodSelect, setPaymentMethodSelect] = useState('Cash');
   const [paymentReferenceNo, setPaymentReferenceNo] = useState('—');
-  const [cashBankAccount, setCashBankAccount] = useState('নগদ ব্যাংক');
+  const [cashBankAccount, setCashBankAccount] = useState('');
 
   const generateOrderCode = () => 'ORD-' + Math.floor(100000 + Math.random() * 900000);
 
@@ -254,7 +256,7 @@ export default function OrdersPage() {
         return {
           id: String(s.id),
           orderId: s.invoice_no,
-          customerName: s.party_name || 'গ্রাহক',
+          customerName: s.party_name || t('orders.defaultCustomer'),
           customerPhone: s.party_phone || '',
           customerId: String(s.party || ''),
           customerSiteId: s.customer_site ? String(s.customer_site) : (meta.customerSiteId ? String(meta.customerSiteId) : ''),
@@ -314,10 +316,6 @@ export default function OrdersPage() {
     }
   };
 
-  const toBnDigits = (val: string | number | undefined | null): string => {
-    if (val === undefined || val === null || val === '') return '';
-    return String(val).replace(/[0-9]/g, (d) => '০১২৩৪৫৬৭৮৯'[parseInt(d, 10)]);
-  };
 
   useEffect(() => {
     let ignore = false;
@@ -427,7 +425,7 @@ export default function OrdersPage() {
     try {
       const date = at?.toDate ? at.toDate() : new Date(at);
       if (isNaN(date.getTime())) return '';
-      return toBengaliDigits(format(date, 'dd MMMM yyyy, hh:mm a', { locale: bn }));
+      return formatDigits(format(date, 'dd MMMM yyyy, hh:mm a', { locale: isBn ? bn : enUS }));
     } catch {
       return '';
     }
@@ -437,7 +435,7 @@ export default function OrdersPage() {
   const handleAddCartItem = () => {
     const itemName = selectedOrderProduct?.name || selectedCascadingProduct?.name || products.find(p => p.id === selectedProductId)?.name;
     if (!itemName) {
-      toast.error('পণ্য নির্বাচন করুন');
+      toast.error(t('orders.toastSelectProduct'));
       return;
     }
 
@@ -446,7 +444,7 @@ export default function OrdersPage() {
     const availableStock = Number(selectedOrderProduct?.stock ?? foundProd?.stock ?? selectedCascadingProduct?.stock ?? 0);
 
     if (availableStock <= 0) {
-      toast.warning(`⚠️ সতর্কতা: '${itemName}' পণ্যটির বর্তমান স্টক ০! অর্ডারে যুক্ত করা হয়েছে।`);
+      toast.warning(t('orders.toastZeroStockWarn', { name: itemName }));
     }
 
     const isRing = (selectedOrderProduct?.category === 'রিং') || (selectedCascadingProduct?.category === 'রিং') || (itemName || '').includes('রিং');
@@ -485,7 +483,7 @@ export default function OrdersPage() {
     setItemPrice(0);
     setItemDiscount(0);
     setBundleCount('');
-    toast.success(`${itemName} অর্ডারে যোগ করা হয়েছে`);
+    toast.success(t('orders.toastAddedToOrder', { name: itemName }));
   };
 
   const handleRemoveCartItem = (id?: string | number, index?: number) => {
@@ -549,11 +547,11 @@ export default function OrdersPage() {
   const handleCreateOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) {
-      toast.error('অন্তত একটি পণ্য নির্বাচন করুন');
+      toast.error(t('orders.toastSelectAtLeastOne'));
       return;
     }
     if (!selectedCustomer && (!isNewCustomer || !newCustomerData.name.trim())) {
-      toast.error('কাস্টমার নির্বাচন করুন অথবা নাম পূরণ করুন');
+      toast.error(t('orders.toastSelectOrFillCustomer'));
       return;
     }
 
@@ -641,7 +639,7 @@ export default function OrdersPage() {
           }),
           notes: finalNotesPayload
         });
-        toast.success('বিক্রয় অর্ডার সফলভাবে আপডেট করা হয়েছে!');
+        toast.success(t('orders.toastOrderUpdated'));
       } else {
         await api.transactions.create({
           party: finalCustId ? Number(finalCustId) : null,
@@ -667,7 +665,7 @@ export default function OrdersPage() {
           }),
           notes: finalNotesPayload
         });
-        toast.success('নতুন রড ও সিমেন্ট বিক্রয় অর্ডার সফলভাবে সংরক্ষিত হয়েছে!');
+        toast.success(t('orders.toastOrderCreated'));
       }
 
       if (typeof window !== 'undefined') {
@@ -680,7 +678,7 @@ export default function OrdersPage() {
       loadOrdersData();
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || 'অর্ডার সংরক্ষণ করতে সমস্যা হয়েছে');
+      toast.error(err.message || t('orders.toastOrderSaveError'));
     }
   };
 
@@ -714,24 +712,24 @@ export default function OrdersPage() {
         window.dispatchEvent(new Event('orderUpdated'));
       }
 
-      toast.success('চালান তৈরি হয়েছে (অনুমোদনের জন্য অপেক্ষমাণ)! অ্যাডমিন অনুমোদন করলে স্টক ও হিসাবে যুক্ত হবে।');
+      toast.success(t('orders.toastInvoiceCreatedPending'));
       setIsInvoiceModalOpen(false);
       setOrderToInvoice(null);
       loadOrdersData();
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || 'চালান তৈরি করতে সমস্যা হয়েছে');
+      toast.error(err.message || t('orders.toastInvoiceCreateError'));
     }
   };
 
   const handleDeleteOrder = async (id: string) => {
-    if (!confirm('আপনি কি নিশ্চিত যে এই অর্ডারটি মুছে ফেলতে চান?')) return;
+    if (!confirm(t('orders.confirmDeleteOrder'))) return;
     try {
       await api.transactions.delete(id);
-      toast.success('অর্ডার মুছে ফেলা হয়েছে');
+      toast.success(t('orders.toastOrderDeleted'));
       loadOrdersData();
     } catch {
-      toast.error('সমস্যা হয়েছে');
+      toast.error(t('orders.toastGenericError'));
     }
   };
 
@@ -747,8 +745,8 @@ export default function OrdersPage() {
     );
 
     let matchesStatus = true;
-    if (filterStatus === 'অপেক্ষমাণ') matchesStatus = !o.invoiced;
-    if (filterStatus === 'সম্পন্ন') matchesStatus = Boolean(o.invoiced);
+    if (filterStatus === 'pending') matchesStatus = !o.invoiced;
+    if (filterStatus === 'completed') matchesStatus = Boolean(o.invoiced);
 
     let matchesDate = true;
     if (startDate || endDate) {
@@ -781,9 +779,9 @@ export default function OrdersPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
           <div>
             <h2 className="text-xl md:text-3xl font-black text-slate-900 font-bengali flex items-center gap-2">
-              <ShoppingCart className="w-6 h-6 md:w-8 md:h-8 text-orange-500 shrink-0" /> বিক্রয় অর্ডার ইতিহাস
+              <ShoppingCart className="w-6 h-6 md:w-8 md:h-8 text-orange-500 shrink-0" /> {t('orders.pageTitle')}
             </h2>
-            <p className="text-xs md:text-base text-slate-500 font-bengali mt-0.5 md:mt-1">দোকানের সকল বিক্রয় অর্ডারের তালিকা ও চালান ব্যবস্থাপনা</p>
+            <p className="text-xs md:text-base text-slate-500 font-bengali mt-0.5 md:mt-1">{t('orders.pageSubtitle')}</p>
           </div>
           
           {canCreateInvoice && (
@@ -791,7 +789,7 @@ export default function OrdersPage() {
               onClick={handleOpenCreateModal}
               className="w-full md:w-auto justify-center bg-orange-600 hover:bg-orange-700 text-white font-bengali h-11 md:h-12 px-5 md:px-6 rounded-xl md:rounded-md font-bold shadow-md shadow-orange-600/20 active:scale-95 transition-all cursor-pointer"
             >
-              <Plus className="w-5 h-5 mr-2" />নতুন অর্ডার তৈরি করুন
+              <Plus className="w-5 h-5 mr-2" />{t('orders.createOrderBtn')}
             </Button>
           )}
         </div>
@@ -804,8 +802,8 @@ export default function OrdersPage() {
                 <Clock className="w-4 h-4 md:w-6 md:h-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">অপেক্ষমাণ</p>
-                <p className="text-base md:text-2xl font-black font-bengali text-orange-700 mt-0.5">{toBengaliDigits(pendingOrdersCount)} টি</p>
+                <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">{t('orders.statPending')}</p>
+                <p className="text-base md:text-2xl font-black font-bengali text-orange-700 mt-0.5">{t('orders.countTi', { count: formatDigits(pendingOrdersCount) })}</p>
               </div>
             </CardContent>
           </Card>
@@ -816,8 +814,8 @@ export default function OrdersPage() {
                 <CheckCircle2 className="w-4 h-4 md:w-6 md:h-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">চালান সম্পন্ন</p>
-                <p className="text-base md:text-2xl font-black font-bengali text-emerald-700 mt-0.5">{toBengaliDigits(invoicedOrdersCount)} টি</p>
+                <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">{t('orders.statInvoiced')}</p>
+                <p className="text-base md:text-2xl font-black font-bengali text-emerald-700 mt-0.5">{t('orders.countTi', { count: formatDigits(invoicedOrdersCount) })}</p>
               </div>
             </CardContent>
           </Card>
@@ -828,8 +826,8 @@ export default function OrdersPage() {
                 <Receipt className="w-4 h-4 md:w-6 md:h-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">মোট অর্ডার</p>
-                <p className="text-base md:text-2xl font-black font-bengali text-slate-900 mt-0.5">{toBengaliDigits(orders.length)} টি</p>
+                <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">{t('orders.statTotalOrders')}</p>
+                <p className="text-base md:text-2xl font-black font-bengali text-slate-900 mt-0.5">{t('orders.countTi', { count: formatDigits(orders.length) })}</p>
               </div>
             </CardContent>
           </Card>
@@ -844,7 +842,7 @@ export default function OrdersPage() {
             <div className="relative flex-1 min-w-[240px]">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
-                placeholder="অর্ডার নং, কাস্টমার নাম বা নম্বর..."
+                placeholder={t('orders.searchPlaceholder')}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
@@ -867,16 +865,16 @@ export default function OrdersPage() {
                 setStartDate(start);
                 setEndDate(end);
               }}
-              placeholder="তারিখ ফিল্টার"
+              placeholder={t('orders.dateFilterPlaceholder')}
               compact={false}
             />
 
             {/* Quick Status Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
               {[
-                { id: 'সব', label: 'সব অর্ডার' },
-                { id: 'অপেক্ষমাণ', label: 'চালান অপেক্ষমাণ' },
-                { id: 'সম্পন্ন', label: 'চালান সম্পন্ন' },
+                { id: 'all', label: t('orders.filterAll') },
+                { id: 'pending', label: t('orders.filterPending') },
+                { id: 'completed', label: t('orders.filterCompleted') },
               ].map(p => (
                 <button
                   key={p.id}
@@ -902,17 +900,17 @@ export default function OrdersPage() {
                 className="h-10 px-3.5 rounded-md border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5"
               >
                 <Filter className="w-3.5 h-3.5 text-orange-600" />
-                <span>আরও ফিল্টার</span>
+                <span>{t('orders.moreFilters')}</span>
                 {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </Button>
 
-              {(search || startDate || endDate || filterStatus !== 'সব' || minBill || maxBill) && (
+              {(search || startDate || endDate || filterStatus !== 'all' || minBill || maxBill) && (
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={handleResetFilters}
                   className="h-10 px-2.5 rounded-md text-rose-600 hover:bg-rose-50 font-bold text-xs flex items-center gap-1"
-                  title="ফিল্টার রিসেট করুন"
+                  title={t('orders.resetFiltersTitle')}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </Button>
@@ -924,17 +922,17 @@ export default function OrdersPage() {
           {isFilterExpanded && (
             <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 animate-in fade-in duration-200">
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-600">মোট বিল (৳)</Label>
+                <Label className="text-[11px] font-bold text-slate-600">{t('orders.totalBillRangeLabel')}</Label>
                 <div className="flex items-center gap-1.5">
                   <Input
-                    placeholder="সর্বনিম্ন"
+                    placeholder={t('orders.minPlaceholder')}
                     value={minBill}
                     onChange={e => setMinBill(e.target.value)}
                     className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
                   />
                   <span className="text-slate-300 text-xs">-</span>
                   <Input
-                    placeholder="সর্বোচ্চ"
+                    placeholder={t('orders.maxPlaceholder')}
                     value={maxBill}
                     onChange={e => setMaxBill(e.target.value)}
                     className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -951,11 +949,11 @@ export default function OrdersPage() {
             {/* Mobile App Card View */}
             <div className="md:hidden divide-y divide-slate-100 font-bengali">
               {loading ? (
-                <div className="py-16 text-center text-slate-400 font-bold text-base">লোড হচ্ছে...</div>
+                <div className="py-16 text-center text-slate-400 font-bold text-base">{t('orders.loading')}</div>
               ) : filtered.length === 0 ? (
                 <div className="py-16 flex flex-col items-center justify-center text-slate-400">
                   <FileText className="w-10 h-10 mb-2 opacity-20" />
-                  <p className="font-bold text-base">কোনো অর্ডার পাওয়া যায়নি</p>
+                  <p className="font-bold text-base">{t('orders.noOrdersFound')}</p>
                 </div>
               ) : paginatedOrders.map(o => (
                 <div
@@ -966,7 +964,7 @@ export default function OrdersPage() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
-                        #{toBengaliDigits(o.id.slice(0, 8).toUpperCase())}
+                        #{formatDigits(o.id.slice(0, 8).toUpperCase())}
                       </span>
                       <span className="text-[11px] font-semibold text-slate-400 truncate">{formatDate(o.createdAt)}</span>
                     </div>
@@ -976,7 +974,7 @@ export default function OrdersPage() {
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
                           : 'bg-amber-50 text-amber-700 border border-amber-200'
                       )}>
-                        {o.invoiced ? 'চালান সম্পন্ন ✓' : 'অপেক্ষমাণ'}
+                        {o.invoiced ? t('orders.statusInvoicedCheck') : t('orders.statusPendingBadge')}
                       </span>
                       <Button
                         size="icon"
@@ -992,7 +990,7 @@ export default function OrdersPage() {
                     <div className="min-w-0">
                       <p className="font-black text-slate-900 text-sm truncate">{o.customerName}</p>
                       <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                        <span className="text-[11px] font-bold text-slate-500">{toBengaliDigits(o.items?.length || 0)} টি পণ্য</span>
+                        <span className="text-[11px] font-bold text-slate-500">{t('orders.itemsCount', { count: formatDigits(o.items?.length || 0) })}</span>
                         {o.siteName && (
                           <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
                             📍 {o.siteName}
@@ -1001,7 +999,7 @@ export default function OrdersPage() {
                       </div>
                     </div>
                     <p className="font-black text-slate-900 text-base flex-shrink-0">
-                      ৳{toBengaliDigits((o.totalAmount || 0).toLocaleString('en-IN'))}
+                      ৳{formatDigits((o.totalAmount || 0).toLocaleString('en-IN'))}
                     </p>
                   </div>
                 </div>
@@ -1013,24 +1011,24 @@ export default function OrdersPage() {
             <Table>
               <TableHeader className="bg-slate-50 border-b border-slate-100">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black py-4 px-6 uppercase">অর্ডার #</TableHead>
-                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black uppercase">তারিখ</TableHead>
-                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black uppercase">ক্রেতার নাম</TableHead>
-                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black text-center uppercase">আইটেম</TableHead>
-                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black text-right uppercase">মোট বিল</TableHead>
-                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black text-center uppercase">চালান স্ট্যাটাস</TableHead>
-                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black text-right py-4 px-6 uppercase">অ্যাকশন</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black py-4 px-6 uppercase">{t('orders.colOrderNo')}</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black uppercase">{t('orders.colDate')}</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black uppercase">{t('orders.colCustomerName')}</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black text-center uppercase">{t('orders.colItems')}</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black text-right uppercase">{t('orders.colTotalBill')}</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black text-center uppercase">{t('orders.colInvoiceStatus')}</TableHead>
+                  <TableHead className="font-bengali text-slate-500 text-[11px] tracking-widest font-black text-right py-4 px-6 uppercase">{t('orders.colAction')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
-                  <TableRow><TableCell colSpan={7} className="text-center py-20 text-slate-400 font-bengali font-bold text-lg">লোড হচ্ছে...</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="text-center py-20 text-slate-400 font-bengali font-bold text-lg">{t('orders.loading')}</TableCell></TableRow>
                 ) : filtered.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center py-20">
                       <div className="flex flex-col items-center justify-center text-slate-400">
                         <FileText className="w-12 h-12 mb-3 opacity-20" />
-                        <p className="font-bengali font-bold text-lg">কোনো অর্ডার পাওয়া যায়নি</p>
+                        <p className="font-bengali font-bold text-lg">{t('orders.noOrdersFound')}</p>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -1041,7 +1039,7 @@ export default function OrdersPage() {
                     className="border-b border-slate-50 hover:bg-slate-50/80 transition-colors cursor-pointer"
                   >
                     <TableCell className="py-4 px-6">
-                      <span className="font-mono font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md text-xs">#{toBengaliDigits(o.id.slice(0, 8).toUpperCase())}</span>
+                      <span className="font-mono font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md text-xs">#{formatDigits(o.id.slice(0, 8).toUpperCase())}</span>
                     </TableCell>
                     <TableCell className="font-bengali text-xs font-semibold text-slate-500">{formatDate(o.createdAt)}</TableCell>
                     <TableCell className="font-bengali font-black text-slate-800 text-sm">
@@ -1052,15 +1050,15 @@ export default function OrdersPage() {
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-center font-bengali text-xs font-bold text-slate-600">{toBengaliDigits(o.items?.length || 0)} টি পণ্য</TableCell>
-                    <TableCell className="text-right font-bengali font-black text-slate-900 text-base">৳{toBengaliDigits((o.totalAmount || 0).toLocaleString('en-IN'))}</TableCell>
+                    <TableCell className="text-center font-bengali text-xs font-bold text-slate-600">{t('orders.itemsCount', { count: formatDigits(o.items?.length || 0) })}</TableCell>
+                    <TableCell className="text-right font-bengali font-black text-slate-900 text-base">৳{formatDigits((o.totalAmount || 0).toLocaleString('en-IN'))}</TableCell>
                     <TableCell className="text-center">
                       <span className={cn("px-3 py-1 rounded-md text-[11px] font-black font-bengali uppercase tracking-wider inline-block",
                         o.invoiced 
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' 
                           : 'bg-amber-50 text-amber-700 border border-amber-200'
                       )}>
-                        {o.invoiced ? 'চালান সম্পন্ন ✓' : 'চালান অপেক্ষমাণ'}
+                        {o.invoiced ? t('orders.statusInvoicedCheck') : t('orders.statusPendingInvoice')}
                       </span>
                     </TableCell>
                     <TableCell className="text-right py-4 px-6" onClick={e => e.stopPropagation()}>
@@ -1084,14 +1082,20 @@ export default function OrdersPage() {
           {filtered.length > 0 && (
             <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-4 font-bengali text-xs font-semibold">
               <div className="text-slate-600 flex items-center gap-2">
-                <span>
-                  মোট <strong className="text-slate-900 font-bold">{toBengaliDigits(filtered.length)}</strong> টি অর্ডারের মধ্যে <strong className="text-slate-900 font-bold">{toBengaliDigits(startIndex + 1)}</strong> - <strong className="text-slate-900 font-bold">{toBengaliDigits(endIndex)}</strong> টি দেখানো হচ্ছে
-                </span>
+                {isBn ? (
+                  <span>
+                    {t('orders.paginationShowingPrefix')} <strong className="text-slate-900 font-bold">{formatDigits(filtered.length)}</strong> {t('orders.paginationShowingMid')} <strong className="text-slate-900 font-bold">{formatDigits(startIndex + 1)}</strong> - <strong className="text-slate-900 font-bold">{formatDigits(endIndex)}</strong> {t('orders.paginationShowingEnd')}
+                  </span>
+                ) : (
+                  <span>
+                    {t('orders.paginationShowingPrefix')} <strong className="text-slate-900 font-bold">{formatDigits(startIndex + 1)}</strong> - <strong className="text-slate-900 font-bold">{formatDigits(endIndex)}</strong> {t('orders.paginationShowingMid')} <strong className="text-slate-900 font-bold">{formatDigits(filtered.length)}</strong> {t('orders.paginationShowingEnd')}
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-1.5 text-slate-500">
-                  <span>প্রতি পেজে:</span>
+                  <span>{t('orders.perPageLabel')}</span>
                   <select
                     value={pageSize}
                     onChange={(e) => {
@@ -1100,10 +1104,10 @@ export default function OrdersPage() {
                     }}
                     className="h-8 rounded-md bg-white border border-slate-200 px-2 font-bold text-xs text-slate-800 outline-none cursor-pointer"
                   >
-                    <option value={10}>১০ টি</option>
-                    <option value={20}>২০ টি</option>
-                    <option value={50}>৫০ টি</option>
-                    <option value={100}>১০০ টি</option>
+                    <option value={10}>{t('orders.perPageOption', { count: formatDigits(10) })}</option>
+                    <option value={20}>{t('orders.perPageOption', { count: formatDigits(20) })}</option>
+                    <option value={50}>{t('orders.perPageOption', { count: formatDigits(50) })}</option>
+                    <option value={100}>{t('orders.perPageOption', { count: formatDigits(100) })}</option>
                   </select>
                 </div>
 
@@ -1115,7 +1119,7 @@ export default function OrdersPage() {
                     onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                     className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40"
                   >
-                    <ChevronLeft className="w-4 h-4 mr-0.5" /> আগের পেজ
+                    <ChevronLeft className="w-4 h-4 mr-0.5" /> {t('orders.prevPage')}
                   </Button>
 
                   <div className="flex items-center gap-1">
@@ -1136,7 +1140,7 @@ export default function OrdersPage() {
                                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                               )}
                             >
-                              {toBengaliDigits(page)}
+                              {formatDigits(page)}
                             </button>
                           </div>
                         );
@@ -1150,7 +1154,7 @@ export default function OrdersPage() {
                     onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                     className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40"
                   >
-                    পরের পেজ <ChevronRight className="w-4 h-4 ml-0.5" />
+                    {t('orders.nextPage')} <ChevronRight className="w-4 h-4 ml-0.5" />
                   </Button>
                 </div>
               </div>
@@ -1171,31 +1175,31 @@ export default function OrdersPage() {
                   size="icon"
                   onClick={() => { setIsCreateOrderOpen(false); resetCreateForm(); }}
                   className="w-9 h-9 rounded-md bg-orange-100 hover:bg-orange-200 text-orange-700 font-bold shadow-xs flex-shrink-0 transition-colors"
-                  title="তালিকায় ফিরে যান"
+                  title={t('orders.backToListTitle')}
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </Button>
                 <div>
                   <span className="text-[10px] font-black tracking-widest text-orange-600 uppercase block">
-                    অর্ডার ব্যবস্থাপনা
+                    {t('orders.formEyebrow')}
                   </span>
                   <h1 className="text-lg font-black text-slate-900 tracking-tight leading-none">
-                    {editingOrderId ? 'বিক্রয় অর্ডার সম্পাদনা করুন' : 'নতুন বিক্রয় অর্ডার তৈরি করুন'}
+                    {editingOrderId ? t('orders.editOrderTitle') : t('orders.newOrderTitle')}
                   </h1>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
                 <div className="bg-orange-50 border border-orange-200 rounded-md px-3 py-1.5 flex items-center gap-2">
-                  <span className="text-[11px] text-orange-800 font-bold">অর্ডার নং:</span>
-                  <span className="text-xs font-mono font-black text-rose-600">#{toBengaliDigits(autoOrderId || 'SO-২০২৬-০০০১৫৬')}</span>
+                  <span className="text-[11px] text-orange-800 font-bold">{t('orders.orderNoLabel')}</span>
+                  <span className="text-xs font-mono font-black text-rose-600">#{formatDigits(autoOrderId || 'SO-2026-000156')}</span>
                 </div>
                 <Button 
                   variant="ghost" 
                   size="icon" 
                   onClick={() => { setIsCreateOrderOpen(false); resetCreateForm(); }}
                   className="h-9 w-9 rounded-md hover:bg-rose-50 hover:text-rose-600 text-slate-500 transition-colors"
-                  title="বন্ধ করুন"
+                  title={t('orders.closeTitle')}
                 >
                   <X className="w-5 h-5" />
                 </Button>
@@ -1214,7 +1218,7 @@ export default function OrdersPage() {
                   {/* 1. TOP BAR FILTERS ROW */}
                   <div className="bg-white p-5 rounded-md border border-slate-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-600">• অর্ডার তারিখ</Label>
+                      <Label className="text-[11px] font-bold text-slate-600">{t('orders.orderDateLabel')}</Label>
                       <Input 
                         type="text"
                         value={orderDate} 
@@ -1223,7 +1227,7 @@ export default function OrdersPage() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-600">• ডেলিভারি তারিখ</Label>
+                      <Label className="text-[11px] font-bold text-slate-600">{t('orders.deliveryDateLabel')}</Label>
                       <Input 
                         type="text"
                         value={deliveryDate} 
@@ -1232,33 +1236,37 @@ export default function OrdersPage() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-600">• অর্ডার স্ট্যাটাস</Label>
+                      <Label className="text-[11px] font-bold text-slate-600">{t('orders.orderStatusLabel')}</Label>
                       <Select value={orderStatus} onValueChange={(v: string | null) => setOrderStatus(v || 'পেন্ডিং')}>
                         <SelectTrigger className="rounded-md h-10 border-slate-200 bg-white text-xs font-bold">
-                          <SelectValue />
+                          <SelectValue>
+                            {orderStatus === 'প্রসেসিং' ? t('orders.statusProcessingOpt') : orderStatus === 'সম্পন্ন' ? t('orders.statusCompletedOpt') : t('orders.statusPendingOpt')}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent className="font-bengali">
                           <SelectItem value="পেন্ডিং">
-                            <span className="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded-md">পেন্ডিং</span>
+                            <span className="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded-md">{t('orders.statusPendingOpt')}</span>
                           </SelectItem>
                           <SelectItem value="প্রসেসিং">
-                            <span className="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded-md">প্রসেসিং</span>
+                            <span className="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded-md">{t('orders.statusProcessingOpt')}</span>
                           </SelectItem>
                           <SelectItem value="সম্পন্ন">
-                            <span className="bg-emerald-100 text-emerald-700 text-xs font-bold px-2 py-0.5 rounded-md">সম্পন্ন</span>
+                            <span className="bg-emerald-100 text-emerald-700 text-xs font-bold px-2 py-0.5 rounded-md">{t('orders.statusCompletedOpt')}</span>
                           </SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-600">• প্রয়োজনীয় ডেলিভারি</Label>
+                      <Label className="text-[11px] font-bold text-slate-600">{t('orders.requiredDeliveryLabel')}</Label>
                       <Select value={requiredDelivery} onValueChange={(v: string | null) => setRequiredDelivery(v || 'না')}>
                         <SelectTrigger className="rounded-md h-10 border-slate-200 bg-white text-xs font-bold">
-                          <SelectValue />
+                          <SelectValue>
+                            {requiredDelivery === 'হ্যাঁ' ? t('orders.optYes') : t('orders.optNo')}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent className="font-bengali">
-                          <SelectItem value="না">না</SelectItem>
-                          <SelectItem value="হ্যাঁ">হ্যাঁ</SelectItem>
+                          <SelectItem value="না">{t('orders.optNo')}</SelectItem>
+                          <SelectItem value="হ্যাঁ">{t('orders.optYes')}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1268,7 +1276,7 @@ export default function OrdersPage() {
                   <div className="bg-white p-5 rounded-md border border-slate-200/80 shadow-xs space-y-4">
                     <div className="flex items-center justify-between">
                       <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                        <User className="w-4 h-4 text-slate-600" /> কাস্টমার নির্বাচন করুন
+                        <User className="w-4 h-4 text-slate-600" /> {t('orders.selectCustomerTitle')}
                       </h2>
                       <Button 
                         type="button"
@@ -1279,7 +1287,7 @@ export default function OrdersPage() {
                         }}
                         className="rounded-md h-9 text-xs font-bold text-emerald-600 border-emerald-300 hover:bg-emerald-50"
                       >
-                        + নতুন কাস্টমার
+                        {t('orders.newCustomerBtn')}
                       </Button>
                     </div>
 
@@ -1308,23 +1316,23 @@ export default function OrdersPage() {
                           setSiteAddress('');
                           setSiteContact('');
                         }}
-                        placeholder="কাস্টমারের নাম বা মোবাইল নম্বর দিয়ে খুঁজুন..."
+                        placeholder={t('orders.searchCustomerPlaceholder')}
                       />
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <Input 
                           value={newCustomerData.name} 
                           onChange={e => setNewCustomerData(prev => ({ ...prev, name: e.target.value }))} 
-                          placeholder="কাস্টমার নাম *" 
+                          placeholder={t('orders.customerNamePlaceholder')} 
                           className="rounded-md h-11 border-slate-200 text-xs bg-white" 
                         />
                         <Input 
                           value={newCustomerData.phone} 
                           onChange={e => {
-                            const val = toBengaliDigits(e.target.value).replace(/[^০-৯]/g, '').slice(0, 11);
+                            const val = formatDigits(toEnglishDigits(e.target.value).replace(/[^0-9]/g, '').slice(0, 11));
                             setNewCustomerData(prev => ({ ...prev, phone: val }));
                           }}
-                          placeholder="মোবাইল নম্বর" 
+                          placeholder={t('orders.phonePlaceholder')} 
                           className="rounded-md h-11 border-slate-200 text-xs bg-white font-bengali tracking-wide" 
                         />
                       </div>
@@ -1334,30 +1342,30 @@ export default function OrdersPage() {
                     <div className="p-3.5 bg-slate-50/70 border border-slate-200/70 rounded-md grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-bengali">
                       <div>
                         <p className="text-slate-500 font-semibold text-[11px] flex items-center gap-1">
-                          <PhoneCall className="w-3 h-3 text-slate-400" /> মোবাইল নম্বর
+                          <PhoneCall className="w-3 h-3 text-slate-400" /> {t('orders.labelPhone')}
                         </p>
-                        <p className="font-bold text-slate-900 mt-0.5">{selectedCustomer?.phone ? toBengaliDigits(selectedCustomer.phone) : '—'}</p>
+                        <p className="font-bold text-slate-900 mt-0.5">{selectedCustomer?.phone ? formatDigits(selectedCustomer.phone) : '—'}</p>
                       </div>
                       <div>
                         <p className="text-slate-500 font-semibold text-[11px] flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-slate-400" /> ঠিকানা
+                          <MapPin className="w-3 h-3 text-slate-400" /> {t('orders.labelAddress')}
                         </p>
                         <p className="font-bold text-slate-900 mt-0.5">{selectedCustomer?.address || '—'}</p>
                       </div>
                       <div>
-                        <p className="text-slate-500 font-semibold text-[11px]">ধরন</p>
+                        <p className="text-slate-500 font-semibold text-[11px]">{t('orders.labelType')}</p>
                         {selectedCustomer ? (
                           <span className="inline-block bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-md mt-0.5">
-                            নিয়মিত কাস্টমার
+                            {t('orders.regularCustomerBadge')}
                           </span>
                         ) : (
                           <p className="font-bold text-slate-400 mt-0.5">—</p>
                         )}
                       </div>
                       <div>
-                        <p className="text-slate-500 font-semibold text-[11px]">বকেয়া</p>
+                        <p className="text-slate-500 font-semibold text-[11px]">{t('orders.labelDue')}</p>
                         <p className="font-black text-rose-600 mt-0.5">
-                          {selectedCustomer ? `৳ ${toBengaliDigits(((selectedCustomer as any)?.totalDue || 0).toLocaleString('en-IN'))}` : '—'}
+                          {selectedCustomer ? `৳ ${formatDigits(((selectedCustomer as any)?.totalDue || 0).toLocaleString('en-IN'))}` : '—'}
                         </p>
                       </div>
                     </div>
@@ -1367,28 +1375,37 @@ export default function OrdersPage() {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                         <Label className="text-xs font-black text-sky-950 flex items-center gap-1.5">
                           <MapPin className="w-4 h-4 text-sky-600" />
-                          গ্রাহকের প্রজেক্ট / ডেলিভারি সাইট (কাজের স্থান)
+                          {t('orders.siteSectionTitle')}
                         </Label>
                         {isLoadingSites && (
                           <span className="text-[11px] text-sky-600 font-semibold animate-pulse">
-                            সাইটের তথ্য লোড হচ্ছে...
+                            {t('orders.loadingSites')}
                           </span>
                         )}
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
-                          <Label className="text-[11px] font-bold text-slate-600">সাইট নির্বাচন করুন বা নতুন যোগ করুন</Label>
+                          <Label className="text-[11px] font-bold text-slate-600">{t('orders.siteSelectLabel')}</Label>
                           <Select 
                             value={selectedSiteId} 
                             onValueChange={handleSiteSelectionChange}
                           >
                             <SelectTrigger className="rounded-md h-10 bg-white border-sky-300 text-xs font-bold text-slate-800">
-                              <SelectValue placeholder="সাইট নির্বাচন করুন" />
+                              <SelectValue placeholder={t('orders.siteSelectPlaceholder')}>
+                                {selectedSiteId === 'none'
+                                  ? t('orders.siteGeneralOption')
+                                  : selectedSiteId === 'new'
+                                  ? t('orders.siteNewOption')
+                                  : (() => {
+                                      const s = customerSites.find(x => String(x.id) === selectedSiteId);
+                                      return s ? `📍 ${s.name}${s.address ? ` (${s.address})` : ''}` : t('orders.siteSelectPlaceholder');
+                                    })()}
+                              </SelectValue>
                             </SelectTrigger>
                             <SelectContent className="font-bengali text-xs font-bold">
                               <SelectItem value="none">
-                                🏠 সাধারণ ডেলিভারি (মূল কাস্টমার ঠিকানা / নির্দিষ্ট সাইট ছাড়া)
+                                {t('orders.siteGeneralOption')}
                               </SelectItem>
                               {customerSites.map(site => (
                                 <SelectItem key={String(site.id)} value={String(site.id)}>
@@ -1396,7 +1413,7 @@ export default function OrdersPage() {
                                 </SelectItem>
                               ))}
                               <SelectItem value="new" className="text-emerald-700 font-black">
-                                ➕ নতুন সাইট এন্ট্রি করুন (New Site)
+                                {t('orders.siteNewOption')}
                               </SelectItem>
                             </SelectContent>
                           </Select>
@@ -1405,13 +1422,13 @@ export default function OrdersPage() {
                         {selectedSiteId !== 'none' && selectedSiteId !== 'new' && (
                           <div className="p-2.5 bg-white border border-sky-200 rounded-md text-xs space-y-1 self-end">
                             <div className="flex items-center gap-1 font-black text-sky-900">
-                              <span>📍 নির্বাচিত সাইট: {siteName}</span>
+                              <span>{t('orders.selectedSitePrefix', { name: siteName })}</span>
                             </div>
                             {siteAddress && (
-                              <p className="text-slate-600 text-[11px]">ঠিকানা: {siteAddress}</p>
+                              <p className="text-slate-600 text-[11px]">{t('orders.siteAddressPrefix', { address: siteAddress })}</p>
                             )}
                             {siteContact && (
-                              <p className="text-slate-600 text-[11px]">যোগাযোগ: {siteContact}</p>
+                              <p className="text-slate-600 text-[11px]">{t('orders.siteContactPrefix', { contact: siteContact })}</p>
                             )}
                           </div>
                         )}
@@ -1420,31 +1437,31 @@ export default function OrdersPage() {
                       {selectedSiteId === 'new' && (
                         <div className="p-3 bg-white border border-emerald-300 rounded-md space-y-3 mt-2">
                           <div className="flex items-center gap-1.5 text-xs font-black text-emerald-800 border-b border-emerald-100 pb-1.5">
-                            <span>➕ নতুন সাইটের বিবরণ লিখুন</span>
+                            <span>{t('orders.newSiteHeading')}</span>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-bold text-slate-700">সাইটের নাম <span className="text-rose-500">*</span></Label>
+                              <Label className="text-[11px] font-bold text-slate-700">{t('orders.siteNameLabel')} <span className="text-rose-500">*</span></Label>
                               <Input 
-                                placeholder="যেমন: উত্তরা সেক্টর-১০ প্রজেক্ট"
+                                placeholder={t('orders.siteNamePlaceholder')}
                                 value={siteName}
                                 onChange={e => setSiteName(e.target.value)}
                                 className="rounded-md h-9 bg-slate-50 border-slate-300 text-xs font-bold"
                               />
                             </div>
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-bold text-slate-700">সাইটের ডেলিভারি ঠিকানা</Label>
+                              <Label className="text-[11px] font-bold text-slate-700">{t('orders.siteAddressLabel')}</Label>
                               <Input 
-                                placeholder="রোড-৪, বাড়ি-১২, উত্তরা, ঢাকা"
+                                placeholder={t('orders.siteAddressPlaceholder')}
                                 value={siteAddress}
                                 onChange={e => setSiteAddress(e.target.value)}
                                 className="rounded-md h-9 bg-slate-50 border-slate-300 text-xs font-bold"
                               />
                             </div>
                             <div className="space-y-1">
-                              <Label className="text-[11px] font-bold text-slate-700">সাইট ইনচার্জ / কন্টাক্ট</Label>
+                              <Label className="text-[11px] font-bold text-slate-700">{t('orders.siteContactLabel')}</Label>
                               <Input 
-                                placeholder="নাম ও মোবাইল (যেমন: রফিক - 017...)"
+                                placeholder={t('orders.siteContactPlaceholder')}
                                 value={siteContact}
                                 onChange={e => setSiteContact(e.target.value)}
                                 className="rounded-md h-9 bg-slate-50 border-slate-300 text-xs font-bold"
@@ -1460,7 +1477,7 @@ export default function OrdersPage() {
                                 onChange={e => setSaveSiteForFuture(e.target.checked)}
                                 className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
                               />
-                              <span>ভবিষ্যতের অর্ডারে ব্যবহারের জন্য এই সাইটটি কাস্টমারের প্রোফাইলে সংরক্ষণ করুন</span>
+                              <span>{t('orders.saveSiteForFutureLabel')}</span>
                             </label>
                           )}
                         </div>
@@ -1471,7 +1488,7 @@ export default function OrdersPage() {
                   {/* 3. PRODUCT ADDING CARD */}
                   <div className="bg-white p-5 rounded-md border border-slate-200/80 shadow-xs space-y-4">
                     <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                      <ShoppingCart className="w-4 h-4 text-emerald-600" /> পণ্য যোগ করুন
+                      <ShoppingCart className="w-4 h-4 text-emerald-600" /> {t('orders.addProductTitle')}
                     </h2>
 
                     {/* Unified Single-Field Product Selector (Search + Dropdown combined) */}
@@ -1480,16 +1497,16 @@ export default function OrdersPage() {
                         {/* 1. Single Input Field (Dropdown + Search) */}
                         <div className="md:col-span-5 space-y-1.5">
                           <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                            <span>পণ্য নির্বাচন করুন <span className="text-rose-500">*</span></span>
+                            <span>{t('orders.selectProductLabel')} <span className="text-rose-500">*</span></span>
                             {selectedOrderProduct && (
                               <div className="flex items-center gap-1.5">
                                 {selectedOrderProduct.buyPrice !== undefined && selectedOrderProduct.buyPrice > 0 && (
                                   <span className="text-[11px] font-black text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-300">
-                                    ক্রয়মূল্য: ৳{toBengaliDigits(selectedOrderProduct.buyPrice.toLocaleString('en-IN'))}
+                                    {t('orders.buyPriceBadge', { price: formatDigits(selectedOrderProduct.buyPrice.toLocaleString('en-IN')) })}
                                   </span>
                                 )}
                                 <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                  মজুদ স্টক: {toBengaliDigits(selectedOrderProduct.stock ?? 0)} {selectedOrderProduct.unit || 'পিস'}
+                                  {t('orders.stockBadge', { stock: formatDigits(selectedOrderProduct.stock ?? 0), unit: td(selectedOrderProduct.unit || 'পিস') })}
                                 </span>
                               </div>
                             )}
@@ -1509,7 +1526,7 @@ export default function OrdersPage() {
                                 setItemUnit('পিস');
                               }
                             }}
-                            placeholder="পণ্য সার্চ করুন বা ড্রপডাউনে ক্লিক করুন..."
+                            placeholder={t('orders.searchProductPlaceholder')}
                             onlyInStock={true}
                           />
                         </div>
@@ -1517,8 +1534,8 @@ export default function OrdersPage() {
                         {/* 2. Quantity Input */}
                         <div className="md:col-span-2 space-y-1.5">
                           <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                            <span>পরিমাণ <span className="text-rose-500">*</span></span>
-                            <span className="text-[10px] text-slate-500 font-bold">({selectedOrderProduct?.unit || itemUnit || 'পিস'})</span>
+                            <span>{t('orders.qtyLabel')} <span className="text-rose-500">*</span></span>
+                            <span className="text-[10px] text-slate-500 font-bold">({td(selectedOrderProduct?.unit || itemUnit || 'পিস')})</span>
                           </Label>
                           <Input
                             type="number"
@@ -1532,7 +1549,7 @@ export default function OrdersPage() {
                                 handleAddCartItem();
                               }
                             }}
-                            placeholder="১"
+                            placeholder={t('orders.qtyPlaceholder')}
                             className="h-10 bg-white border-slate-300 font-bold text-center text-sm"
                           />
                         </div>
@@ -1540,10 +1557,10 @@ export default function OrdersPage() {
                         {/* 3. Sell Rate Input */}
                         <div className="md:col-span-2 space-y-1.5">
                           <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                            <span>দর (৳)</span>
+                            <span>{t('orders.rateLabel')}</span>
                             {selectedOrderProduct?.buyPrice !== undefined && selectedOrderProduct.buyPrice > 0 && (
-                              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200 font-mono" title="এই পণ্যের ক্রয়মূল্য">
-                                ক্রয়: ৳{toBengaliDigits(selectedOrderProduct.buyPrice.toLocaleString('en-IN'))}
+                              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200 font-mono" title={t('orders.buyPriceTooltip')}>
+                                {t('orders.buyPriceShort', { price: formatDigits(selectedOrderProduct.buyPrice.toLocaleString('en-IN')) })}
                               </span>
                             )}
                           </Label>
@@ -1559,22 +1576,22 @@ export default function OrdersPage() {
                                 handleAddCartItem();
                               }
                             }}
-                            placeholder="০.০০"
+                            placeholder={t('orders.ratePlaceholder')}
                             className="h-10 bg-white border-slate-300 font-bold text-center text-sm"
                           />
                         </div>
 
                         {/* 4. Subtotal Preview */}
                         <div className="md:col-span-1 space-y-1.5">
-                          <Label className="text-xs font-bold text-slate-500">মোট (৳)</Label>
+                          <Label className="text-xs font-bold text-slate-500">{t('orders.totalLabel')}</Label>
                           <div className="h-10 bg-slate-100 border border-slate-200 rounded-md flex flex-col items-center justify-center font-black text-slate-800 text-xs px-1 overflow-hidden leading-tight">
-                            <span>৳{toBengaliDigits(Math.round((itemQty * itemPrice) * 100) / 100 || 0)}</span>
+                            <span>৳{formatDigits(Math.round((itemQty * itemPrice) * 100) / 100 || 0)}</span>
                             {selectedOrderProduct?.buyPrice !== undefined && selectedOrderProduct.buyPrice > 0 && itemPrice > 0 && (
                               <span className={cn(
                                 "text-[10px] font-mono font-bold",
                                 (itemPrice - selectedOrderProduct.buyPrice) >= 0 ? "text-emerald-600" : "text-rose-600"
                               )}>
-                                {(itemPrice - selectedOrderProduct.buyPrice) >= 0 ? '+' : ''}৳{toBengaliDigits(Math.round(((itemPrice - selectedOrderProduct.buyPrice) * itemQty) * 100) / 100)}
+                                {(itemPrice - selectedOrderProduct.buyPrice) >= 0 ? '+' : ''}৳{formatDigits(Math.round(((itemPrice - selectedOrderProduct.buyPrice) * itemQty) * 100) / 100)}
                               </span>
                             )}
                           </div>
@@ -1588,7 +1605,7 @@ export default function OrdersPage() {
                             disabled={!selectedOrderProduct && !selectedProductId}
                             className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-md shadow-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-40"
                           >
-                            <Plus className="w-4 h-4" /> কার্টে যোগ করুন
+                            <Plus className="w-4 h-4" /> {t('orders.addToCartBtn')}
                           </Button>
                         </div>
                       </div>
@@ -1596,14 +1613,14 @@ export default function OrdersPage() {
                       {/* Over-stock Warning Indicator */}
                       {selectedOrderProduct && itemQty > (selectedOrderProduct.stock ?? 0) && (
                         <div className="text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 p-2 rounded-md flex items-center gap-1.5">
-                          <span>⚠️ সতর্কবার্তা: স্টকে মাত্র {toBengaliDigits(selectedOrderProduct.stock ?? 0)} {selectedOrderProduct.unit || 'পিস'} রয়েছে। আপনি কার্টে {toBengaliDigits(itemQty)} দিয়েছেন!</span>
+                          <span>{t('orders.overstockWarning', { stock: formatDigits(selectedOrderProduct.stock ?? 0), unit: td(selectedOrderProduct.unit || 'পিস'), qty: formatDigits(itemQty) })}</span>
                         </div>
                       )}
                     </div>
 
                     {/* 4. CART ITEMS TABLE */}
                     <div className="space-y-3 pt-2">
-                      <h3 className="text-xs font-bold text-slate-800">অর্ডারে যোগ করা পণ্যসমূহ</h3>
+                      <h3 className="text-xs font-bold text-slate-800">{t('orders.orderItemsHeading')}</h3>
                       
                       {/* Mobile Order Cart Cards (md:hidden) */}
                       <div className="md:hidden space-y-2.5">
@@ -1616,23 +1633,23 @@ export default function OrdersPage() {
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                   <p className="text-xs font-black text-slate-900">
-                                    {toBengaliDigits(idx + 1)}. {item.name}
+                                    {formatDigits(idx + 1)}. {item.name}
                                   </p>
                                   <span className="inline-block mt-1 bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-md">
-                                    মজুদ: {toBengaliDigits((item as any).stock || 0)} {item.unit || 'বস্তা'}
+                                    {t('orders.stockShortLabel', { stock: formatDigits((item as any).stock || 0), unit: td(item.unit || 'বস্তা') })}
                                   </span>
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveCartItem(item.id)}
                                   className="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-500 flex items-center justify-center shrink-0 transition-colors"
-                                  title="সরিয়ে ফেলুন"
+                                  title={t('orders.removeTitle')}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
                               </div>
                               <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
-                                <span className="text-[11px] font-bold text-slate-500">পরিমাণ ({item.unit || 'বস্তা'})</span>
+                                <span className="text-[11px] font-bold text-slate-500">{t('orders.qtyWithUnit', { unit: td(item.unit || 'বস্তা') })}</span>
                                 <CartItemQtyInput
                                   value={item.quantity}
                                   onChange={(val) => handleUpdateCartQty(item.id || idx, val, idx)}
@@ -1642,7 +1659,7 @@ export default function OrdersPage() {
                           ))
                         ) : (
                           <div className="border border-dashed border-slate-200 rounded-2xl py-8 px-4 text-center text-xs text-slate-400 font-semibold bg-white">
-                            কোনো পণ্য যোগ করা হয়নি। উপর থেকে পণ্য নির্বাচন করে &quot;+ যোগ করুন&quot; বাটনে ক্লিক করুন।
+                            {t('orders.emptyCartMsg')}
                           </div>
                         )}
                       </div>
@@ -1652,19 +1669,19 @@ export default function OrdersPage() {
                           <TableHeader className="bg-slate-50 border-b border-slate-200">
                             <TableRow>
                               <TableHead className="w-10 text-center font-bold text-slate-700 text-[11px]">#</TableHead>
-                              <TableHead className="font-bold text-slate-700 text-[11px]">পণ্যের নাম</TableHead>
-                              <TableHead className="text-center font-bold text-slate-700 text-[11px]">ইউনিট</TableHead>
-                              <TableHead className="text-center font-bold text-slate-700 text-[11px]">পরিমাণ</TableHead>
-                              <TableHead className="text-center font-bold text-slate-700 text-[11px]">স্টক উপলব্ধ</TableHead>
-                              <TableHead className="text-center font-bold text-slate-700 text-[11px]">মন্তব্য</TableHead>
-                              <TableHead className="w-16 text-center font-bold text-slate-700 text-[11px]">অ্যাকশন</TableHead>
+                              <TableHead className="font-bold text-slate-700 text-[11px]">{t('orders.cartColProduct')}</TableHead>
+                              <TableHead className="text-center font-bold text-slate-700 text-[11px]">{t('orders.cartColUnit')}</TableHead>
+                              <TableHead className="text-center font-bold text-slate-700 text-[11px]">{t('orders.cartColQty')}</TableHead>
+                              <TableHead className="text-center font-bold text-slate-700 text-[11px]">{t('orders.cartColStock')}</TableHead>
+                              <TableHead className="text-center font-bold text-slate-700 text-[11px]">{t('orders.cartColNote')}</TableHead>
+                              <TableHead className="w-16 text-center font-bold text-slate-700 text-[11px]">{t('orders.cartColAction')}</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody className="text-xs font-bengali">
                             {cart.length > 0 ? (
                               cart.map((item, idx) => (
                                 <TableRow key={item.id || idx} className="border-b border-slate-100">
-                                  <TableCell className="text-center font-semibold text-slate-500">{toBengaliDigits(idx + 1)}</TableCell>
+                                  <TableCell className="text-center font-semibold text-slate-500">{formatDigits(idx + 1)}</TableCell>
                                   <TableCell className="font-bold text-slate-900">
                                     <span className="flex items-center gap-2">
                                       <span className="w-6 h-6 rounded-md bg-slate-100 flex items-center justify-center text-slate-600 text-[10px]">
@@ -1673,7 +1690,7 @@ export default function OrdersPage() {
                                       {item.name}
                                     </span>
                                   </TableCell>
-                                  <TableCell className="text-center text-slate-600">{item.unit || 'বস্তা'}</TableCell>
+                                  <TableCell className="text-center text-slate-600">{td(item.unit || 'বস্তা')}</TableCell>
                                   <TableCell className="text-center">
                                     <CartItemQtyInput
                                       value={item.quantity}
@@ -1682,7 +1699,7 @@ export default function OrdersPage() {
                                   </TableCell>
                                   <TableCell className="text-center">
                                     <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-md">
-                                      {toBengaliDigits((item as any).stock || 0)} {item.unit || 'বস্তা'}
+                                      {formatDigits((item as any).stock || 0)} {td(item.unit || 'বস্তা')}
                                     </span>
                                   </TableCell>
                                   <TableCell className="text-center text-slate-400">—</TableCell>
@@ -1691,7 +1708,7 @@ export default function OrdersPage() {
                                       type="button"
                                       onClick={() => handleRemoveCartItem(item.id)}
                                       className="w-7 h-7 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-500 flex items-center justify-center mx-auto transition-colors"
-                                      title="সরিয়ে ফেলুন"
+                                      title={t('orders.removeTitle')}
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
@@ -1701,7 +1718,7 @@ export default function OrdersPage() {
                             ) : (
                               <TableRow>
                                 <TableCell colSpan={7} className="text-center py-8 text-slate-400 font-semibold">
-                                  কোনো পণ্য যোগ করা হয়নি। উপর থেকে পণ্য নির্বাচন করে &quot;+ যোগ করুন&quot; বাটনে ক্লিক করুন।
+                                  {t('orders.emptyCartMsg')}
                                 </TableCell>
                               </TableRow>
                             )}
@@ -1712,7 +1729,7 @@ export default function OrdersPage() {
                       {/* Notice Info Box */}
                       <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-md text-blue-800 text-xs flex items-center gap-2">
                         <Info className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                        <span className="font-medium">পণ্য তালিকা থেকে কোনো আইটেম অপসারণ করতে ডিলিট বাটনে ক্লিক করুন।</span>
+                        <span className="font-medium">{t('orders.cartRemoveInfo')}</span>
                       </div>
                     </div>
                   </div>
@@ -1721,26 +1738,26 @@ export default function OrdersPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="bg-white p-5 rounded-md border border-slate-200/80 shadow-xs space-y-2">
                       <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                        ✏️ অর্ডার নোট (ঐচ্ছিক)
+                        {t('orders.orderNoteOptional')}
                       </Label>
                       <textarea 
                         value={orderNote}
                         onChange={e => setOrderNote(e.target.value)}
-                        placeholder="অর্ডার সম্পর্কে কোনো বিশেষ নোট..." 
+                        placeholder={t('orders.orderNotePlaceholder')} 
                         className="w-full h-24 p-3 rounded-md border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/20 font-bengali resize-none"
                       />
                     </div>
 
                     <div className="bg-white p-5 rounded-md border border-slate-200/80 shadow-xs space-y-2">
                       <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                        📑 সংযুক্তি (ঐচ্ছিক)
+                        {t('orders.attachmentOptional')}
                       </Label>
                       <div className="border-2 border-dashed border-slate-200 rounded-md h-24 flex flex-col items-center justify-center p-3 text-center bg-slate-50/50 hover:bg-slate-50 cursor-pointer transition-colors">
                         <div className="w-8 h-8 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center mb-1">
                           <Paperclip className="w-4 h-4" />
                         </div>
-                        <p className="text-xs font-bold text-slate-700">ফাইল সংযুক্ত করুন</p>
-                        <p className="text-[10px] text-slate-400">বা এখানে ড্রপ করুন</p>
+                        <p className="text-xs font-bold text-slate-700">{t('orders.attachFileLabel')}</p>
+                        <p className="text-[10px] text-slate-400">{t('orders.orDropHere')}</p>
                       </div>
                     </div>
                   </div>
@@ -1751,7 +1768,7 @@ export default function OrdersPage() {
                 <div className="lg:col-span-4 space-y-5">
                   <div className="bg-white p-5 rounded-md border border-slate-200/80 shadow-xs space-y-4 font-bengali">
                     <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                      📑 অর্ডার সারসংক্ষেপ
+                      {t('orders.orderSummaryTitle')}
                     </h2>
 
                     <div className="space-y-3 text-xs">
@@ -1761,8 +1778,8 @@ export default function OrdersPage() {
                           <User className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-[11px] text-slate-500 font-semibold">মোট আইটেম</p>
-                          <p className="text-base font-black text-slate-900">{toBengaliDigits(cart.length)}</p>
+                          <p className="text-[11px] text-slate-500 font-semibold">{t('orders.totalItemsLabel')}</p>
+                          <p className="text-base font-black text-slate-900">{formatDigits(cart.length)}</p>
                         </div>
                       </div>
 
@@ -1772,13 +1789,13 @@ export default function OrdersPage() {
                           <ShoppingCart className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-[11px] text-slate-500 font-semibold">মোট পরিমাণ</p>
+                          <p className="text-[11px] text-slate-500 font-semibold">{t('orders.totalQtyLabel')}</p>
                           <p className="text-base font-black text-slate-900">
-                            {toBengaliDigits(cart.reduce((a, i) => a + i.quantity, 0))}
+                            {formatDigits(cart.reduce((a, i) => a + i.quantity, 0))}
                           </p>
                           {cart.length > 0 && (
                             <p className="text-[10px] text-slate-400 font-semibold">
-                              ( {cart.map(i => `${toBengaliDigits(i.quantity)} ${i.unit || ''}`).join(', ')} )
+                              ( {cart.map(i => `${formatDigits(i.quantity)} ${td(i.unit || '')}`).join(', ')} )
                             </p>
                           )}
                         </div>
@@ -1790,9 +1807,9 @@ export default function OrdersPage() {
                           <Paperclip className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-[11px] text-slate-500 font-semibold">মোট ওজন (রড)</p>
+                          <p className="text-[11px] text-slate-500 font-semibold">{t('orders.totalWeightRodLabel')}</p>
                           <p className="text-base font-black text-slate-900">
-                            {toBengaliDigits(cart.filter(i => i.unit?.includes('কেজি') || i.name?.includes('রড')).reduce((a, i) => a + i.quantity, 0))} কেজি
+                            {formatDigits(cart.filter(i => i.unit?.includes('কেজি') || i.name?.includes('রড')).reduce((a, i) => a + i.quantity, 0))} {td('কেজি')}
                           </p>
                         </div>
                       </div>
@@ -1803,8 +1820,8 @@ export default function OrdersPage() {
                           <Calendar className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-[11px] text-slate-500 font-semibold">ডেলিভারি তারিখ</p>
-                          <p className="text-sm font-bold text-slate-900">{toBengaliDigits(deliveryDate) || '—'}</p>
+                          <p className="text-[11px] text-slate-500 font-semibold">{t('orders.deliveryDateShort')}</p>
+                          <p className="text-sm font-bold text-slate-900">{formatDigits(deliveryDate) || '—'}</p>
                         </div>
                       </div>
 
@@ -1814,9 +1831,9 @@ export default function OrdersPage() {
                           <CheckCircle2 className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-[11px] text-slate-500 font-semibold">অর্ডার স্ট্যাটাস</p>
+                          <p className="text-[11px] text-slate-500 font-semibold">{t('orders.orderStatusShort')}</p>
                           <span className="inline-block bg-orange-100 text-orange-700 text-xs font-bold px-2.5 py-0.5 rounded-md mt-0.5">
-                            {orderStatus || 'পেন্ডিং'}
+                            {orderStatus === 'প্রসেসিং' ? t('orders.statusProcessingOpt') : orderStatus === 'সম্পন্ন' ? t('orders.statusCompletedOpt') : t('orders.statusPendingOpt')}
                           </span>
                         </div>
                       </div>
@@ -1825,10 +1842,10 @@ export default function OrdersPage() {
                     {/* Tip Card */}
                     <div className="p-4 bg-amber-50/80 border border-amber-200/80 rounded-md text-amber-900 text-xs space-y-1">
                       <p className="font-bold flex items-center gap-1 text-amber-800">
-                        💡 অর্ডার সংরক্ষণ করলে এটি পেন্ডিং থাকবে।
+                        {t('orders.pendingTipTitle')}
                       </p>
                       <p className="text-[11px] text-amber-700 font-medium leading-relaxed">
-                        অনুমোদন করার পরেই ইনভয়েসে এবং হিসাব খাতায় হিট হবে।
+                        {t('orders.pendingTipDesc')}
                       </p>
                     </div>
                   </div>
@@ -1840,7 +1857,7 @@ export default function OrdersPage() {
               <div className="bg-white border-t border-slate-300 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm font-bengali flex-shrink-0 mt-6">
                 <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                   <Lightbulb className="w-4 h-4 text-orange-600 flex-shrink-0" />
-                  <span>সংরক্ষণের পূর্বে সব তথ্য পুনরায় পরীক্ষা করে নিন।</span>
+                  <span>{t('orders.footerCheckTip')}</span>
                 </div>
 
                 <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -1850,13 +1867,13 @@ export default function OrdersPage() {
                     onClick={() => { setIsCreateOrderOpen(false); resetCreateForm(); }}
                     className="rounded-md h-11 px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50"
                   >
-                    বাতিল করুন
+                    {t('orders.cancelBtn')}
                   </Button>
                   <Button 
                     type="submit" 
                     className="rounded-md h-11 px-6 font-black text-white bg-orange-600 hover:bg-orange-700 shadow-md shadow-orange-600/20 active:scale-95 transition-all"
                   >
-                    অর্ডার সম্পূর্ণ করুন ✓
+                    {t('orders.completeOrderBtn')}
                   </Button>
                 </div>
               </div>
@@ -1874,9 +1891,9 @@ export default function OrdersPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <DialogTitle className="font-bengali text-xl font-black flex items-center gap-2">
-                    <Receipt className="w-5 h-5 text-emerald-400" /> চালান তৈরি করুন (একক অর্ডার)
+                    <Receipt className="w-5 h-5 text-emerald-400" /> {t('orders.invoiceModalTitle')}
                   </DialogTitle>
-                  <p className="text-slate-300 font-mono text-xs mt-1">অর্ডার #{orderToInvoice?.id.toUpperCase()}</p>
+                  <p className="text-slate-300 font-mono text-xs mt-1">{t('orders.orderPrefixId', { id: orderToInvoice?.id.toUpperCase() || '' })}</p>
                 </div>
                 <div className="w-10 h-10 bg-emerald-500/20 rounded-xl flex items-center justify-center border border-emerald-500/30">
                   <CheckCircle2 className="w-5 h-5 text-emerald-400" />
@@ -1889,18 +1906,18 @@ export default function OrdersPage() {
             <div className="p-6 space-y-5 bg-white font-bengali max-h-[75vh] overflow-y-auto">
               <div className="p-4 bg-emerald-50/80 border border-emerald-200/80 rounded-2xl space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-slate-600">কাস্টমারের নাম:</span>
+                  <span className="text-slate-600">{t('orders.customerNameColon')}</span>
                   <span className="font-bold text-slate-900">{orderToInvoice.customerName}</span>
                 </div>
                 {orderToInvoice.customerPhone && (
                   <div className="flex justify-between">
-                    <span className="text-slate-600">ফোন নম্বর:</span>
-                    <span className="font-semibold text-slate-700">{orderToInvoice.customerPhone}</span>
+                    <span className="text-slate-600">{t('orders.phoneNumberColon')}</span>
+                    <span className="font-semibold text-slate-700">{formatDigits(orderToInvoice.customerPhone)}</span>
                   </div>
                 )}
                 <div className="flex justify-between border-t border-emerald-200/60 pt-2 text-base">
-                  <span className="font-bold text-slate-800">সর্বমোট ইনভয়েস বিল:</span>
-                  <span className="font-black text-emerald-700 text-lg">৳ {toBengaliDigits((orderToInvoice.totalAmount || 0).toLocaleString('en-IN'))}</span>
+                  <span className="font-bold text-slate-800">{t('orders.grandTotalInvoiceColon')}</span>
+                  <span className="font-black text-emerald-700 text-lg">৳ {formatDigits((orderToInvoice.totalAmount || 0).toLocaleString('en-IN'))}</span>
                 </div>
               </div>
 
@@ -1909,19 +1926,19 @@ export default function OrdersPage() {
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="bg-slate-100/80 border-b border-slate-200">
-                      <th className="p-2.5 text-left font-bold text-slate-700">পণ্য</th>
-                      <th className="p-2.5 text-center font-bold text-slate-700">পরিমাণ</th>
-                      <th className="p-2.5 text-right font-bold text-slate-700">একক মূল্য</th>
-                      <th className="p-2.5 text-right font-bold text-slate-700">মোট (৳)</th>
+                      <th className="p-2.5 text-left font-bold text-slate-700">{t('orders.invColProduct')}</th>
+                      <th className="p-2.5 text-center font-bold text-slate-700">{t('orders.invColQty')}</th>
+                      <th className="p-2.5 text-right font-bold text-slate-700">{t('orders.invColUnitPrice')}</th>
+                      <th className="p-2.5 text-right font-bold text-slate-700">{t('orders.invColTotal')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {orderToInvoice.items?.map((item, idx) => (
                       <tr key={idx} className="hover:bg-slate-50">
                         <td className="p-2.5 font-bold text-slate-800">{item.name}</td>
-                        <td className="p-2.5 text-center text-slate-600 font-medium">{toBengaliDigits(item.quantity)} {item.unit}</td>
-                        <td className="p-2.5 text-right text-slate-600">৳{toBengaliDigits((item.price || 0).toLocaleString('en-IN'))}</td>
-                        <td className="p-2.5 text-right font-bold text-slate-900">৳{toBengaliDigits(((item.price - (item.discount || 0)) * item.quantity).toLocaleString('en-IN'))}</td>
+                        <td className="p-2.5 text-center text-slate-600 font-medium">{formatDigits(item.quantity)} {td(item.unit)}</td>
+                        <td className="p-2.5 text-right text-slate-600">৳{formatDigits((item.price || 0).toLocaleString('en-IN'))}</td>
+                        <td className="p-2.5 text-right font-bold text-slate-900">৳{formatDigits(((item.price - (item.discount || 0)) * item.quantity).toLocaleString('en-IN'))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1931,22 +1948,24 @@ export default function OrdersPage() {
               {/* PAYMENT INPUTS */}
               <div className="space-y-4 pt-1 font-bengali">
                 <div className="space-y-1.5">
-                  <Label className="text-xs uppercase tracking-widest font-black text-slate-600">পেমেন্ট মাধ্যম</Label>
+                  <Label className="text-xs uppercase tracking-widest font-black text-slate-600">{t('orders.paymentMethodLabel')}</Label>
                   <Select value={invoiceMethod} onValueChange={(val: string | null) => setInvoiceMethod(val || 'Cash')}>
                     <SelectTrigger className="rounded-xl h-11 bg-white font-bold">
-                      <SelectValue />
+                      <SelectValue>
+                        {invoiceMethod === 'Cash' ? t('orders.methodCash') : invoiceMethod === 'Bank' ? t('orders.methodBank') : invoiceMethod === 'BankToBank' ? t('orders.methodBankToBank') : t('orders.methodCheque')}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent className="font-bengali font-bold">
-                      <SelectItem value="Cash">💵 নগদ (Cash)</SelectItem>
-                      <SelectItem value="Bank">🏦 ব্যাংক ট্রান্সফার (Bank Transfer)</SelectItem>
-                      <SelectItem value="BankToBank">🔄 ব্যাংক-টু-ব্যাংক ট্রান্সফার (Bank to Bank)</SelectItem>
-                      <SelectItem value="Cheque">📄 চেক (Cheque)</SelectItem>
+                      <SelectItem value="Cash">{t('orders.methodCash')}</SelectItem>
+                      <SelectItem value="Bank">{t('orders.methodBank')}</SelectItem>
+                      <SelectItem value="BankToBank">{t('orders.methodBankToBank')}</SelectItem>
+                      <SelectItem value="Cheque">{t('orders.methodCheque')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs uppercase tracking-widest font-black text-slate-600">গ্রহণকৃত পরিমাণ (৳)</Label>
+                  <Label className="text-xs uppercase tracking-widest font-black text-slate-600">{t('orders.receivedAmountLabel')}</Label>
                   <Input 
                     type="number"
                     min="0"
@@ -1960,10 +1979,10 @@ export default function OrdersPage() {
                 {invoiceMethod === 'Bank' && (
                   <div className="p-3.5 bg-blue-50/60 border border-blue-100 rounded-xl space-y-3 font-bengali animate-in fade-in-0">
                     <p className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
-                      🏦 সেভ করা দোকান ব্যাংক অ্যাকাউন্ট
+                      {t('orders.savedShopBankHeading')}
                     </p>
                     <div className="space-y-1 text-xs">
-                      <Label className="text-[11px] font-bold text-slate-600">গ্রহীতার ব্যাংক অ্যাকাউন্ট (দোকান)</Label>
+                      <Label className="text-[11px] font-bold text-slate-600">{t('orders.receiverShopBankLabel')}</Label>
                       <Select value={selectedShopBank} onValueChange={(val: string | null) => setSelectedShopBank(val || '')}>
                         <SelectTrigger className="h-9 rounded-lg bg-white text-xs font-bold border-slate-200">
                           <SelectValue />
@@ -1977,7 +1996,7 @@ export default function OrdersPage() {
                             ))
                           ) : (
                             <SelectItem value="none" disabled>
-                              ⚠️ কোনো ব্যাংক যুক্ত নেই (আগে ব্যাংক যোগ করুন)
+                              {t('orders.noBanksAdded')}
                             </SelectItem>
                           )}
                         </SelectContent>
@@ -1985,7 +2004,7 @@ export default function OrdersPage() {
                     </div>
 
                     <div>
-                      <Label className="text-[11px] font-bold text-slate-600">ট্রানজেকশন / রেফারেন্স আইডি (অপশনাল)</Label>
+                      <Label className="text-[11px] font-bold text-slate-600">{t('orders.txnRefOptionalLabel')}</Label>
                       <Input 
                         placeholder="Txn ID / Ref No" 
                         value={transactionRef} 
@@ -2000,13 +2019,13 @@ export default function OrdersPage() {
                 {invoiceMethod === 'BankToBank' && (
                   <div className="p-3.5 bg-indigo-50/60 border border-indigo-100 rounded-xl space-y-3 font-bengali animate-in fade-in-0">
                     <p className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
-                      🔄 ব্যাংক-টু-ব্যাংক ট্রান্সফার বিস্তারিত
+                      {t('orders.b2bDetailsHeading')}
                     </p>
                     
                     {/* RECEIVER (SHOP) ACCOUNT */}
                     <div className="space-y-1 text-xs">
                       <Label className="text-[11px] font-bold text-indigo-950 block">
-                        ১. গ্রহীতার ব্যাংক অ্যাকাউন্ট (দোকানের সেভ করা অ্যাকাউন্ট)
+                        {t('orders.b2bReceiverLabel')}
                       </Label>
                       <Select value={selectedShopBank} onValueChange={(val: string | null) => setSelectedShopBank(val || '')}>
                         <SelectTrigger className="h-9 rounded-lg bg-white text-xs font-bold border-indigo-200">
@@ -2021,7 +2040,7 @@ export default function OrdersPage() {
                             ))
                           ) : (
                             <SelectItem value="none" disabled>
-                              ⚠️ কোনো ব্যাংক যুক্ত নেই (আগে ব্যাংক যোগ করুন)
+                              {t('orders.noBanksAdded')}
                             </SelectItem>
                           )}
                         </SelectContent>
@@ -2031,20 +2050,20 @@ export default function OrdersPage() {
                     {/* SENDER (CUSTOMER) BANK INPUTS */}
                     <div className="space-y-2 pt-2 border-t border-indigo-100">
                       <Label className="text-[11px] font-bold text-slate-700 block">
-                        ২. প্রেরকের ব্যাংক তথ্য (কাস্টমারের ব্যাংক অ্যাকাউন্ট)
+                        {t('orders.b2bSenderLabel')}
                       </Label>
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div>
-                          <Label className="text-[10px] font-bold text-slate-600">প্রেরক ব্যাংকের নাম</Label>
+                          <Label className="text-[10px] font-bold text-slate-600">{t('orders.senderBankNameLabel')}</Label>
                           <Input 
-                            placeholder="ইবিএল / প্রাইম ব্যাংক / ব্যাংকের নাম" 
+                            placeholder={t('orders.senderBankNamePlaceholder')} 
                             value={senderBankName} 
                             onChange={e => setSenderBankName(e.target.value)}
                             className="h-9 rounded-lg bg-white mt-0.5 text-xs"
                           />
                         </div>
                         <div>
-                          <Label className="text-[10px] font-bold text-slate-600">প্রেরকের অ্যাকাউন্ট নং / নাম</Label>
+                          <Label className="text-[10px] font-bold text-slate-600">{t('orders.senderAccountLabel')}</Label>
                           <Input 
                             placeholder="A/C No or Name" 
                             value={senderAccountNo} 
@@ -2053,7 +2072,7 @@ export default function OrdersPage() {
                           />
                         </div>
                         <div className="col-span-2">
-                          <Label className="text-[10px] font-bold text-slate-600">ট্রানজেকশন / রেফারেন্স আইডি</Label>
+                          <Label className="text-[10px] font-bold text-slate-600">{t('orders.txnRefLabel')}</Label>
                           <Input 
                             placeholder="Txn ID / Ref No" 
                             value={senderTxnRef} 
@@ -2070,33 +2089,33 @@ export default function OrdersPage() {
                 {invoiceMethod === 'Cheque' && (
                   <div className="p-3.5 bg-purple-50/60 border border-purple-100 rounded-xl space-y-3 font-bengali animate-in fade-in-0">
                     <p className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
-                      📄 চেকের বিবরণ
+                      {t('orders.chequeDetailsHeading')}
                     </p>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <Label className="text-[11px] font-bold text-slate-600">ব্যাংকের নাম</Label>
+                        <Label className="text-[11px] font-bold text-slate-600">{t('orders.bankNameLabel')}</Label>
                         <Input 
-                          placeholder="ব্যাংকের নাম" 
+                          placeholder={t('orders.bankNameLabel')} 
                           value={bankName} 
                           onChange={e => setBankName(e.target.value)}
                           className="h-9 rounded-lg bg-white mt-1 text-xs"
                         />
                       </div>
                       <div>
-                        <Label className="text-[11px] font-bold text-slate-600">চেক নম্বর</Label>
+                        <Label className="text-[11px] font-bold text-slate-600">{t('orders.chequeNoLabel')}</Label>
                         <Input 
-                          placeholder="চেক নং (e.g. CQ-10293)" 
+                          placeholder={t('orders.chequeNoPlaceholder')} 
                           value={chequeNo} 
                           onChange={e => setChequeNo(e.target.value)}
                           className="h-9 rounded-lg bg-white mt-1 text-xs font-mono"
                         />
                       </div>
                       <div className="col-span-2">
-                        <Label className="text-[11px] font-bold text-slate-600">চেকের তারিখ / মেয়াদ</Label>
+                        <Label className="text-[11px] font-bold text-slate-600">{t('orders.chequeDateLabel')}</Label>
                         <BengaliDatePicker
                           value={chequeDate}
                           onChange={val => setChequeDate(val)}
-                          placeholder="তারিখ নির্বাচন"
+                          placeholder={t('orders.selectDatePlaceholder')}
                           className="w-full mt-1"
                         />
                       </div>
@@ -2105,9 +2124,9 @@ export default function OrdersPage() {
                 )}
 
                 {orderToInvoice.totalAmount - invoicePaid > 0 ? (
-                  <p className="text-xs text-rose-600 font-bold text-center">কাস্টমারের বকেয়া খাতায় যুক্ত হবে: ৳ {(orderToInvoice.totalAmount - invoicePaid).toLocaleString()}</p>
+                  <p className="text-xs text-rose-600 font-bold text-center">{t('orders.willAddToDueMsg', { amount: formatDigits((orderToInvoice.totalAmount - invoicePaid).toLocaleString('en-IN')) })}</p>
                 ) : (
-                  <p className="text-xs text-emerald-600 font-bold text-center">পরিশোধিত ✓ (কোনো বকেয়া থাকবে না)</p>
+                  <p className="text-xs text-emerald-600 font-bold text-center">{t('orders.paidNoDueMsg')}</p>
                 )}
               </div>
 
@@ -2118,14 +2137,14 @@ export default function OrdersPage() {
                   onClick={() => setIsInvoiceModalOpen(false)} 
                   className="rounded-xl h-12 font-bold text-slate-600 border-slate-200"
                 >
-                  বাতিল
+                  {t('orders.cancelShort')}
                 </Button>
                 <Button 
                   type="button" 
                   onClick={handleConfirmSingleOrderInvoice} 
                   className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl h-12 font-black shadow-lg shadow-emerald-600/20 active:scale-95 transition-all text-base"
                 >
-                  চালান সম্পন্ন করুন ✓
+                  {t('orders.completeInvoiceBtn')}
                 </Button>
               </DialogFooter>
             </div>
@@ -2146,19 +2165,19 @@ export default function OrdersPage() {
                   onClick={() => setSelectedOrder(null)} 
                   className="rounded-xl h-9 px-3.5 text-xs font-bold text-slate-700 bg-white border-slate-300 hover:bg-slate-100 shadow-2xs mb-3 flex items-center gap-1.5"
                 >
-                  ← ফিরে যান (Back)
+                  {t('orders.backBtnFull')}
                 </Button>
                 <div className="flex items-center gap-3">
-                  <h1 className="text-2xl font-black text-slate-900 tracking-tight">অর্ডার বিস্তারিত</h1>
+                  <h1 className="text-2xl font-black text-slate-900 tracking-tight">{t('orders.detailTitle')}</h1>
                   <span className="bg-orange-50 text-orange-600 font-mono text-sm font-black px-3 py-1 rounded-lg border border-orange-200">
                     {(selectedOrder as any).orderId || selectedOrder.id.slice(0, 8).toUpperCase()}
                   </span>
                   <span className="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">
-                    {selectedOrder.invoiced ? 'চালান সম্পন্ন' : 'Pending Approval'}
+                    {selectedOrder.invoiced ? t('orders.statInvoiced') : t('orders.pendingApprovalBadge')}
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 font-semibold mt-1">
-                  অর্ডার তৈরি হয়েছে: {formatDate(selectedOrder.createdAt)}
+                  {t('orders.orderCreatedAt', { date: formatDate(selectedOrder.createdAt) })}
                 </p>
               </div>
 
@@ -2168,7 +2187,7 @@ export default function OrdersPage() {
                   onClick={() => setSelectedOrder(null)} 
                   className="rounded-xl h-10 text-xs font-bold text-slate-700 border-slate-300 hover:bg-slate-100"
                 >
-                  ← ফিরে যান
+                  {t('orders.backBtnShort')}
                 </Button>
 
                 <Button 
@@ -2180,7 +2199,7 @@ export default function OrdersPage() {
                   }}
                   className="rounded-xl h-10 text-xs font-bold text-blue-600 border-blue-200 hover:bg-blue-50"
                 >
-                  <Pencil className="w-3.5 h-3.5 mr-1" /> এডিট করুন
+                  <Pencil className="w-3.5 h-3.5 mr-1" /> {t('orders.editBtn')}
                 </Button>
 
                 <Button 
@@ -2189,14 +2208,14 @@ export default function OrdersPage() {
                   }}
                   className="rounded-xl h-10 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
                 >
-                  <FileText className="w-3.5 h-3.5 mr-1" /> চালান তৈরি করুন
+                  <FileText className="w-3.5 h-3.5 mr-1" /> {t('orders.createInvoiceBtn')}
                 </Button>
 
                 <Button 
                   onClick={() => handleDeleteOrder(selectedOrder.id)}
                   className="rounded-xl h-10 text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
                 >
-                  <X className="w-3.5 h-3.5 mr-1" /> অর্ডার বাতিল করুন
+                  <X className="w-3.5 h-3.5 mr-1" /> {t('orders.cancelOrderBtn')}
                 </Button>
               </div>
             </div>
@@ -2209,7 +2228,7 @@ export default function OrdersPage() {
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-slate-800">অর্ডার তৈরি</p>
+                    <p className="text-xs font-bold text-slate-800">{t('orders.stepOrderCreated')}</p>
                     <p className="text-[10px] text-slate-400 font-semibold">{formatDate(selectedOrder.createdAt)}</p>
                   </div>
                 </div>
@@ -2219,8 +2238,8 @@ export default function OrdersPage() {
                     <Clock className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-slate-800">অ্যাপ্রুভাল অপেক্ষায়</p>
-                    <p className="text-[10px] text-amber-600 font-bold">{(selectedOrder as any).status || 'পেন্ডিং'}</p>
+                    <p className="text-xs font-bold text-slate-800">{t('orders.stepApprovalPending')}</p>
+                    <p className="text-[10px] text-amber-600 font-bold">{td((selectedOrder as any).status || 'পেন্ডিং')}</p>
                   </div>
                 </div>
 
@@ -2229,8 +2248,8 @@ export default function OrdersPage() {
                     <FileText className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-slate-800">ইনভয়েস তৈরি</p>
-                    <p className="text-[10px] text-slate-400 font-semibold">{selectedOrder.invoiced ? 'সম্পন্ন ✓' : 'অপেক্ষমাণ'}</p>
+                    <p className="text-xs font-bold text-slate-800">{t('orders.stepInvoiceCreated')}</p>
+                    <p className="text-[10px] text-slate-400 font-semibold">{selectedOrder.invoiced ? t('orders.stepCompletedCheck') : t('orders.statusPendingBadge')}</p>
                   </div>
                 </div>
 
@@ -2239,7 +2258,7 @@ export default function OrdersPage() {
                     <Truck className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-slate-400">ডেলিভারি</p>
+                    <p className="text-xs font-bold text-slate-400">{t('orders.stepDelivery')}</p>
                     <p className="text-[10px] text-slate-400 font-semibold">—</p>
                   </div>
                 </div>
@@ -2249,7 +2268,7 @@ export default function OrdersPage() {
                     <CheckCircle2 className="w-5 h-5 text-slate-300" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-slate-400">সম্পন্ন</p>
+                    <p className="text-xs font-bold text-slate-400">{t('orders.stepDone')}</p>
                     <p className="text-[10px] text-slate-400 font-semibold">—</p>
                   </div>
                 </div>
@@ -2270,28 +2289,28 @@ export default function OrdersPage() {
                   {/* Customer Info */}
                   <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4 font-bengali">
                     <h2 className="text-sm font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <User className="w-4 h-4 text-blue-600" /> কাস্টমার তথ্য
+                      <User className="w-4 h-4 text-blue-600" /> {t('orders.customerInfoTitle')}
                     </h2>
 
                     <div className="space-y-3 text-xs">
                       <div>
-                        <p className="text-[10px] text-slate-400 font-semibold uppercase">কাস্টমারের নাম</p>
+                        <p className="text-[10px] text-slate-400 font-semibold uppercase">{t('orders.customerNameLabel')}</p>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <p className="text-base font-black text-slate-900">{selectedOrder.customerName || 'সাধারণ ক্রেতা'}</p>
-                          <span className="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded-full">নিয়মিত কাস্টমার</span>
+                          <p className="text-base font-black text-slate-900">{selectedOrder.customerName || t('orders.generalBuyer')}</p>
+                          <span className="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded-full">{t('orders.regularCustomerBadge')}</span>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <div>
                           <p className="text-[10px] text-slate-400 font-semibold flex items-center gap-1">
-                            <PhoneCall className="w-3 h-3 text-slate-400" /> মোবাইল নম্বর
+                            <PhoneCall className="w-3 h-3 text-slate-400" /> {t('orders.labelPhone')}
                           </p>
-                          <p className="font-bold text-slate-800 mt-0.5">{selectedOrder.customerPhone ? toBengaliDigits(selectedOrder.customerPhone) : '—'}</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{selectedOrder.customerPhone ? formatDigits(selectedOrder.customerPhone) : '—'}</p>
                         </div>
                         <div>
                           <p className="text-[10px] text-slate-400 font-semibold flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-slate-400" /> ঠিকানা
+                            <MapPin className="w-3 h-3 text-slate-400" /> {t('orders.labelAddress')}
                           </p>
                           <p className="font-bold text-slate-800 mt-0.5">{selectedOrder.customerAddress || '—'}</p>
                         </div>
@@ -2299,27 +2318,27 @@ export default function OrdersPage() {
 
                       <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                         <div>
-                          <p className="text-[10px] text-slate-400 font-semibold">বকেয়া ব্যালেন্স</p>
+                          <p className="text-[10px] text-slate-400 font-semibold">{t('orders.dueBalanceLabel')}</p>
                           <p className="text-sm font-black text-rose-600 mt-0.5">
-                            ৳ {toBengaliDigits((((customers.find(c => c.id === selectedOrder.customerId) as any)?.totalDue || 0)).toLocaleString('en-IN'))}
+                            ৳ {formatDigits((((customers.find(c => c.id === selectedOrder.customerId) as any)?.totalDue || 0)).toLocaleString('en-IN'))}
                           </p>
                         </div>
                         <div>
-                          <p className="text-[10px] text-slate-400 font-semibold">মোট বিল</p>
+                          <p className="text-[10px] text-slate-400 font-semibold">{t('orders.totalBillLabel')}</p>
                           <p className="text-sm font-black text-emerald-600 mt-0.5">
-                            ৳ {toBengaliDigits((selectedOrder.totalAmount || 0).toLocaleString('en-IN'))}
+                            ৳ {formatDigits((selectedOrder.totalAmount || 0).toLocaleString('en-IN'))}
                           </p>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
                         <div>
-                          <p className="text-slate-400">তৈরি সময়</p>
+                          <p className="text-slate-400">{t('orders.createdTimeLabel')}</p>
                           <p className="font-bold text-slate-700 mt-0.5">{formatDate(selectedOrder.createdAt)}</p>
                         </div>
                         <div>
-                          <p className="text-slate-400">চালান স্ট্যাটাস</p>
-                          <p className="font-bold text-emerald-600 mt-0.5">{selectedOrder.invoiced ? 'চালান সম্পন্ন ✓' : 'অপেক্ষমাণ'}</p>
+                          <p className="text-slate-400">{t('orders.colInvoiceStatus')}</p>
+                          <p className="font-bold text-emerald-600 mt-0.5">{selectedOrder.invoiced ? t('orders.statusInvoicedCheck') : t('orders.statusPendingBadge')}</p>
                         </div>
                       </div>
                     </div>
@@ -2328,37 +2347,37 @@ export default function OrdersPage() {
                   {/* Order Info */}
                   <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4 font-bengali">
                     <h2 className="text-sm font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <FileText className="w-4 h-4 text-blue-600" /> অর্ডার তথ্য
+                      <FileText className="w-4 h-4 text-blue-600" /> {t('orders.orderInfoTitle')}
                     </h2>
 
                     <div className="grid grid-cols-2 gap-3 text-xs">
                       <div>
-                        <p className="text-[10px] text-slate-400 font-semibold">অর্ডার আইডি</p>
+                        <p className="text-[10px] text-slate-400 font-semibold">{t('orders.orderIdLabel')}</p>
                         <p className="font-mono font-black text-slate-900 mt-0.5">
-                          {toBengaliDigits(((selectedOrder as any).orderId || selectedOrder.id.slice(0, 8)).toUpperCase())}
+                          {formatDigits(((selectedOrder as any).orderId || selectedOrder.id.slice(0, 8)).toUpperCase())}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400 font-semibold">অর্ডার তারিখ</p>
+                        <p className="text-[10px] text-slate-400 font-semibold">{t('orders.orderDateShort')}</p>
                         <p className="font-bold text-slate-900 mt-0.5">{(selectedOrder as any).orderDate || formatDate(selectedOrder.createdAt)}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400 font-semibold">ডেলিভারি তারিখ</p>
-                        <p className="font-bold text-slate-900 mt-0.5">{(selectedOrder as any).deliveryDate ? toBengaliDigits((selectedOrder as any).deliveryDate) : '—'}</p>
+                        <p className="text-[10px] text-slate-400 font-semibold">{t('orders.deliveryDateShort')}</p>
+                        <p className="font-bold text-slate-900 mt-0.5">{(selectedOrder as any).deliveryDate ? formatDigits((selectedOrder as any).deliveryDate) : '—'}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400 font-semibold">অর্ডার স্ট্যাটাস</p>
+                        <p className="text-[10px] text-slate-400 font-semibold">{t('orders.orderStatusShort')}</p>
                         <span className="inline-block bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full mt-0.5">
-                          {(selectedOrder as any).status || (selectedOrder.invoiced ? 'চালান সম্পন্ন' : 'পেন্ডিং')}
+                          {(selectedOrder as any).status ? td((selectedOrder as any).status) : (selectedOrder.invoiced ? t('orders.statInvoiced') : t('orders.statusPendingOpt'))}
                         </span>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400 font-semibold">মোট আইটেম</p>
-                        <p className="font-bold text-slate-900 mt-0.5">{toBengaliDigits(selectedOrder.items?.length || 0)} টি</p>
+                        <p className="text-[10px] text-slate-400 font-semibold">{t('orders.totalItemsLabel')}</p>
+                        <p className="font-bold text-slate-900 mt-0.5">{t('orders.countTi', { count: formatDigits(selectedOrder.items?.length || 0) })}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400 font-semibold">সর্বমোট বিল</p>
-                        <p className="font-black text-emerald-600 mt-0.5">৳ {toBengaliDigits((selectedOrder.totalAmount || 0).toLocaleString('en-IN'))}</p>
+                        <p className="text-[10px] text-slate-400 font-semibold">{t('orders.grandTotalBillLabel')}</p>
+                        <p className="font-black text-emerald-600 mt-0.5">৳ {formatDigits((selectedOrder.totalAmount || 0).toLocaleString('en-IN'))}</p>
                       </div>
                     </div>
                   </div>
@@ -2368,7 +2387,7 @@ export default function OrdersPage() {
                 {/* Ordered Items Table */}
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4 font-bengali">
                   <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                    📦 অর্ডারকৃত পণ্যের তালিকা
+                    {t('orders.orderedItemsTitle')}
                   </h2>
 
                   <div className="border border-slate-200/80 rounded-xl overflow-hidden">
@@ -2376,17 +2395,17 @@ export default function OrdersPage() {
                       <TableHeader className="bg-slate-50 border-b border-slate-200">
                         <TableRow>
                           <TableHead className="w-10 text-center font-bold text-slate-700 text-[11px]">#</TableHead>
-                          <TableHead className="font-bold text-slate-700 text-[11px]">পণ্যের নাম</TableHead>
-                          <TableHead className="text-center font-bold text-slate-700 text-[11px]">ইউনিট</TableHead>
-                          <TableHead className="text-center font-bold text-slate-700 text-[11px]">পরিমাণ</TableHead>
-                          <TableHead className="text-right font-bold text-slate-700 text-[11px]">একক মূল্য</TableHead>
-                          <TableHead className="text-right font-bold text-slate-700 text-[11px]">মোট মূল্য</TableHead>
+                          <TableHead className="font-bold text-slate-700 text-[11px]">{t('orders.cartColProduct')}</TableHead>
+                          <TableHead className="text-center font-bold text-slate-700 text-[11px]">{t('orders.cartColUnit')}</TableHead>
+                          <TableHead className="text-center font-bold text-slate-700 text-[11px]">{t('orders.cartColQty')}</TableHead>
+                          <TableHead className="text-right font-bold text-slate-700 text-[11px]">{t('orders.detailColUnitPrice')}</TableHead>
+                          <TableHead className="text-right font-bold text-slate-700 text-[11px]">{t('orders.detailColTotalPrice')}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody className="text-xs">
                         {selectedOrder.items?.map((item, idx) => (
                           <TableRow key={idx} className="border-b border-slate-100">
-                            <TableCell className="text-center font-semibold text-slate-500">{toBengaliDigits(idx + 1)}</TableCell>
+                            <TableCell className="text-center font-semibold text-slate-500">{formatDigits(idx + 1)}</TableCell>
                             <TableCell className="font-bold text-slate-900">
                               <span className="flex items-center gap-2">
                                 <span className="w-6 h-6 rounded bg-slate-100 flex items-center justify-center text-slate-600 text-[10px]">
@@ -2395,10 +2414,10 @@ export default function OrdersPage() {
                                 {item.name}
                               </span>
                             </TableCell>
-                            <TableCell className="text-center text-slate-600">{item.unit || 'বস্তা'}</TableCell>
-                            <TableCell className="text-center font-bold text-slate-900">{toBengaliDigits(item.quantity)}</TableCell>
-                            <TableCell className="text-right font-semibold text-slate-700">৳ {toBengaliDigits((item.price || 0).toLocaleString('en-IN'))}</TableCell>
-                            <TableCell className="text-right font-black text-slate-900">৳ {toBengaliDigits(((item.price || 0) * item.quantity).toLocaleString('en-IN'))}</TableCell>
+                            <TableCell className="text-center text-slate-600">{td(item.unit || 'বস্তা')}</TableCell>
+                            <TableCell className="text-center font-bold text-slate-900">{formatDigits(item.quantity)}</TableCell>
+                            <TableCell className="text-right font-semibold text-slate-700">৳ {formatDigits((item.price || 0).toLocaleString('en-IN'))}</TableCell>
+                            <TableCell className="text-right font-black text-slate-900">৳ {formatDigits(((item.price || 0) * item.quantity).toLocaleString('en-IN'))}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -2411,8 +2430,8 @@ export default function OrdersPage() {
                         <Package className="w-4 h-4" />
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-500 font-semibold">মোট আইটেম</p>
-                        <p className="text-base font-black text-slate-900">{toBengaliDigits(selectedOrder.items?.length || 0)}</p>
+                        <p className="text-[10px] text-slate-500 font-semibold">{t('orders.totalItemsLabel')}</p>
+                        <p className="text-base font-black text-slate-900">{formatDigits(selectedOrder.items?.length || 0)}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
@@ -2420,9 +2439,9 @@ export default function OrdersPage() {
                         <ShoppingCart className="w-4 h-4" />
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-500 font-semibold">মোট সিমেন্ট</p>
+                        <p className="text-[10px] text-slate-500 font-semibold">{t('orders.totalCementLabel')}</p>
                         <p className="text-base font-black text-slate-900">
-                          {toBengaliDigits(selectedOrder.items?.filter(i => i.unit?.includes('বস্তা') || i.name?.includes('সিমেন্ট')).reduce((a, b) => a + b.quantity, 0))} বস্তা
+                          {formatDigits(selectedOrder.items?.filter(i => i.unit?.includes('বস্তা') || i.name?.includes('সিমেন্ট')).reduce((a, b) => a + b.quantity, 0))} {td('বস্তা')}
                         </p>
                       </div>
                     </div>
@@ -2431,9 +2450,9 @@ export default function OrdersPage() {
                         <Paperclip className="w-4 h-4" />
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-500 font-semibold">মোট রড</p>
+                        <p className="text-[10px] text-slate-500 font-semibold">{t('orders.totalRodLabel')}</p>
                         <p className="text-base font-black text-slate-900">
-                          {toBengaliDigits(selectedOrder.items?.filter(i => i.unit?.includes('কেজি') || i.name?.includes('রড')).reduce((a, b) => a + b.quantity, 0))} কেজি
+                          {formatDigits(selectedOrder.items?.filter(i => i.unit?.includes('কেজি') || i.name?.includes('রড')).reduce((a, b) => a + b.quantity, 0))} {td('কেজি')}
                         </p>
                       </div>
                     </div>
@@ -2443,10 +2462,10 @@ export default function OrdersPage() {
                 {/* Note & Attachment */}
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3 font-bengali">
                   <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    ✏️ অর্ডার নোট
+                    {t('orders.orderNoteHeading')}
                   </h3>
                   <p className="text-xs font-semibold text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                    {selectedOrder.note || 'কোনো বিষয় দ্রষ্টব্য নোট দেওয়া হয়নি।'}
+                    {selectedOrder.note || t('orders.noNoteProvided')}
                   </p>
                 </div>
 
@@ -2458,7 +2477,7 @@ export default function OrdersPage() {
                 {/* Quick Actions */}
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3 font-bengali">
                   <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                    ⚡ দ্রুত কার্যক্রম
+                    {t('orders.quickActionsTitle')}
                   </h2>
 
                   <div className="space-y-2">
@@ -2467,14 +2486,14 @@ export default function OrdersPage() {
                         onClick={() => router.push(`/invoices?fromOrder=${selectedOrder.id}`)}
                         className="w-full justify-start bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs h-10 rounded-xl border border-emerald-200/80"
                       >
-                        ✓ অর্ডার অনুমোদন / চালান তৈরি করুন
+                        {t('orders.approveCreateInvoiceBtn')}
                       </Button>
                     )}
                     <Button 
                       onClick={() => setIsPrintMemoOpen(true)}
                       className="w-full justify-start bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-xs h-10 rounded-xl border border-purple-200/80"
                     >
-                      🖨️ অর্ডার ক্যাশ মেমো প্রিন্ট করুন
+                      {t('orders.printCashMemoBtn')}
                     </Button>
                     <Button 
                       onClick={() => {
@@ -2484,13 +2503,13 @@ export default function OrdersPage() {
                       }}
                       className="w-full justify-start bg-cyan-50 hover:bg-cyan-100 text-cyan-800 font-bold text-xs h-10 rounded-xl border border-cyan-200/80"
                     >
-                      ✏️ অর্ডার এডিট করুন
+                      {t('orders.editOrderBtn')}
                     </Button>
                     <Button 
                       onClick={() => handleDeleteOrder(selectedOrder.id)}
                       className="w-full justify-start bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-xs h-10 rounded-xl border border-rose-200/80"
                     >
-                      ✕ অর্ডার বাতিল করুন
+                      {t('orders.cancelOrderActionBtn')}
                     </Button>
                   </div>
                 </div>
@@ -2498,39 +2517,39 @@ export default function OrdersPage() {
                 {/* Summary Stats */}
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3 font-bengali">
                   <h2 className="text-sm font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-2">
-                    📊 অর্ডার সংক্ষিপ্ত বিবরণ
+                    {t('orders.orderSummaryOverviewTitle')}
                   </h2>
 
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between py-1 border-b border-slate-100">
-                      <span className="text-slate-500">মোট আইটেম</span>
-                      <span className="font-bold text-slate-900">{toBengaliDigits(selectedOrder.items?.length || 0)}</span>
+                      <span className="text-slate-500">{t('orders.totalItemsLabel')}</span>
+                      <span className="font-bold text-slate-900">{formatDigits(selectedOrder.items?.length || 0)}</span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-slate-100">
-                      <span className="text-slate-500">মোট পরিমাণ (আইটেমস)</span>
-                      <span className="font-bold text-slate-900">{toBengaliDigits(selectedOrder.items?.reduce((a, b) => a + b.quantity, 0) || 0)}</span>
+                      <span className="text-slate-500">{t('orders.totalQtyItemsLabel')}</span>
+                      <span className="font-bold text-slate-900">{formatDigits(selectedOrder.items?.reduce((a, b) => a + b.quantity, 0) || 0)}</span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-slate-100">
-                      <span className="text-slate-500">মোট সিমেন্ট (ব্যাগ)</span>
+                      <span className="text-slate-500">{t('orders.totalCementBagsLabel')}</span>
                       <span className="font-bold text-slate-900">
-                        {toBengaliDigits(selectedOrder.items?.filter(i => i.unit?.includes('বস্তা') || i.name?.includes('সিমেন্ট')).reduce((a, b) => a + b.quantity, 0))} বস্তা
+                        {formatDigits(selectedOrder.items?.filter(i => i.unit?.includes('বস্তা') || i.name?.includes('সিমেন্ট')).reduce((a, b) => a + b.quantity, 0))} {td('বস্তা')}
                       </span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-slate-100">
-                      <span className="text-slate-500">মোট রড (কেজি)</span>
+                      <span className="text-slate-500">{t('orders.totalRodKgLabel')}</span>
                       <span className="font-bold text-slate-900">
-                        {toBengaliDigits(selectedOrder.items?.filter(i => i.unit?.includes('কেজি') || i.name?.includes('রড')).reduce((a, b) => a + b.quantity, 0))} কেজি
+                        {formatDigits(selectedOrder.items?.filter(i => i.unit?.includes('কেজি') || i.name?.includes('রড')).reduce((a, b) => a + b.quantity, 0))} {td('কেজি')}
                       </span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-slate-100">
-                      <span className="text-slate-500">চালান স্ট্যাটাস</span>
+                      <span className="text-slate-500">{t('orders.colInvoiceStatus')}</span>
                       <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full", selectedOrder.invoiced ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800")}>
-                        {selectedOrder.invoiced ? 'চালান সম্পন্ন' : 'অপেক্ষমাণ'}
+                        {selectedOrder.invoiced ? t('orders.statInvoiced') : t('orders.statusPendingBadge')}
                       </span>
                     </div>
                     <div className="flex justify-between py-1">
-                      <span className="text-slate-500">সর্বমোট বিল</span>
-                      <span className="font-black text-emerald-600">৳ {toBengaliDigits((selectedOrder.totalAmount || 0).toLocaleString('en-IN'))}</span>
+                      <span className="text-slate-500">{t('orders.grandTotalBillLabel')}</span>
+                      <span className="font-black text-emerald-600">৳ {formatDigits((selectedOrder.totalAmount || 0).toLocaleString('en-IN'))}</span>
                     </div>
                   </div>
                 </div>
@@ -2538,26 +2557,26 @@ export default function OrdersPage() {
                 {/* Timeline Card */}
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3 font-bengali">
                   <h2 className="text-sm font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-2">
-                    🕒 অর্ডার কার্যক্রম (Timeline)
+                    {t('orders.timelineTitle')}
                   </h2>
 
                   <div className="space-y-4 text-xs pl-2 relative border-l-2 border-slate-100 ml-2">
                     <div className="relative pl-4">
                       <div className="absolute -left-[21px] top-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white" />
-                      <p className="font-bold text-slate-900">অর্ডার তৈরি হয়েছে</p>
+                      <p className="font-bold text-slate-900">{t('orders.timelineCreated')}</p>
                       <p className="text-[10px] text-slate-400 font-semibold">{formatDate(selectedOrder.createdAt)}</p>
                     </div>
 
                     <div className="relative pl-4">
                       <div className="absolute -left-[21px] top-0.5 w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white" />
-                      <p className="font-bold text-slate-900">পণ্য যোগ করা হয়েছে ({toBengaliDigits(selectedOrder.items?.length || 0)} টি আইটেম)</p>
+                      <p className="font-bold text-slate-900">{t('orders.timelineItemsAdded', { count: formatDigits(selectedOrder.items?.length || 0) })}</p>
                       <p className="text-[10px] text-slate-400 font-semibold">{formatDate(selectedOrder.createdAt)}</p>
                     </div>
 
                     <div className="relative pl-4">
                       <div className={cn("absolute -left-[21px] top-0.5 w-3.5 h-3.5 rounded-full border-2 border-white", selectedOrder.invoiced ? "bg-emerald-500" : "bg-amber-500")} />
-                      <p className="font-bold text-slate-900">{selectedOrder.invoiced ? 'চালান সম্পন্ন হয়েছে' : 'অনুমোদনের জন্য পেন্ডিং'}</p>
-                      <p className="text-[10px] text-slate-400 font-semibold">{selectedOrder.invoiced ? 'সম্পন্ন ✓' : 'অপেক্ষমাণ'}</p>
+                      <p className="font-bold text-slate-900">{selectedOrder.invoiced ? t('orders.timelineInvoiced') : t('orders.timelinePendingApproval')}</p>
+                      <p className="text-[10px] text-slate-400 font-semibold">{selectedOrder.invoiced ? t('orders.stepCompletedCheck') : t('orders.statusPendingBadge')}</p>
                     </div>
                   </div>
                 </div>
@@ -2576,16 +2595,16 @@ export default function OrdersPage() {
           <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-white flex justify-between items-center print:hidden">
             <DialogHeader>
               <DialogTitle className="text-xl font-black flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-orange-500" /> অর্ডার ক্যাশ মেমোর খসড়া ও পিন্ট
+                <Receipt className="w-5 h-5 text-orange-500" /> {t('orders.printModalTitle')}
               </DialogTitle>
-              <p className="text-slate-400 font-mono text-xs mt-0.5">অর্ডার #{selectedOrder?.id?.toUpperCase()}</p>
+              <p className="text-slate-400 font-mono text-xs mt-0.5">{t('orders.orderPrefixId', { id: selectedOrder?.id?.toUpperCase() || '' })}</p>
             </DialogHeader>
             <div className="flex gap-2">
               <Button 
                 onClick={() => printElement('printable-memo-wrapper')}
                 className="bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl px-4 h-10 shadow-md"
               >
-                <Printer className="w-4 h-4 mr-2" /> প্রিন্ট মেমো
+                <Printer className="w-4 h-4 mr-2" /> {t('orders.printMemoBtn')}
               </Button>
             </div>
           </div>
@@ -2599,10 +2618,10 @@ export default function OrdersPage() {
           )}
           <div className="p-4 bg-white border-t border-slate-200 flex justify-between items-center print:hidden">
             <div className="text-xs text-slate-500 font-bold">
-              * এটি বিক্রয় অর্ডারের ক্যাশ মেমো কপি।
+              {t('orders.printModalFooterNote')}
             </div>
             <Button variant="outline" onClick={() => setIsPrintMemoOpen(false)} className="rounded-xl font-bold text-slate-600 border-slate-200">
-              বন্ধ করুন
+              {t('orders.closeBtn')}
             </Button>
           </div>
         </DialogContent>
@@ -2630,7 +2649,7 @@ export default function OrdersPage() {
                       }}
                       className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-orange-50 hover:text-orange-600 rounded-xl transition-colors cursor-pointer"
                     >
-                      <Pencil className="w-3.5 h-3.5" /> এডিট করুন
+                      <Pencil className="w-3.5 h-3.5" /> {t('orders.editBtn')}
                     </button>
                   )}
 
@@ -2643,7 +2662,7 @@ export default function OrdersPage() {
                       }}
                       className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
                     >
-                      <ArrowRight className="w-3.5 h-3.5" /> চালান তৈরি করুন
+                      <ArrowRight className="w-3.5 h-3.5" /> {t('orders.createInvoiceBtn')}
                     </button>
                   )}
 
@@ -2656,7 +2675,7 @@ export default function OrdersPage() {
                       }}
                       className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" /> ডিলেট করুন
+                      <Trash2 className="w-3.5 h-3.5" /> {t('orders.deleteBtn')}
                     </button>
                   )}
                 </div>

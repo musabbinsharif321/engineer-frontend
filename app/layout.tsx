@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { cn } from '@/lib/utils';
 import { AuthProvider } from '@/lib/authContext';
 import { ShopSettingsProvider } from '@/lib/shopSettingsContext';
+import { LanguageProvider } from '@/lib/languageContext';
 import { BanglaInputProvider } from '@/components/BanglaInputProvider';
 import { PwaManager } from '@/components/PwaManager';
 import { NumberInputWheelDisable } from '@/components/NumberInputWheelDisable';
@@ -60,14 +61,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TopProgressBar />
         <AuthProvider>
           <ShopSettingsProvider>
-            <BanglaInputProvider>
-              <PersistentShellProvider>
-                {children}
-              </PersistentShellProvider>
-              <NumberInputWheelDisable />
-              <PwaManager />
-              <Toaster position="top-center" richColors />
-            </BanglaInputProvider>
+            <LanguageProvider>
+              <BanglaInputProvider>
+                <PersistentShellProvider>
+                  {children}
+                </PersistentShellProvider>
+                <NumberInputWheelDisable />
+                <PwaManager />
+                <Toaster position="top-center" richColors />
+              </BanglaInputProvider>
+            </LanguageProvider>
           </ShopSettingsProvider>
         </AuthProvider>
       </body>

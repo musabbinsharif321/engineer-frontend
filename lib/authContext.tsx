@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { toast } from 'sonner';
 import { api, AuthUserData } from '@/lib/api';
+import { getStoredLanguage, translate } from '@/lib/i18n';
 
 export type UserRole = 'developer' | 'admin' | 'manager' | 'staff' | 'customer' | 'engineer';
 
@@ -77,8 +78,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isImpersonating, setIsImpersonating] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [loaderLang, setLoaderLang] = useState<'bn' | 'en'>('bn');
   const router = useRouter();
   const pathname = usePathname();
+
+  useEffect(() => {
+    setLoaderLang(getStoredLanguage());
+  }, []);
 
   const clearStoredAuth = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -219,7 +225,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setIsImpersonating(false);
           clearStoredAuth();
           clearShopScopedCaches();
-          toast.info('দীর্ঘ সময় কোনো কাজ না করায় নিরাপত্তার স্বার্থে অটো-লগআউট করা হয়েছে। অনুগ্রহ করে আবার লগইন করুন।');
+          toast.info(translate(getStoredLanguage(), 'auth.autoLogoutInactivity'));
           router.replace('/login');
         }
       } catch {}
@@ -412,8 +418,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             </div>
             <div className="flex items-center gap-2.5">
               <div className="w-4 h-4 border-2 border-[#b88e2d] border-t-transparent rounded-full animate-spin"></div>
-              <span className="text-sm font-semibold text-[#6b583e] font-bengali">
-                লোড হচ্ছে...
+              <span className={`text-sm font-semibold text-[#6b583e] ${loaderLang === 'en' ? 'font-sans' : 'font-bengali'}`}>
+                {translate(loaderLang, 'common.loading')}
               </span>
             </div>
           </div>

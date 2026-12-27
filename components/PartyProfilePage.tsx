@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
@@ -37,11 +37,14 @@ import { printElement } from '@/lib/printUtils';
 import { useAuth } from '@/lib/authContext';
 import { PartyLedgerPrintMemo } from '@/components/PartyLedgerPrintMemo';
 import { DataImportModal } from '@/components/DataImportModal';
-import { cleanLegacyBengaliText, toEnglishDigits } from '@/lib/bengaliUtils';
+import { cleanLegacyBengaliText, toEnglishDigits, formatDigits as formatLocaleDigits } from '@/lib/bengaliUtils';
 import { computeSiteAdvanceAdjustments } from '@/lib/ledgerUtils';
 import { buildLedgerWhatsAppMessage, openWhatsAppChat } from '@/lib/whatsappUtils';
 import { sharePdfToWhatsApp } from '@/lib/pdfUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useLanguage } from '@/lib/languageContext';
+import { translate, translateDomainValue, type AppLanguage } from '@/lib/i18n';
+import { getBdLocationLabel } from '@/lib/bangladeshData';
 
 export const toBnDigits = (val: string | number | undefined | null): string => {
   if (val === undefined || val === null || val === '') return '';
@@ -176,8 +179,12 @@ export function generateLedgerEntries(
   transactions: TransactionDoc[],
   isCustomer: boolean,
   isEngineer: boolean = false,
-  categoryFilter: 'all' | 'rod' | 'cement' = 'all'
+  categoryFilter: 'all' | 'rod' | 'cement' = 'all',
+  lang: AppLanguage = 'bn'
 ): LedgerEntry[] {
+  const tr = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
+    translate(lang, key, params);
+  const fmtDig = (val: string | number | undefined | null) => formatLocaleDigits(val, lang);
   const entries: LedgerEntry[] = [];
   let cumulativeBalance = 0;
 
@@ -191,8 +198,8 @@ export function generateLedgerEntries(
       refNo: 'OP-BAL',
       type: 'ADJUSTMENT',
       description: opBal < 0 
-        ? (isEngineer ? 'প্রারম্ভিক অগ্রিম কমিশন (Opening Advance)' : 'প্রারম্ভিক অগ্রিম জমা (Opening Advance)')
-        : (isEngineer ? 'পূর্বের প্রারম্ভিক কমিশন পাওনা (Opening Balance)' : 'পূর্বের প্রারম্ভিক বকেয়া (Opening Balance)'),
+        ? (isEngineer ? tr('partyProfile.opAdvEngineer') : tr('partyProfile.opAdvParty'))
+        : (isEngineer ? tr('partyProfile.opDueEngineer') : tr('partyProfile.opDueParty')),
       invoiceNo: '—',
       debit: opBal > 0 ? opBal : 0,
       credit: opBal < 0 ? Math.abs(opBal) : 0,
@@ -250,9 +257,12 @@ export function generateLedgerEntries(
           cumulativeBalance += effectiveComm;
           const invNo = tx.invoiceNo || tx.orderId || `INV-${tx.id.slice(0, 5).toUpperCase()}`;
 
-          let desc = `বিক্রয় চালান কমিশন (চালান: #${invNo} | কাস্টমার: ${tx.customerName || 'খুচরা গ্রাহক'}`;
-          if (rodKg > 0) desc += ` | রড: ${toBnDigits(rodKg)} কেজি @ ৳${toBnDigits(rodRate)}`;
-          if (cemBags > 0) desc += ` | সিমেন্ট: ${toBnDigits(cemBags)} বস্তা @ ৳${toBnDigits(cemRate)}`;
+          let desc = tr('partyProfile.engCommSaleDesc', {
+            invNo,
+            customer: tx.customerName || tr('partyProfile.retailCustomerFallback'),
+          });
+          if (rodKg > 0) desc += tr('partyProfile.engCommRodPart', { qty: fmtDig(rodKg), rate: fmtDig(rodRate) });
+          if (cemBags > 0) desc += tr('partyProfile.engCommCementPart', { qty: fmtDig(cemBags), rate: fmtDig(cemRate) });
           desc += `)`;
 
           entries.push({
@@ -275,12 +285,15 @@ export function generateLedgerEntries(
         cumulativeBalance -= creditVal;
         const payNo = tx.invoiceNo || `PAY-2026-${tx.id.slice(0, 5).toUpperCase()}`;
 
-        let pMethodLabel = 'নগদ';
-        if (tx.paymentMethod === 'bank') pMethodLabel = 'ব্যাংক ট্রান্সফার';
+        let pMethodLabel = tr('partyProfile.methodCash');
+        if (tx.paymentMethod === 'bank') pMethodLabel = tr('partyProfile.methodBankTransfer');
         else if (tx.paymentMethod === 'cheque' || tx.chequeNo) {
-          pMethodLabel = `চেক (${tx.bankName ? tx.bankName + ' - ' : ''}নম্বর: ${tx.chequeNo || '—'})`;
+          pMethodLabel = tr('partyProfile.methodCheque', {
+            bank: tx.bankName ? `${tx.bankName} - ` : '',
+            no: tx.chequeNo || '—',
+          });
         } else if (tx.paymentMethod === 'bkash' || tx.paymentMethod === 'mobile') {
-          pMethodLabel = 'মোবাইল ব্যাংকিং';
+          pMethodLabel = tr('partyProfile.methodMobileBanking');
         }
 
         entries.push({
@@ -288,7 +301,10 @@ export function generateLedgerEntries(
           date: txDate,
           refNo: payNo,
           type: 'PAYMENT',
-          description: `কমিশন প্রদান / পরিশোধ [পদ্ধতি: ${pMethodLabel}]${userNote ? ` - ${userNote}` : ''}`,
+          description: tr('partyProfile.engCommPayDesc', {
+            method: pMethodLabel,
+            note: userNote ? ` - ${userNote}` : '',
+          }),
           invoiceNo: '—',
           debit: 0,
           credit: creditVal,
@@ -312,17 +328,24 @@ export function generateLedgerEntries(
         const rcvPrefix = isCustomer ? 'RCV-2026-' : 'PAY-2026-';
         const rcvNo = tx.invoiceNo || `${rcvPrefix}${tx.id.slice(0, 5).toUpperCase()}`;
 
-        let pMethodLabel = 'নগদ';
-        if (tx.paymentMethod === 'bank') pMethodLabel = 'ব্যাংক ট্রান্সফার';
+        let pMethodLabel = tr('partyProfile.methodCash');
+        if (tx.paymentMethod === 'bank') pMethodLabel = tr('partyProfile.methodBankTransfer');
         else if (tx.paymentMethod === 'cheque' || tx.chequeNo) {
-          pMethodLabel = `চেক (${tx.bankName ? tx.bankName + ' - ' : ''}নম্বর: ${tx.chequeNo || '—'})`;
+          pMethodLabel = tr('partyProfile.methodCheque', {
+            bank: tx.bankName ? `${tx.bankName} - ` : '',
+            no: tx.chequeNo || '—',
+          });
         } else if (tx.paymentMethod === 'bkash' || tx.paymentMethod === 'mobile') {
-          pMethodLabel = 'মোবাইল ব্যাংকিং';
+          pMethodLabel = tr('partyProfile.methodMobileBanking');
+        } else if (tx.paymentMethod && tx.paymentMethod !== 'cash') {
+          pMethodLabel = translateDomainValue(tx.paymentMethod, lang);
         }
 
+        const discountPart = discountVal > 0 ? tr('partyProfile.discountTag', { amount: fmtDig(discountVal) }) : '';
+        const notePart = userNote ? ` - ${userNote}` : '';
         const payDesc = isCustomer 
-          ? `টাকা প্রাপ্তি / পেমেন্ট জমা [পদ্ধতি: ${pMethodLabel}]${discountVal > 0 ? ` (ছাড়: ৳${toBnDigits(discountVal)})` : ''}${userNote ? ` - ${userNote}` : ''}`
-          : `পেমেন্ট পরিশোধ [পদ্ধতি: ${pMethodLabel}]${discountVal > 0 ? ` (ছাড়: ৳${toBnDigits(discountVal)})` : ''}${userNote ? ` - ${userNote}` : ''}`;
+          ? tr('partyProfile.payInDesc', { method: pMethodLabel, discount: discountPart, note: notePart })
+          : tr('partyProfile.payOutDesc', { method: pMethodLabel, discount: discountPart, note: notePart });
 
         entries.push({
           id: `${tx.id}-payment`,
@@ -344,15 +367,21 @@ export function generateLedgerEntries(
         cumulativeBalance += loanAmount;
         const loanNo = tx.invoiceNo || `LOAN-${tx.id.slice(0, 5).toUpperCase()}`;
 
-        let pMethodLabel = 'নগদ';
-        if (tx.paymentMethod === 'bank') pMethodLabel = 'ব্যাংক জমা';
+        let pMethodLabel = tr('partyProfile.methodCash');
+        if (tx.paymentMethod === 'bank') pMethodLabel = tr('partyProfile.methodBankDeposit');
         else if (tx.paymentMethod === 'cheque' || tx.chequeNo) {
-          pMethodLabel = `চেক (${tx.bankName ? tx.bankName + ' - ' : ''}নম্বর: ${tx.chequeNo || '—'})`;
+          pMethodLabel = tr('partyProfile.methodCheque', {
+            bank: tx.bankName ? `${tx.bankName} - ` : '',
+            no: tx.chequeNo || '—',
+          });
         } else if (tx.paymentMethod === 'bkash' || tx.paymentMethod === 'mobile') {
-          pMethodLabel = 'মোবাইল ব্যাংকিং';
+          pMethodLabel = tr('partyProfile.methodMobileBanking');
         }
 
-        const loanDesc = `লোন গ্রহণ / ঋণ গ্রহণ [পদ্ধতি: ${pMethodLabel}]${userNote ? ` - ${userNote}` : ''}`;
+        const loanDesc = tr('partyProfile.loanInDesc', {
+          method: pMethodLabel,
+          note: userNote ? ` - ${userNote}` : '',
+        });
 
         entries.push({
           id: `${tx.id}-loan`,
@@ -386,22 +415,23 @@ export function generateLedgerEntries(
           if (rawRetItems.length > 0 && relevantRetItems.length === 0) return;
         }
 
+        const retPrefixLabel = isCustomer ? tr('partyProfile.returnSalePrefix') : tr('partyProfile.returnPurchasePrefix');
         let returnDesc = '';
         if (relevantRetItems.length > 0) {
           const itemSummary = relevantRetItems.map((it: any) => {
-            const name = cleanLegacyBengaliText(it.product_name || it.name || 'পণ্য');
-            const qty = toBnDigits(it.quantity || 1);
-            const unit = it.unit || 'টি';
-            const price = it.price ? `@ ৳${toBnDigits(Number(it.price).toLocaleString('en-IN'))}` : '';
+            const name = cleanLegacyBengaliText(it.product_name || it.name || tr('partyProfile.itemFallback'));
+            const qty = fmtDig(it.quantity || 1);
+            const unit = it.unit ? translateDomainValue(it.unit, lang) : tr('partyProfile.unitFallback');
+            const price = it.price ? `@ ৳${fmtDig(Number(it.price).toLocaleString('en-IN'))}` : '';
             return `${name} (${qty} ${unit} ${price})`.trim();
           }).join(', ');
-          returnDesc = `${isCustomer ? 'পণ্য ফেরত (বিক্রয় ফেরত)' : 'পণ্য ফেরত (ক্রয় ফেরত)'}: ${itemSummary}`;
+          returnDesc = `${retPrefixLabel}: ${itemSummary}`;
           if (tx.note && !tx.note.includes('পণ্য ফেরত ও বকেয়া এডজাস্ট') && tx.note !== 'পণ্য ফেরত' && tx.note !== 'খুচরা বকেয়া মওকুফ') {
-            returnDesc += ` [বিবরণ: ${tx.note}]`;
+            returnDesc += tr('partyProfile.returnDetailsBracket', { note: tx.note });
           }
         } else {
           if (categoryFilter !== 'all') return;
-          returnDesc = `${isCustomer ? 'পণ্য ফেরত (বিক্রয় ফেরত)' : 'পণ্য ফেরত (ক্রয় ফেরত)'} (${tx.note || 'পণ্য ফেরত জমা'})`;
+          returnDesc = `${retPrefixLabel} (${tx.note || tr('partyProfile.returnDefaultNote')})`;
         }
 
         entries.push({
@@ -421,16 +451,18 @@ export function generateLedgerEntries(
 
         if (refundPaid > 0) {
           cumulativeBalance += refundPaid;
-          let retPayMethod = 'নগদ';
-          if (tx.paymentMethod === 'bank') retPayMethod = 'ব্যাংক';
-          else if (tx.paymentMethod === 'mobile_banking' || tx.paymentMethod === 'mobile' || tx.paymentMethod === 'bkash') retPayMethod = 'মোবাইল ব্যাংকিং';
+          let retPayMethod = tr('partyProfile.methodCash');
+          if (tx.paymentMethod === 'bank') retPayMethod = tr('partyProfile.methodBankShort');
+          else if (tx.paymentMethod === 'mobile_banking' || tx.paymentMethod === 'mobile' || tx.paymentMethod === 'bkash') retPayMethod = tr('partyProfile.methodMobileBanking');
 
           entries.push({
             id: `${tx.id}-refund`,
             date: txDate,
             refNo: `${retNo}-PAY`,
             type: 'PAYMENT',
-            description: `${isCustomer ? 'নগদ ক্যাশ ফেরত প্রদান' : 'ফেরত প্রাপ্তি ক্যাশ গ্রহণ'} (চালান #${retNo})`,
+            description: isCustomer
+              ? tr('partyProfile.refundCustomerDesc', { retNo })
+              : tr('partyProfile.refundSupplierDesc', { retNo }),
             invoiceNo: retNo,
             debit: refundPaid,
             credit: 0,
@@ -477,16 +509,16 @@ export function generateLedgerEntries(
 
         let itemDesc = relevantItems.length > 0
           ? relevantItems.map((it: any) => {
-              const name = cleanLegacyBengaliText(it.product_name || it.name || 'পণ্য');
-              const qty = toBnDigits(it.quantity || 1);
-              const unit = it.unit || 'টি';
-              const price = it.price ? `@ ৳${toBnDigits(Number(it.price).toLocaleString('en-IN'))}` : '';
+              const name = cleanLegacyBengaliText(it.product_name || it.name || tr('partyProfile.itemFallback'));
+              const qty = fmtDig(it.quantity || 1);
+              const unit = it.unit ? translateDomainValue(it.unit, lang) : tr('partyProfile.unitFallback');
+              const price = it.price ? `@ ৳${fmtDig(Number(it.price).toLocaleString('en-IN'))}` : '';
               return `${name} (${qty} ${unit} ${price})`.trim();
             }).join(', ')
-          : (isCustomer ? 'পণ্য বিক্রয় (চালান)' : 'পণ্য ক্রয় (চালান)');
+          : (isCustomer ? tr('partyProfile.saleDefaultDesc') : tr('partyProfile.purchaseDefaultDesc'));
 
         if (invDiscount > 0 && categoryFilter === 'all') {
-          itemDesc += ` [ছাড়: ৳${toBnDigits(invDiscount.toLocaleString('en-IN'))}]`;
+          itemDesc += tr('partyProfile.discountBracketTag', { amount: fmtDig(invDiscount.toLocaleString('en-IN')) });
         }
 
         const shipCost = Number(meta.shippingCost || (tx as any).shippingCost || (tx as any).shipping_cost || (tx as any).transportCost || 0);
@@ -525,7 +557,7 @@ export function generateLedgerEntries(
               date: txDate,
               refNo: invNo,
               type: 'PURCHASE',
-              description: `গাড়ি ভাড়া / পরিবহন খরচ (সাপ্লায়ার বহন করবে) [চালান: #${invNo}]`,
+              description: tr('partyProfile.supplierShippingDesc', { invNo }),
               invoiceNo: invNo,
               debit: shipCost,
               credit: 0,
@@ -544,7 +576,7 @@ export function generateLedgerEntries(
               date: txDate,
               refNo: invNo,
               type: 'PURCHASE',
-              description: `আনলোডিং / লেবার খরচ (সাপ্লায়ার বহন করবে) [চালান: #${invNo}]`,
+              description: tr('partyProfile.supplierLaborDesc', { invNo }),
               invoiceNo: invNo,
               debit: labCost,
               credit: 0,
@@ -601,17 +633,20 @@ export function generateLedgerEntries(
           const rcvPrefix = isCustomer ? 'RCV-2026-' : 'PAY-2026-';
           const rcvNo = `${rcvPrefix}${tx.id.slice(0, 5).toUpperCase()}`;
 
-          let pMethodLabel = 'নগদ';
-          if (tx.paymentMethod === 'bank') pMethodLabel = 'ব্যাংক ট্রান্সফার';
+          let pMethodLabel = tr('partyProfile.methodCash');
+          if (tx.paymentMethod === 'bank') pMethodLabel = tr('partyProfile.methodBankTransfer');
           else if (tx.paymentMethod === 'cheque' || tx.chequeNo) {
-            pMethodLabel = `চেক (${tx.bankName ? tx.bankName + ' - ' : ''}নম্বর: ${tx.chequeNo || '—'})`;
+            pMethodLabel = tr('partyProfile.methodCheque', {
+              bank: tx.bankName ? `${tx.bankName} - ` : '',
+              no: tx.chequeNo || '—',
+            });
           } else if (tx.paymentMethod === 'bkash' || tx.paymentMethod === 'mobile') {
-            pMethodLabel = 'বিকাশ / মোবাইল ব্যাংকিং';
+            pMethodLabel = tr('partyProfile.methodBkashMobile');
           }
 
           const payDesc = isCustomer 
-            ? `টাকা প্রাপ্তি / পেমেন্ট জমা [পদ্ধতি: ${pMethodLabel}] (চালান: ${invNo})`
-            : `পেমেন্ট পরিশোধ [পদ্ধতি: ${pMethodLabel}] (চালান: ${invNo})`;
+            ? tr('partyProfile.salePayInDesc', { method: pMethodLabel, invNo })
+            : tr('partyProfile.purchasePayOutDesc', { method: pMethodLabel, invNo });
 
           entries.push({
             id: `${tx.id}-credit`,
@@ -639,9 +674,15 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
   const router = useRouter();
   const { canCreateInvoice } = useAuth();
   const { shopName } = useShopSettings();
+  const { lang, t, td, formatDigits } = useLanguage();
   const isCustomer = type === 'customer';
   const isSupplier = type === 'supplier';
   const isEngineer = type === 'engineer';
+
+  const [salesStatusFilter, setSalesStatusFilter] = useState<'all' | 'paid' | 'due' | 'partial'>('all');
+  const [salesPerPage, setSalesPerPage] = useState<string>('10');
+  const [paymentsMethodFilter, setPaymentsMethodFilter] = useState<string>('all');
+  const [paymentsPerPage, setPaymentsPerPage] = useState<string>('10');
 
   const [party, setParty] = useState<PartyProfile | null>(null);
   const [transactions, setTransactions] = useState<TransactionDoc[]>([]);
@@ -683,7 +724,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
   // Waive / Write-off state
   const [isWaiveOpen, setIsWaiveOpen] = useState(false);
   const [waiveAmount, setWaiveAmount] = useState(0);
-  const [waiveReason, setWaiveReason] = useState('খুচরা বকেয়া মওকুফ');
+  const [waiveReason, setWaiveReason] = useState('');
   const [waivePassword, setWaivePassword] = useState('');
   const [showWaivePassword, setShowWaivePassword] = useState(false);
   const [isWaiving, setIsWaiving] = useState(false);
@@ -697,12 +738,12 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
 
   const handleConfirmWaive = async () => {
     if (!party || waiveAmount <= 0) {
-      toast.error('মওকুফের পরিমাণ সঠিক নয়');
+      toast.error(t('dues.toastInvalidWaiveAmount'));
       return;
     }
     const currentPin = getWaivePin();
     if (!waivePassword.trim() || toEnglishDigits(waivePassword).trim() !== currentPin) {
-      toast.error('ভুল পাসওয়ার্ড! সঠিক মওকুফ সিকিউরিটি পাসওয়ার্ড প্রদান করুন');
+      toast.error(t('dues.toastWrongWaivePin'));
       return;
     }
     try {
@@ -710,6 +751,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
       // Clean precision: if user waives close to full totalDue, waive exact remaining due
       const finalWaiveAmount = Math.abs(totalDue - waiveAmount) < 0.5 ? totalDue : waiveAmount;
 
+      const effectiveReason = waiveReason.trim() || t('dues.defaultWaiveReason');
       const metaJson = JSON.stringify({
         partyId: party.id,
         partyName: party.name,
@@ -720,7 +762,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
         discountAmount: finalWaiveAmount,
         previousBalance: totalDue,
         isWaiveOff: true,
-        userNote: waiveReason || 'খুচরা বকেয়া মওকুফ'
+        userNote: effectiveReason
       });
 
       const payload: any = {
@@ -735,16 +777,16 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
         due_amount: 0,
         payment_method: 'cash',
         status: 'completed',
-        notes: metaJson + '\n' + (waiveReason || 'বকেয়া মওকুফ')
+        notes: metaJson + '\n' + (waiveReason.trim() || t('dues.defaultWaiveNoteShort'))
       };
 
       await api.transactions.create(payload);
-      toast.success(`${party.name}-এর ৳${toBnDigits(Number(finalWaiveAmount).toFixed(2))} টাকা সফলভাবে মওকুফ করা হয়েছে`);
+      toast.success(t('dues.toastWaiveSuccess', { name: party.name, amount: formatDigits(Number(finalWaiveAmount).toFixed(2)) }));
       setIsWaiveOpen(false);
       await loadData();
     } catch (err: any) {
       console.error(err);
-      toast.error('মওকুফ করতে সমস্যা হয়েছে: ' + (err.message || 'Error'));
+      toast.error(t('dues.toastWaiveError', { error: err.message || 'Error' }));
     } finally {
       setIsWaiving(false);
     }
@@ -783,7 +825,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
         postcode: (p as any).postcode || '',
         businessName: p.business_name || p.name,
         email: p.email || '',
-        customerCode: (p as any).customer_code || `${isEngineer ? 'ইঞ্জি' : isCustomer ? 'গ্রাহক' : 'সরবরাহকারী'}-${toBnDigits(String(p.id).padStart(6, '0'))}`,
+        customerCode: (p as any).customer_code || `${isEngineer ? 'ENG' : isCustomer ? 'CUST' : 'SUP'}-${String(p.id).padStart(6, '0')}`,
         supplierCode: (p as any).supplier_code || `SUP-${String(p.id).padStart(6, '0')}`,
         creditLimit: Number(p.credit_limit || 0),
         creditDays: p.credit_days || 30,
@@ -791,7 +833,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
         discountPercent: Number(p.discount_percent || 0),
         rodCommissionRate,
         cementCommissionRate,
-        idType: (p as any).id_type || (isEngineer ? 'IEB মেম্বারশিপ' : isCustomer ? 'NID' : 'TIN'),
+        idType: (p as any).id_type || (isEngineer ? 'IEB' : isCustomer ? 'NID' : 'TIN'),
         nid: (p as any).nid || '',
         tinNumber: (p as any).tin_number || '',
         referencePerson: (p as any).reference_person || '',
@@ -800,7 +842,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
         customerType: p.customer_type || (isEngineer ? 'সিভিল ইঞ্জিনিয়ার' : 'খুচরা গ্রাহক'),
         supplyType: p.supply_type || '',
         note: cleanNote,
-        createdBy: (p as any).created_by || 'এডমিন ইউজার',
+        createdBy: (p as any).created_by || '',
         createdAt: (p as any).created_at || '',
         updatedAt: (p as any).updated_at || '',
         totalDue: Number(p.total_due || 0),
@@ -843,7 +885,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
         }
 
         const custName = isEngineer 
-          ? ((t as any).party_name || (t as any).customer_name || meta.customerName || (t.party ? `গ্রাহক #${t.party}` : 'খুচরা গ্রাহক'))
+          ? ((t as any).party_name || (t as any).customer_name || meta.customerName || (t.party ? `#${t.party}` : ''))
           : (isCustomer ? (p.name || '') : '');
         const custPhone = isEngineer 
           ? ((t as any).party_phone || (t as any).customer_phone || (t as any).phone || meta.customerPhone || '')
@@ -917,7 +959,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
   // Site creation & helper methods
   const handleCreateSite = async () => {
     if (!newSiteName.trim()) {
-      toast.error('সাইটের নাম লিখুন');
+      toast.error(t('partyProfile.toastSiteNameRequired'));
       return;
     }
     try {
@@ -929,14 +971,14 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
         contact_person: newSiteContact.trim()
       });
       setCustomerSites(prev => [created, ...prev]);
-      toast.success(`"${newSiteName}" সাইট সফলভাবে যুক্ত হয়েছে`);
+      toast.success(t('partyProfile.toastSiteAdded', { name: newSiteName }));
       setNewSiteName('');
       setNewSiteAddress('');
       setNewSiteContact('');
       setIsAddSiteOpen(false);
     } catch (e) {
       console.error(e);
-      toast.error('সাইট সংরক্ষণ করতে ব্যর্থ হয়েছে');
+      toast.error(t('partyProfile.toastSiteSaveError'));
     } finally {
       setIsSavingSite(false);
     }
@@ -960,8 +1002,8 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
   // Automatic Advance Deductions for customer sites
   const siteAdvanceAdjustments = useMemo(() => {
     if (!isCustomer || !party) return [];
-    return computeSiteAdvanceAdjustments(party, transactions);
-  }, [isCustomer, party, transactions]);
+    return computeSiteAdvanceAdjustments(party, transactions, lang);
+  }, [isCustomer, party, transactions, lang]);
 
   const selectedSiteAdjustments = useMemo(() => {
     if (selectedSite === 'all' || selectedSite === '__no_site__') return [];
@@ -987,7 +1029,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
       totalAmount: 0,
       paidAmount: adj.adjustedAmount,
       dueAmount: 0,
-      paymentMethod: 'অগ্রিম সমন্বয়',
+      paymentMethod: t('partyProfile.methodAdvanceAdj'),
       note: adj.description,
       notes: adj.description,
       status: 'completed',
@@ -999,7 +1041,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
     return [...directSiteTx, ...adjustmentTx].sort((a, b) => {
       return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
     });
-  }, [transactions, selectedSite, selectedSiteAdjustments, party]);
+  }, [transactions, selectedSite, selectedSiteAdjustments, party, t]);
 
   const siteTotalBill = useMemo(() => {
     return siteTransactions.filter(t => t.transactionType === 'sale' || !t.transactionType).reduce((sum, t) => sum + (t.totalAmount || 0), 0);
@@ -1093,8 +1135,8 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
     try {
       const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal;
       if (isNaN(d.getTime())) return String(dateVal);
-      const raw = format(d, pattern, { locale: bn });
-      return toBnDigits(raw);
+      const raw = format(d, pattern, { locale: lang === 'en' ? enUS : bn });
+      return formatDigits(raw);
     } catch {
       return '—';
     }
@@ -1106,15 +1148,15 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
   const handleResendPortalCredentials = async () => {
     if (!party || isSendingPortalCreds) return;
     if (!party.email || !party.email.includes('@')) {
-      toast.error('এই প্রোফাইলে জিমেইল (Email) যুক্ত নেই। আগে এডিট করে জিমেইল যোগ করুন।');
+      toast.error(t('partyProfile.toastNoEmailForPortal'));
       return;
     }
     try {
       setIsSendingPortalCreds(true);
       const res = await api.parties.resendPortalCredentials(party.id);
-      toast.success(res.detail || `${party.email}-এ পোর্টাল পাসওয়ার্ড পাঠানো হয়েছে।`);
+      toast.success(res.detail || t('partyProfile.toastPortalCredsSent', { email: party.email }));
     } catch (err: any) {
-      toast.error(err?.message || 'পোর্টাল পাসওয়ার্ড পাঠানো যায়নি।');
+      toast.error(err?.message || t('partyProfile.toastPortalCredsError'));
     } finally {
       setIsSendingPortalCreds(false);
     }
@@ -1127,7 +1169,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
   const handleSendLedgerWhatsApp = async () => {
     if (!party || isSendingWaPdf) return;
     if (!party.phone) {
-      toast.error('এই গ্রাহকের সঠিক মোবাইল নম্বর সেভ করা নেই।');
+      toast.error(t('partyProfile.toastNoValidPhone'));
       return;
     }
 
@@ -1135,7 +1177,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
       selectedSite === 'all'
         ? undefined
         : selectedSite === '__no_site__'
-          ? 'সাধারণ খাতা (সাইট ছাড়া)'
+          ? t('partyProfile.generalLedgerNoSite')
           : selectedSite;
 
     const summaryText = buildLedgerWhatsAppMessage({
@@ -1158,7 +1200,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
 
     try {
       setIsSendingWaPdf(true);
-      toast.info('লেজার PDF তৈরি হচ্ছে...', { id: 'wa-pdf-toast' });
+      toast.info(t('partyProfile.toastGeneratingLedgerPdf'), { id: 'wa-pdf-toast' });
       const safeName = `${(party.businessName || party.name || 'Customer').replace(/[\\/:*?"<>|]/g, '_')}_Ledger.pdf`;
       const result = await sharePdfToWhatsApp({
         elementId: 'printable-memo-wrapper',
@@ -1168,12 +1210,12 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
       });
 
       if (result === 'shared') {
-        toast.success('লেজার PDF শেয়ার করা হয়েছে!', { id: 'wa-pdf-toast' });
+        toast.success(t('partyProfile.toastLedgerPdfShared'), { id: 'wa-pdf-toast' });
       } else if (result === 'downloaded_and_opened') {
-        toast.success('লেজার PDF ডাউনলোড হয়েছে! WhatsApp-এ ফাইলটি ড্র্যাগ/অ্যাটাচ করে পাঠিয়ে দিন।', { id: 'wa-pdf-toast', duration: 5000 });
+        toast.success(t('partyProfile.toastLedgerPdfDownloaded'), { id: 'wa-pdf-toast', duration: 5000 });
       } else {
         openWhatsAppChat(party.phone, summaryText);
-        toast.info('WhatsApp মেসেজ ওপেন করা হয়েছে।', { id: 'wa-pdf-toast' });
+        toast.info(t('partyProfile.toastWhatsAppOpened'), { id: 'wa-pdf-toast' });
       }
     } finally {
       setIsSendingWaPdf(false);
@@ -1182,7 +1224,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
 
   // Generate Chronological Ledger Entries
   const ledgerParty = (selectedSite !== 'all' && selectedSite !== '__no_site__') ? { ...party!, openingBalance: 0 } : party;
-  const ledgerEntries = generateLedgerEntries(ledgerParty, siteTransactions, isCustomer, isEngineer, categoryFilter);
+  const ledgerEntries = generateLedgerEntries(ledgerParty, siteTransactions, isCustomer, isEngineer, categoryFilter, lang);
 
   const rawClosingBalance = ledgerEntries.length > 0
     ? ledgerEntries[ledgerEntries.length - 1].runningBalance
@@ -1196,25 +1238,25 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
 
   const handleDownloadCSV = () => {
     if (!party) return;
-    let csvContent = "\uFEFFতারিখ,রেফারেন্স/আইডি,ধরণ,বিবরণ,চালান নং,ডেবিট/বিল (৳),ক্রেডিট/জমা (৳),অবশিষ্ট জের (৳),পেমেন্ট পদ্ধতি\n";
+    let csvContent = `\uFEFF${t('partyProfile.csvHeader')}\n`;
     ledgerEntries.forEach(entry => {
       const dStr = format(entry.date, 'yyyy-MM-dd HH:mm');
-      const typeStr = entry.type === 'SALE' || entry.type === 'PURCHASE' ? 'চালান' : 'রশিদ';
+      const typeStr = entry.type === 'SALE' || entry.type === 'PURCHASE' ? t('partyProfile.csvTypeInvoice') : t('partyProfile.csvTypeReceipt');
       const desc = `"${entry.description.replace(/"/g, '""')}"`;
       csvContent += `${dStr},${entry.refNo},${typeStr},${desc},${entry.invoiceNo || '—'},${entry.debit},${entry.credit},${entry.runningBalance},${entry.paymentMethod || '—'}\n`;
     });
     
-    csvContent += `\n,,সর্বমোট হিসাব,,,,${totalBill},${totalPaid},${totalDue}\n`;
+    csvContent += `\n,,${t('partyProfile.csvTotalRow')},,,,${totalBill},${totalPaid},${totalDue}\n`;
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `${party.businessName || party.name}_লেজার_খতিয়ান.csv`);
+    link.setAttribute('download', `${party.businessName || party.name}_${t('partyProfile.csvFileSuffix')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success('CSV ফাইল ডাউনলোড হয়েছে');
+    toast.success(t('partyProfile.toastCsvDownloaded'));
   };
 
   const openGeneralPaymentModal = useCallback(() => {
@@ -1236,13 +1278,13 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
   }, [openGeneralPaymentModal]);
 
   const handleDeleteParty = async () => {
-    if (!confirm(isEngineer ? 'আপনি কি নিশ্চিত যে এই ইঞ্জিনিয়ারের তথ্য মুছে ফেলতে চান?' : isCustomer ? 'আপনি কি নিশ্চিত যে এই গ্রাহককে মুছে ফেলতে চান?' : 'আপনি কি নিশ্চিত যে এই সরবরাহকারীকে মুছে ফেলতে চান?')) return;
+    if (!confirm(isEngineer ? t('partyProfile.confirmDeleteEngineer') : isCustomer ? t('partyProfile.confirmDeleteCustomer') : t('partyProfile.confirmDeleteSupplier'))) return;
     try {
       await api.parties.delete(id);
-      toast.success(isEngineer ? 'ইঞ্জিনিয়ার সফলভাবে মুছে ফেলা হয়েছে' : isCustomer ? 'গ্রাহক সফলভাবে মুছে ফেলা হয়েছে' : 'সরবরাহকারী সফলভাবে মুছে ফেলা হয়েছে');
+      toast.success(isEngineer ? t('partyProfile.toastDeletedEngineer') : isCustomer ? t('partyProfile.toastDeletedCustomer') : t('partyProfile.toastDeletedSupplier'));
       router.push(isEngineer ? '/engineers' : isCustomer ? '/customers' : '/suppliers');
     } catch {
-      toast.error('তথ্য মুছতে সমস্যা হয়েছে');
+      toast.error(t('partyProfile.toastDeleteError'));
     }
   };
 
@@ -1282,9 +1324,9 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
     return (
       <Shell>
         <div className="text-center py-20 font-bengali">
-          <p className="text-slate-500 text-lg font-bold">তথ্য পাওয়া যায়নি</p>
+          <p className="text-slate-500 text-lg font-bold">{t('partyProfile.notFoundText')}</p>
           <Link href={isEngineer ? "/engineers" : isCustomer ? "/customers" : "/suppliers"}>
-            <Button className="mt-4 rounded-xl font-bold">ফিরে যান</Button>
+            <Button className="mt-4 rounded-xl font-bold">{t('partyProfile.goBackBtn')}</Button>
           </Link>
         </div>
       </Shell>
@@ -1321,12 +1363,12 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-bold text-xs shadow-2xs transition-all cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4 text-slate-500" />
-              <span>পিছনে ফিরে যান</span>
+              <span>{t('partyProfile.backNavBtn')}</span>
             </button>
 
             <div className="text-xs text-slate-400 font-medium hidden sm:block">
               <Link href={isEngineer ? "/engineers" : isCustomer ? "/customers" : "/suppliers"} className="hover:text-blue-600 transition-colors">
-                {isEngineer ? 'ইঞ্জিনিয়ার তালিকা' : isCustomer ? 'গ্রাহক তালিকা' : 'সাপ্লায়ার তালিকা'}
+                {isEngineer ? t('partyProfile.listEngineer') : isCustomer ? t('partyProfile.listCustomer') : t('partyProfile.listSupplier')}
               </Link>
               <span className="mx-1.5 text-slate-300">/</span>
               <span className="text-slate-700 font-bold">{party?.businessName || party?.name}</span>
@@ -1346,7 +1388,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               )}
             >
               <CreditCard className="w-4 h-4" />
-              <span>{isEngineer ? '+ কমিশন পেমেন্ট' : isCustomer ? '+ পেমেন্ট গ্রহণ' : '+ পেমেন্ট প্রদান'}</span>
+              <span>{isEngineer ? t('partyProfile.btnCommissionPayment') : isCustomer ? t('partyProfile.btnReceivePayment') : t('partyProfile.btnMakePayment')}</span>
             </Button>
           )}
         </div>
@@ -1377,14 +1419,14 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                         {party.businessName || party.name}
                       </h2>
                       <span className="inline-block bg-emerald-100/70 text-emerald-700 font-bold text-[10px] px-2 py-0.5 rounded-full">
-                        সক্রিয়
+                        {t('partyProfile.activeBadge')}
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 font-medium">
                       <span className="flex items-center gap-1">
                         <Phone className="w-3 h-3 text-slate-400" />
-                        {toBnDigits(party.phone)}
+                        {formatDigits(party.phone)}
                       </span>
                       {party.email && (
                         <span className="flex items-center gap-1">
@@ -1394,7 +1436,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       )}
                       <span className="flex items-center gap-1">
                         <MapPin className="w-3 h-3 text-slate-400" />
-                        {party.address || `${party.thana ? party.thana + ', ' : ''}${party.district || 'গোপালগঞ্জ'}`}
+                        {party.address || `${party.thana ? getBdLocationLabel(party.thana, lang) + ', ' : ''}${getBdLocationLabel(party.district || 'গোপালগঞ্জ', lang)}`}
                       </span>
                     </div>
                   </div>
@@ -1403,9 +1445,9 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 {/* 2. CLIENT ID */}
                 <div className="border-t lg:border-t-0 lg:border-l border-slate-200/80 px-4 lg:px-5 py-0.5 self-stretch flex flex-col justify-center gap-1">
                   <div>
-                    <span className="text-[11px] font-medium text-slate-400 block">{isEngineer ? 'ইঞ্জিনিয়ার আইডি' : isCustomer ? 'গ্রাহক আইডি' : 'সরবরাহকারী আইডি'}</span>
+                    <span className="text-[11px] font-medium text-slate-400 block">{isEngineer ? t('partyProfile.idLabelEngineer') : isCustomer ? t('partyProfile.idLabelCustomer') : t('partyProfile.idLabelSupplier')}</span>
                     <span className="text-xs font-bold text-slate-900 block mt-0.5">
-                      {party.customerCode || `${isEngineer ? 'ইঞ্জি' : isCustomer ? 'গ্রাহক' : 'সরবরাহকারী'}-${toBnDigits(String(party.id).padStart(6, '0'))}`}
+                      {formatDigits(party.customerCode || `${isEngineer ? 'ENG' : isCustomer ? 'CUST' : 'SUP'}-${String(party.id).padStart(6, '0')}`)}
                     </span>
                   </div>
                 </div>
@@ -1413,15 +1455,15 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 {/* 3. JOIN DATE & CREDIT LIMIT */}
                 <div className="border-t lg:border-t-0 lg:border-l border-slate-200/80 px-4 lg:px-5 py-0.5 self-stretch flex flex-col justify-center gap-1.5">
                   <div>
-                    <span className="text-[11px] font-medium text-slate-400 block">যোগদানের তারিখ</span>
+                    <span className="text-[11px] font-medium text-slate-400 block">{t('partyProfile.joinedDateLabel')}</span>
                     <span className="text-xs font-bold text-slate-900 block mt-0.5">
                       {party.joinedDate ? formatBnDate(party.joinedDate, 'dd MMMM yyyy') : '—'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[11px] font-medium text-slate-400 block">{isEngineer ? 'কমিশন লিমিট' : 'বাকি বা ঋণের সীমা'}</span>
+                    <span className="text-[11px] font-medium text-slate-400 block">{isEngineer ? t('partyProfile.commissionLimitLabel') : t('partyProfile.creditLimitLabel')}</span>
                     <span className="text-xs font-bold text-blue-600 block mt-0.5">
-                      ৳ {party.creditLimit ? toBnDigits(party.creditLimit.toLocaleString('en-IN', { minimumFractionDigits: 2 })) : '০.০০'}
+                      ৳ {party.creditLimit ? formatDigits(party.creditLimit.toLocaleString('en-IN', { minimumFractionDigits: 2 })) : formatDigits('0.00')}
                     </span>
                   </div>
                 </div>
@@ -1430,7 +1472,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 <div className="border-t lg:border-t-0 lg:border-l border-slate-200/80 px-4 lg:px-5 py-0.5 self-stretch flex flex-col justify-center gap-1.5">
                   <div>
                     <span className="text-[11px] font-medium text-slate-400 block">
-                      {isEngineer ? 'মোট পাওনা কমিশন' : advanceBalance > 0 ? 'মোট অগ্রিম জমা' : 'মোট বকেয়া'}
+                      {isEngineer ? t('partyProfile.totalCommissionPayable') : advanceBalance > 0 ? t('partyProfile.totalAdvanceLabel') : t('partyProfile.totalDueLabel')}
                     </span>
                     <span className={cn(
                       "text-xs font-black block mt-0.5",
@@ -1440,20 +1482,20 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     )}>
                       {isEngineer
                         ? (finalClosingBalance >= 0 
-                            ? `৳ ${toBnDigits(finalClosingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
-                            : `৳ ${toBnDigits(Math.abs(finalClosingBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 }))} (অগ্রিম পরিশোধিত)`
+                            ? `৳ ${formatDigits(finalClosingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
+                            : `৳ ${formatDigits(Math.abs(finalClosingBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 }))} ${t('partyProfile.advancePaidParen')}`
                           )
                         : (advanceBalance > 0 
-                            ? `৳ ${toBnDigits(advanceBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` 
-                            : `৳ ${toBnDigits(totalDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
+                            ? `৳ ${formatDigits(advanceBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` 
+                            : `৳ ${formatDigits(totalDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
                           )
                       }
                     </span>
                   </div>
                   <div>
-                    <span className="text-[11px] font-medium text-slate-400 block">{isEngineer ? 'মোট রেফারেল' : isCustomer ? 'মোট বিক্রয়' : 'মোট ক্রয়'}</span>
+                    <span className="text-[11px] font-medium text-slate-400 block">{isEngineer ? t('partyProfile.totalReferralLabel') : isCustomer ? t('partyProfile.totalSalesLabel') : t('partyProfile.totalPurchasesLabel')}</span>
                     <span className="text-xs font-bold text-slate-900 block mt-0.5">
-                      ৳ {toBnDigits(totalBill.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                      ৳ {formatDigits(totalBill.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                     </span>
                   </div>
                 </div>
@@ -1464,31 +1506,31 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     onClick={() => router.push(isEngineer ? `/engineers?edit=${id}` : isCustomer ? `/customers?edit=${id}` : `/suppliers?edit=${id}`)}
                     className="w-full h-7 bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px] rounded-lg shadow-2xs flex items-center justify-center gap-1 px-2 cursor-pointer"
                   >
-                    <Edit3 className="w-3 h-3" />সম্পাদনা
+                    <Edit3 className="w-3 h-3" />{t('partyProfile.btnEdit')}
                   </Button>
                   {isCustomer && totalDue > 0 ? (
                     <Button 
                       onClick={() => {
                         setWaiveAmount(Number(Number(totalDue).toFixed(2)));
-                        setWaiveReason('খুচরা বকেয়া মওকুফ');
+                        setWaiveReason(t('dues.defaultWaiveReason'));
                         setWaivePassword('');
                         setShowWaivePassword(false);
                         setIsWaiveOpen(true);
                       }}
                       className="w-full h-7 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[10px] rounded-lg shadow-2xs flex items-center justify-center gap-1 px-2 cursor-pointer"
                     >
-                      <DollarSign className="w-3 h-3 text-rose-600" />বকেয়া মওকুফ
+                      <DollarSign className="w-3 h-3 text-rose-600" />{t('partyProfile.btnWaiveDue')}
                     </Button>
                   ) : (
                     <Button onClick={handlePrintLedger} variant="outline" className="w-full h-7 border-slate-200 text-slate-700 font-bold text-[10px] rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1 px-2 cursor-pointer">
-                      <Printer className="w-3 h-3 text-slate-500" />লেজার প্রিন্ট
+                      <Printer className="w-3 h-3 text-slate-500" />{t('partyProfile.btnPrintLedger')}
                     </Button>
                   )}
                   <Button onClick={handleSendLedgerWhatsApp} disabled={isSendingWaPdf} variant="outline" className="w-full h-7 border-emerald-200 bg-emerald-50 text-emerald-700 font-bold text-[10px] rounded-lg hover:bg-emerald-100 flex items-center justify-center gap-1 px-2 cursor-pointer disabled:opacity-50">
-                    <MessageCircle className="w-3 h-3 text-emerald-600" />{isSendingWaPdf ? 'PDF হচ্ছে...' : 'WhatsApp PDF'}
+                    <MessageCircle className="w-3 h-3 text-emerald-600" />{isSendingWaPdf ? t('partyProfile.btnPdfLoading') : t('partyProfile.btnWhatsAppPdf')}
                   </Button>
                   <Button onClick={handlePrintLedger} variant="outline" className="w-full h-7 border-slate-200 text-slate-700 font-bold text-[10px] rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1 px-2 cursor-pointer">
-                    <Download className="w-3 h-3 text-slate-500" />পিডিএফ ডাউনলোড
+                    <Download className="w-3 h-3 text-slate-500" />{t('partyProfile.btnDownloadPdf')}
                   </Button>
                   {(isCustomer || isEngineer) && (
                     <Button
@@ -1496,9 +1538,9 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       disabled={isSendingPortalCreds}
                       variant="outline"
                       className="w-full h-7 border-amber-300 bg-amber-50 text-amber-800 font-bold text-[10px] rounded-lg hover:bg-amber-100 flex items-center justify-center gap-1 px-2 cursor-pointer disabled:opacity-50"
-                      title="কাস্টমার/ইঞ্জিনিয়ার পোর্টালের অটো-জেনারেটেড পাসওয়ার্ড ইমেইলে পাঠান"
+                      title={t('partyProfile.btnPortalPasswordTitle')}
                     >
-                      <Mail className="w-3 h-3 text-amber-700" />{isSendingPortalCreds ? 'পাঠানো হচ্ছে...' : 'পোর্টাল পাসওয়ার্ড'}
+                      <Mail className="w-3 h-3 text-amber-700" />{isSendingPortalCreds ? t('partyProfile.btnSending') : t('partyProfile.btnPortalPassword')}
                     </Button>
                   )}
                 </div>
@@ -1520,7 +1562,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
             )}
           >
             <UserCheck className="w-4 h-4" />
-            <span>প্রোফাইল তথ্য</span>
+            <span>{t('partyProfile.tabProfile')}</span>
           </button>
 
           <button
@@ -1533,7 +1575,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
             )}
           >
             <Receipt className="w-4 h-4" />
-            <span>লেজার (খতিয়ান)</span>
+            <span>{t('partyProfile.tabLedger')}</span>
           </button>
 
           <button
@@ -1546,7 +1588,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
             )}
           >
             <FileText className="w-4 h-4" />
-            <span>{isEngineer ? 'রেফারেল ও কাজ' : isCustomer ? 'বিক্রয় তালিকা' : 'ক্রয় তালিকা'}</span>
+            <span>{isEngineer ? t('partyProfile.tabReferrals') : isCustomer ? t('partyProfile.tabSales') : t('partyProfile.tabPurchases')}</span>
           </button>
 
           <button
@@ -1559,7 +1601,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
             )}
           >
             <CreditCard className="w-4 h-4" />
-            <span>পেমেন্ট ও জমা</span>
+            <span>{t('partyProfile.tabPayments')}</span>
           </button>
 
           <button
@@ -1572,7 +1614,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
             )}
           >
             <FilePlus className="w-4 h-4" />
-            <span>ডকুমেন্টস ও ফাইল</span>
+            <span>{t('partyProfile.tabDocuments')}</span>
           </button>
 
           <button
@@ -1585,7 +1627,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
             )}
           >
             <MessageSquare className="w-4 h-4" />
-            <span>মন্তব্য ও নোটস</span>
+            <span>{t('partyProfile.tabNotes')}</span>
           </button>
         </div>
 
@@ -1596,7 +1638,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
             {/* 2-Column Grid of Detail Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               
-              {/* CARD 1: 👤 মৌলিক তথ্য */}
+              {/* CARD 1: Basic Info */}
               <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs">
                 <CardContent className="p-5 space-y-4">
                   <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
@@ -1604,47 +1646,47 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       <UserCheck className="w-4 h-4" />
                     </span>
                     <h3 className="text-sm font-black text-slate-900">
-                      মৌলিক তথ্য
+                      {t('partyProfile.cardBasicTitle')}
                     </h3>
                   </div>
 
                   <div className="grid grid-cols-2 gap-y-3.5 text-xs">
                     <div>
-                      <span className="text-slate-500 font-medium block">{isEngineer ? 'ইঞ্জিনিয়ারের নাম' : isCustomer ? 'গ্রাহকের নাম' : 'কোম্পানি / প্রতিনিধির নাম'}</span>
+                      <span className="text-slate-500 font-medium block">{isEngineer ? t('partyProfile.nameEngineer') : isCustomer ? t('partyProfile.nameCustomer') : t('partyProfile.nameSupplier')}</span>
                       <span className="font-bold text-slate-900 block mt-0.5">{party.name}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 font-medium block">{isEngineer ? 'ইঞ্জিনিয়ার আইডি' : isCustomer ? 'গ্রাহক আইডি' : 'সরবরাহকারী আইডি'}</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{party.customerCode || `${isEngineer ? 'ইঞ্জি' : isCustomer ? 'গ্রাহক' : 'সরবরাহকারী'}-${toBnDigits(String(party.id).padStart(6, '0'))}`}</span>
+                      <span className="text-slate-500 font-medium block">{isEngineer ? t('partyProfile.idLabelEngineer') : isCustomer ? t('partyProfile.idLabelCustomer') : t('partyProfile.idLabelSupplier')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{formatDigits(party.customerCode || `${isEngineer ? 'ENG' : isCustomer ? 'CUST' : 'SUP'}-${String(party.id).padStart(6, '0')}`)}</span>
                     </div>
 
                     <div>
-                      <span className="text-slate-500 font-medium block">{isEngineer ? 'ফার্ম / কনস্ট্রাকশন' : 'ব্যবসার নাম'}</span>
+                      <span className="text-slate-500 font-medium block">{isEngineer ? t('partyProfile.firmLabel') : t('partyProfile.businessLabel')}</span>
                       <span className="font-bold text-slate-900 block mt-0.5">{party.businessName || party.name}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 font-medium block">{isEngineer ? 'পদবী / ক্যাটাগরি' : isCustomer ? 'গ্রাহকের ধরন' : 'সরবরাহের ধরন'}</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{party.customerType || (isEngineer ? 'সিভিল ইঞ্জিনিয়ার' : isCustomer ? 'খুচরা গ্রাহক' : 'রড')}</span>
+                      <span className="text-slate-500 font-medium block">{isEngineer ? t('partyProfile.roleCategoryLabel') : isCustomer ? t('partyProfile.customerTypeLabel') : t('partyProfile.supplyTypeLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{td(party.customerType || (isEngineer ? 'সিভিল ইঞ্জিনিয়ার' : isCustomer ? 'খুচরা গ্রাহক' : 'রড'))}</span>
                     </div>
 
                     <div>
-                      <span className="text-slate-500 font-medium block">যোগাযোগের নম্বর</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{toBnDigits(party.phone)}</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.contactNumberLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{formatDigits(party.phone)}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 font-medium block">যোগদানের তারিখ</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.joinedDateLabel')}</span>
                       <span className="font-bold text-slate-900 block mt-0.5">{party.joinedDate ? formatBnDate(party.joinedDate, 'dd MMMM yyyy') : '—'}</span>
                     </div>
 
                     <div>
-                      <span className="text-slate-500 font-medium block">বিকল্প ফোন নম্বর</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{party.altPhone ? toBnDigits(party.altPhone) : '—'}</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.altPhoneLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{party.altPhone ? formatDigits(party.altPhone) : '—'}</span>
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* CARD 2: 📍 ঠিকানা ও অবস্থান তথ্য */}
+              {/* CARD 2: Address & Location */}
               <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs">
                 <CardContent className="p-5 space-y-4">
                   <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
@@ -1652,44 +1694,44 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       <MapPin className="w-4 h-4" />
                     </span>
                     <h3 className="text-sm font-black text-slate-900">
-                      ঠিকানা ও অবস্থান তথ্য
+                      {t('partyProfile.cardAddressTitle')}
                     </h3>
                   </div>
 
                   <div className="grid grid-cols-2 gap-y-3.5 text-xs">
                     <div>
-                      <span className="text-slate-500 font-medium block">দেশ</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{party.country || 'বাংলাদেশ'}</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.countryLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{td(party.country || 'বাংলাদেশ')}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 font-medium block">পূর্ণ ঠিকানা</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.fullAddressLabel')}</span>
                       <span className="font-bold text-slate-900 block mt-0.5 leading-relaxed">{party.address || '—'}</span>
                     </div>
 
                     <div>
-                      <span className="text-slate-500 font-medium block">বিভাগ</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{party.division || 'ঢাকা'}</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.divisionLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{getBdLocationLabel(party.division || 'ঢাকা', lang)}</span>
                     </div>
 
                     <div>
-                      <span className="text-slate-500 font-medium block">জেলা</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{party.district || 'গোপালগঞ্জ'}</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.districtLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{getBdLocationLabel(party.district || 'গোপালগঞ্জ', lang)}</span>
                     </div>
 
                     <div>
-                      <span className="text-slate-500 font-medium block">থানা</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{party.thana || '—'}</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.thanaLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{party.thana ? getBdLocationLabel(party.thana, lang) : '—'}</span>
                     </div>
 
                     <div>
-                      <span className="text-slate-500 font-medium block">পোস্ট কোড</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{party.postcode ? toBnDigits(party.postcode) : '—'}</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.postcodeLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{party.postcode ? formatDigits(party.postcode) : '—'}</span>
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* CARD 3: 💳 আর্থিক পলিসি ও হিসাব তথ্য */}
+              {/* CARD 3: Financial Policy & Account Info */}
               <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs">
                 <CardContent className="p-5 space-y-4">
                   <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
@@ -1697,45 +1739,45 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       <CreditCard className="w-4 h-4" />
                     </span>
                     <h3 className="text-sm font-black text-slate-900">
-                      আর্থিক পলিসি ও হিসাব তথ্য
+                      {t('partyProfile.cardFinancialTitle')}
                     </h3>
                   </div>
 
                   <div className="grid grid-cols-2 gap-y-3.5 text-xs">
                     <div>
-                      <span className="text-slate-500 font-medium block">{isEngineer ? 'প্রারম্ভিক কমিশন পাওনা' : 'প্রারম্ভিক বকেয়া'}</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">৳ {party.openingBalance ? toBnDigits(party.openingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })) : '০.০০'}</span>
+                      <span className="text-slate-500 font-medium block">{isEngineer ? t('partyProfile.openingCommPayable') : t('partyProfile.openingDueLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">৳ {party.openingBalance ? formatDigits(party.openingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })) : formatDigits('0.00')}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 font-medium block">{isEngineer ? 'মোট অর্জিত কমিশন' : 'কমিশন বা ছাড় (%)'}</span>
-                      <span className="font-bold text-emerald-700 block mt-0.5">{isEngineer ? `৳ ${toBnDigits(engineerTotalCommissionEarned.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` : (party.discountPercent ? toBnDigits(party.discountPercent) + '%' : '০%')}</span>
+                      <span className="text-slate-500 font-medium block">{isEngineer ? t('partyProfile.totalEarnedCommLabel') : t('partyProfile.commissionDiscountPct')}</span>
+                      <span className="font-bold text-emerald-700 block mt-0.5">{isEngineer ? `৳ ${formatDigits(engineerTotalCommissionEarned.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` : (party.discountPercent ? formatDigits(party.discountPercent) + '%' : formatDigits('0') + '%')}</span>
                     </div>
 
                     <div>
-                      <span className="text-slate-500 font-medium block">{isEngineer ? 'বর্তমান মোট পাওনা' : 'মোট বকেয়া'}</span>
-                      <span className="font-black text-rose-600 block mt-0.5">৳ {toBnDigits(totalDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                      <span className="text-slate-500 font-medium block">{isEngineer ? t('partyProfile.currentTotalPayable') : t('partyProfile.totalDueLabel')}</span>
+                      <span className="font-black text-rose-600 block mt-0.5">৳ {formatDigits(totalDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 font-medium block">{isEngineer ? 'মোট পরিশোধিত কমিশন' : 'টিন বা লাইসেন্স নম্বর'}</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{isEngineer ? `৳ ${toBnDigits(totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` : (party.tinNumber || party.nid || '—')}</span>
+                      <span className="text-slate-500 font-medium block">{isEngineer ? t('partyProfile.totalPaidCommLabel') : t('partyProfile.tinLicenseLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{isEngineer ? `৳ ${formatDigits(totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` : (party.tinNumber || party.nid || '—')}</span>
                     </div>
 
                     {isEngineer && (
                       <>
                         <div className="bg-orange-50/80 p-2.5 rounded-xl border border-orange-200/80 col-span-2">
-                          <span className="text-orange-800 font-bold block text-[11px]">পণ্যভিত্তিক বিক্রয় কমিশন রেট</span>
+                          <span className="text-orange-800 font-bold block text-[11px]">{t('partyProfile.productCommRateTitle')}</span>
                           <div className="flex items-center gap-4 mt-1">
                             <div>
-                              <span className="text-[10px] text-slate-500 font-medium block">রড কমিশন:</span>
+                              <span className="text-[10px] text-slate-500 font-medium block">{t('partyProfile.rodCommColon')}</span>
                               <span className="font-black text-slate-900 text-xs">
-                                ৳ {party.rodCommissionRate ? toBnDigits(party.rodCommissionRate) : '০.০০'} / কেজি
+                                ৳ {party.rodCommissionRate ? formatDigits(party.rodCommissionRate) : formatDigits('0.00')} {t('partyProfile.perKgUnit')}
                               </span>
                             </div>
                             <div className="h-6 w-[1px] bg-orange-200"></div>
                             <div>
-                              <span className="text-[10px] text-slate-500 font-medium block">সিমেন্ট কমিশন:</span>
+                              <span className="text-[10px] text-slate-500 font-medium block">{t('partyProfile.cementCommColon')}</span>
                               <span className="font-black text-slate-900 text-xs">
-                                ৳ {party.cementCommissionRate ? toBnDigits(party.cementCommissionRate) : '০.০০'} / বস্তা
+                                ৳ {party.cementCommissionRate ? formatDigits(party.cementCommissionRate) : formatDigits('0.00')} {t('partyProfile.perBagUnit')}
                               </span>
                             </div>
                           </div>
@@ -1744,18 +1786,18 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     )}
 
                     <div>
-                      <span className="text-slate-500 font-medium block">{isEngineer ? 'আইডি / মেম্বারশিপ' : 'বাকি বা ঋণের সীমা'}</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{isEngineer ? (party.tinNumber || party.nid || '—') : `৳ ${party.creditLimit ? toBnDigits(party.creditLimit.toLocaleString('en-IN', { minimumFractionDigits: 2 })) : '০.০০'}`}</span>
+                      <span className="text-slate-500 font-medium block">{isEngineer ? t('partyProfile.idMembershipLabel') : t('partyProfile.creditLimitLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{isEngineer ? (party.tinNumber || party.nid || '—') : `৳ ${party.creditLimit ? formatDigits(party.creditLimit.toLocaleString('en-IN', { minimumFractionDigits: 2 })) : formatDigits('0.00')}`}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 font-medium block">পরিশোধের মেয়াদ</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{party.creditDays ? toBnDigits(party.creditDays) + ' দিন' : '—'}</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.paymentTermLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{party.creditDays ? t('partyProfile.daysSuffix', { days: formatDigits(party.creditDays) }) : '—'}</span>
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* CARD 4: 👥 অন্যান্য তথ্য */}
+              {/* CARD 4: Other Info */}
               <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs">
                 <CardContent className="p-5 space-y-4">
                   <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
@@ -1763,32 +1805,32 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       <Users className="w-4 h-4" />
                     </span>
                     <h3 className="text-sm font-black text-slate-900">
-                      অন্যান্য তথ্য (Other Information)
+                      {t('partyProfile.cardOtherTitle')}
                     </h3>
                   </div>
 
                   <div className="grid grid-cols-2 gap-y-3.5 text-xs">
                     <div>
-                      <span className="text-slate-500 font-medium block">রেফারেন্স ব্যক্তি</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.referencePersonLabel')}</span>
                       <span className="font-bold text-slate-900 block mt-0.5">{party.referencePerson || '—'}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 font-medium block">তৈরির তারিখ</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.createdAtLabel')}</span>
                       <span className="font-bold text-slate-900 block mt-0.5">{party.createdAt ? formatBnDate(party.createdAt, 'dd MMMM yyyy') : '—'}</span>
                     </div>
 
                     <div>
-                      <span className="text-slate-500 font-medium block">নোট</span>
-                      <span className="font-bold text-slate-900 block mt-0.5 leading-relaxed">{party.note || 'কোনো বিশেষ নোট নেই'}</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.noteLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5 leading-relaxed">{party.note || t('partyProfile.noSpecialNote')}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 font-medium block">সর্বশেষ আপডেট</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.updatedAtLabel')}</span>
                       <span className="font-bold text-slate-900 block mt-0.5">{party.updatedAt ? formatBnDate(party.updatedAt, 'dd MMMM yyyy') : '—'}</span>
                     </div>
 
                     <div>
-                      <span className="text-slate-500 font-medium block">এন্ট্রি করেছেন</span>
-                      <span className="font-bold text-slate-900 block mt-0.5">{party.createdBy || 'এডমিন ইউজার'}</span>
+                      <span className="text-slate-500 font-medium block">{t('partyProfile.createdByLabel')}</span>
+                      <span className="font-bold text-slate-900 block mt-0.5">{party.createdBy || t('partyProfile.defaultAdminUser')}</span>
                     </div>
                   </div>
                 </CardContent>
@@ -1796,7 +1838,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
 
             </div>
 
-            {/* CARD: 📍 কাস্টমারের ডেলিভারি / কনস্ট্রাকশন সাইটসমূহ */}
+            {/* CARD: Customer Delivery / Construction Sites */}
             {isCustomer && (
               <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
                 <CardContent className="p-5 space-y-4">
@@ -1807,13 +1849,13 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       </span>
                       <div>
                         <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-                          <span>কাস্টমারের সাইটসমূহ (Delivery / Construction Sites)</span>
+                          <span>{t('partyProfile.sitesTitle')}</span>
                           <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                            {toBnDigits(availableSites.length)} টি সাইট
+                            {t('partyProfile.sitesCountBadge', { count: formatDigits(availableSites.length) })}
                           </span>
                         </h3>
                         <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                          এখানে প্রতিটি সাইটের মাল ডেলিভারি ও বকেয়া আলাদাভাবে দেখা যায় এবং সাইট অনুযায়ী স্টেটমেন্ট প্রিন্ট করা যায়
+                          {t('partyProfile.sitesSubtitle')}
                         </p>
                       </div>
                     </div>
@@ -1823,15 +1865,15 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       className="h-8 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>নতুন সাইট যোগ করুন</span>
+                      <span>{t('partyProfile.addNewSiteBtn')}</span>
                     </Button>
                   </div>
 
                   {availableSites.length === 0 ? (
                     <div className="text-center py-6 bg-slate-50/70 rounded-xl border border-dashed border-slate-200 text-slate-500 text-xs space-y-1">
                       <MapPin className="w-6 h-6 text-slate-400 mx-auto opacity-60" />
-                      <p className="font-bold text-slate-700">এখনও কোনো আলাদা সাইট যুক্ত করা হয়নি</p>
-                      <p className="text-[11px] text-slate-400">চালান কাটার সময় সাইটের নাম লিখলে তা স্বয়ংক্রিয়ভাবে এখানে চলে আসবে, অথবা উপরের বাটনে চাপ দিয়ে নতুন সাইট যোগ করুন।</p>
+                      <p className="font-bold text-slate-700">{t('partyProfile.noSitesTitle')}</p>
+                      <p className="text-[11px] text-slate-400">{t('partyProfile.noSitesHint')}</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1844,23 +1886,23 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                               <span className="w-6 h-6 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 font-bold text-xs">
                                 📦
                               </span>
-                              <span className="font-black text-slate-900 text-xs">সাধারণ খাতা (সাইট ছাড়া)</span>
+                              <span className="font-black text-slate-900 text-xs">{t('partyProfile.generalLedgerNoSite')}</span>
                             </div>
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100/80 text-amber-800 border border-amber-200">
-                              {toBnDigits(transactions.filter(t => !t.siteName || t.siteName.trim() === '').length)} টি রেকর্ড
+                              {t('partyProfile.recordsCountBadge', { count: formatDigits(transactions.filter(t => !t.siteName || t.siteName.trim() === '').length) })}
                             </span>
                           </div>
 
                           <div className="grid grid-cols-2 gap-1 text-[11px] pt-1.5 border-t border-amber-200/60">
                             <div>
-                              <span className="text-slate-500 block text-[10px]">সাধারণ বিক্রি/বিল:</span>
+                              <span className="text-slate-500 block text-[10px]">{t('partyProfile.generalSaleBillColon')}</span>
                               <span className="font-bold text-slate-900">
-                                ৳ {toBnDigits(transactions.filter(t => !t.siteName || t.siteName.trim() === '').filter(t => t.transactionType === 'sale' || !t.transactionType).reduce((sum, t) => sum + (t.totalAmount || 0), 0).toLocaleString('en-IN'))}
+                                ৳ {formatDigits(transactions.filter(t => !t.siteName || t.siteName.trim() === '').filter(t => t.transactionType === 'sale' || !t.transactionType).reduce((sum, t) => sum + (t.totalAmount || 0), 0).toLocaleString('en-IN'))}
                               </span>
                             </div>
                             <div>
-                              <span className="text-slate-500 block text-[10px]">সাধারণ বকেয়া:</span>
-                              <span className="font-bold text-amber-700">৳ {toBnDigits(unassignedSiteDue.toLocaleString('en-IN'))}</span>
+                              <span className="text-slate-500 block text-[10px]">{t('partyProfile.generalDueColon')}</span>
+                              <span className="font-bold text-amber-700">৳ {formatDigits(unassignedSiteDue.toLocaleString('en-IN'))}</span>
                             </div>
                           </div>
 
@@ -1874,7 +1916,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                               }}
                               className="flex-1 h-7 text-[11px] font-bold border-amber-200 text-amber-800 hover:bg-amber-100 hover:border-amber-300 rounded-lg cursor-pointer"
                             >
-                              <span>লেজার দেখুন →</span>
+                              <span>{t('partyProfile.viewLedgerArrow')}</span>
                             </Button>
                             <Button
                               size="sm"
@@ -1885,10 +1927,10 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                                 }, 150);
                               }}
                               className="h-7 px-2.5 text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg cursor-pointer flex items-center gap-1 shadow-2xs"
-                              title="সাধারণ খাতার হিসাব প্রিন্ট করুন"
+                              title={t('partyProfile.printGeneralTitle')}
                             >
                               <Printer className="w-3 h-3" />
-                              <span>প্রিন্ট</span>
+                              <span>{t('partyProfile.btnPrintShort')}</span>
                             </Button>
                           </div>
                         </div>
@@ -1914,27 +1956,27 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                                 <span className="font-black text-slate-900 text-xs">{siteName}</span>
                               </div>
                               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100">
-                                {toBnDigits(sTx.length)} টি রেকর্ড
+                                {t('partyProfile.recordsCountBadge', { count: formatDigits(sTx.length) })}
                               </span>
                             </div>
 
                             <div className="grid grid-cols-2 gap-1 text-[11px] pt-1.5 border-t border-slate-200/60">
                               <div>
-                                <span className="text-slate-500 block text-[10px]">মোট ডেলিভারি/বিক্রি:</span>
-                                <span className="font-bold text-slate-900">৳ {toBnDigits(sBill.toLocaleString('en-IN'))}</span>
+                                <span className="text-slate-500 block text-[10px]">{t('partyProfile.siteDeliveryBillColon')}</span>
+                                <span className="font-bold text-slate-900">৳ {formatDigits(sBill.toLocaleString('en-IN'))}</span>
                               </div>
                               <div>
-                                <span className="text-slate-500 block text-[10px]">সাইটের বকেয়া:</span>
+                                <span className="text-slate-500 block text-[10px]">{t('partyProfile.siteDueColon')}</span>
                                 <span className={cn("font-bold", sDue > 0 ? "text-rose-600" : "text-emerald-600")}>
-                                  {sDue > 0 ? `৳ ${toBnDigits(sDue.toLocaleString('en-IN'))}` : 'পরিশোধিত'}
+                                  {sDue > 0 ? `৳ ${formatDigits(sDue.toLocaleString('en-IN'))}` : t('partyProfile.statusPaid')}
                                 </span>
                               </div>
                             </div>
 
                             {sAdjusted > 0 && (
                               <div className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md flex items-center justify-between">
-                                <span className="text-emerald-700">অগ্রিম থেকে সমন্বয়:</span>
-                                <span>৳ {toBnDigits(sAdjusted.toLocaleString('en-IN'))}</span>
+                                <span className="text-emerald-700">{t('partyProfile.adjustedFromAdvanceColon')}</span>
+                                <span>৳ {formatDigits(sAdjusted.toLocaleString('en-IN'))}</span>
                               </div>
                             )}
 
@@ -1948,7 +1990,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                                 }}
                                 className="flex-1 h-7 text-[11px] font-bold border-slate-200 text-blue-600 hover:bg-blue-50 hover:border-blue-300 rounded-lg cursor-pointer"
                               >
-                                <span>লেজার দেখুন →</span>
+                                <span>{t('partyProfile.viewLedgerArrow')}</span>
                               </Button>
                               <Button
                                 size="sm"
@@ -1959,10 +2001,10 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                                   }, 150);
                                 }}
                                 className="h-7 px-2.5 text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg cursor-pointer flex items-center gap-1 shadow-2xs"
-                                title="এই সাইটের হিসাব প্রিন্ট করুন"
+                                title={t('partyProfile.printSiteTitle')}
                               >
                                 <Printer className="w-3 h-3" />
-                                <span>প্রিন্ট</span>
+                                <span>{t('partyProfile.btnPrintShort')}</span>
                               </Button>
                             </div>
                           </div>
@@ -1974,7 +2016,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               </Card>
             )}
 
-            {/* CARD 5: 📄 ডকুমেন্টস (Documents) */}
+            {/* CARD 5: Documents */}
             <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs">
               <CardContent className="p-5 space-y-4">
                 <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
@@ -1982,21 +2024,21 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     <FileText className="w-4 h-4" />
                   </span>
                   <h3 className="text-sm font-black text-slate-900">
-                    ডকুমেন্টস (Documents)
+                    {t('partyProfile.documentsCardTitle')}
                   </h3>
                 </div>
 
                 <div className="py-6 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 flex flex-col items-center justify-center gap-2">
-                  <p className="text-xs font-bold text-slate-500">কোনো ফাইল বা ডকুমেন্ট যুক্ত করা হয়নি</p>
+                  <p className="text-xs font-bold text-slate-500">{t('partyProfile.noDocumentsTitle')}</p>
                   <label className="cursor-pointer">
                     <input
                       type="file"
                       className="hidden"
-                      onChange={() => toast.info('ডকুমেন্ট আপলোড সুবিধা শীঘ্রই চালু হচ্ছে')}
+                      onChange={() => toast.info(t('partyProfile.toastDocUploadSoon'))}
                     />
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors">
                       <Plus className="w-3.5 h-3.5" />
-                      <span>নতুন ডকুমেন্ট আপলোড করুন</span>
+                      <span>{t('partyProfile.uploadNewDocBtn')}</span>
                     </span>
                   </label>
                 </div>
@@ -2006,7 +2048,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
           </div>
         )}
 
-        {/* TAB 2: LEDGER (হিসাব) TAB CONTENT - MATCHES IMAGE EXACTLY */}
+        {/* TAB 2: LEDGER TAB CONTENT */}
         {activeMainTab === 'ledger' && (
           <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs">
             <CardContent className="p-4 sm:p-5 space-y-4">
@@ -2020,7 +2062,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   <div className="flex flex-col gap-1">
                     <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
                       <Calendar className="w-3 h-3 text-slate-400" />
-                      তারিখ
+                      {t('partyProfile.filterDateLabel')}
                     </span>
                     <BengaliDateRangePicker
                       startDate={startDate}
@@ -2029,7 +2071,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                         setStartDate(start);
                         setEndDate(end);
                       }}
-                      placeholder="তারিখ ফিল্টার"
+                      placeholder={t('partyProfile.dateFilterPlaceholder')}
                     />
                   </div>
 
@@ -2037,39 +2079,39 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   <div className="flex flex-col gap-1">
                     <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
                       <Receipt className="w-3 h-3 text-slate-400" />
-                      লেনদেন ধরণ
+                      {t('partyProfile.filterTxnTypeLabel')}
                     </span>
                     <Select value={activeTab} onValueChange={(val: any) => setActiveTab(val)}>
                       <SelectTrigger className="w-32 sm:w-36 h-9 bg-white border-slate-200 rounded-xl text-xs font-bold text-slate-800">
                         <span className="truncate">
-                          {activeTab === 'sale' ? 'বিক্রি' : activeTab === 'receive' ? 'পেমেন্ট' : 'সব লেনদেন'}
+                          {activeTab === 'sale' ? t('partyProfile.txnSale') : activeTab === 'receive' ? t('partyProfile.txnPayment') : t('partyProfile.txnAll')}
                         </span>
                       </SelectTrigger>
                       <SelectContent className="font-bengali text-xs">
-                        <SelectItem value="all">সব লেনদেন</SelectItem>
-                        <SelectItem value="sale">বিক্রি</SelectItem>
-                        <SelectItem value="receive">পেমেন্ট</SelectItem>
+                        <SelectItem value="all">{t('partyProfile.txnAll')}</SelectItem>
+                        <SelectItem value="sale">{t('partyProfile.txnSale')}</SelectItem>
+                        <SelectItem value="receive">{t('partyProfile.txnPayment')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
-                  {/* 3. Category Filter Select (রড ও সিমেন্ট ফিল্টার - শুধুমাত্র রড/সিমেন্ট লেনদেন থাকলে প্রদর্শিত হবে) */}
+                  {/* 3. Category Filter Select */}
                   {hasRodOrCement && (
                     <div className="flex flex-col gap-1">
                       <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
                         <Filter className="w-3 h-3 text-slate-400" />
-                        পণ্য ফিল্টার
+                        {t('partyProfile.filterProductLabel')}
                       </span>
                       <Select value={categoryFilter} onValueChange={(val: any) => setCategoryFilter(val || 'all')}>
                         <SelectTrigger className="w-32 sm:w-36 h-9 bg-white border-slate-200 rounded-xl text-xs font-bold text-slate-800">
                           <span className="truncate">
-                            {categoryFilter === 'rod' ? '🔹 শুধু রড' : categoryFilter === 'cement' ? '🔸 শুধু সিমেন্ট' : '📦 সব পণ্য'}
+                            {categoryFilter === 'rod' ? t('partyProfile.prodRod') : categoryFilter === 'cement' ? t('partyProfile.prodCement') : t('partyProfile.prodAll')}
                           </span>
                         </SelectTrigger>
                         <SelectContent className="font-bengali text-xs">
-                          <SelectItem value="all">📦 সব পণ্য</SelectItem>
-                          <SelectItem value="rod">🔹 শুধু রড</SelectItem>
-                          <SelectItem value="cement">🔸 শুধু সিমেন্ট</SelectItem>
+                          <SelectItem value="all">{t('partyProfile.prodAll')}</SelectItem>
+                          <SelectItem value="rod">{t('partyProfile.prodRod')}</SelectItem>
+                          <SelectItem value="cement">{t('partyProfile.prodCement')}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -2080,7 +2122,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     <div className="flex flex-col gap-1">
                       <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
                         <MapPin className="w-3 h-3 text-blue-500" />
-                        সাইট / প্রজেক্ট
+                        {t('partyProfile.filterSiteLabel')}
                       </span>
                       <Select value={selectedSite} onValueChange={(val: any) => setSelectedSite(val || 'all')}>
                         <SelectTrigger className="w-40 sm:w-44 h-9 bg-white border-slate-200 rounded-xl text-xs font-bold text-slate-800">
@@ -2088,17 +2130,17 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                             <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                             <span className="truncate">
                               {selectedSite === 'all' 
-                                ? 'সব সাইট (একত্রিত)' 
+                                ? t('partyProfile.allSitesCombined') 
                                 : selectedSite === '__no_site__' 
-                                  ? '📦 সাধারণ খাতা' 
+                                  ? t('partyProfile.generalLedgerShort') 
                                   : selectedSite}
                             </span>
                           </div>
                         </SelectTrigger>
                         <SelectContent className="font-bengali text-xs">
-                          <SelectItem value="all">সব সাইট (একত্রিত)</SelectItem>
+                          <SelectItem value="all">{t('partyProfile.allSitesCombined')}</SelectItem>
                           {hasUnassignedSiteTx && (
-                            <SelectItem value="__no_site__">📦 সাধারণ খাতা (সাইট ছাড়া)</SelectItem>
+                            <SelectItem value="__no_site__">{t('partyProfile.generalLedgerOption')}</SelectItem>
                           )}
                           {availableSites.map((s, idx) => (
                             <SelectItem key={idx} value={s}>
@@ -2114,14 +2156,14 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   <div className="flex flex-col gap-1 flex-1 min-w-[180px] max-w-xs">
                     <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
                       <Search className="w-3 h-3 text-slate-400" />
-                      অনুসন্ধান
+                      {t('partyProfile.filterSearchLabel')}
                     </span>
                     <div className="relative">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <Input
                         value={ledgerSearch}
                         onChange={e => setLedgerSearch(e.target.value)}
-                        placeholder="বিবরণ খুঁজুন..."
+                        placeholder={t('partyProfile.searchDescPlaceholder')}
                         className="pl-8 h-9 text-xs rounded-xl bg-white border-slate-200"
                       />
                     </div>
@@ -2132,15 +2174,15 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 <div className="flex flex-wrap items-center gap-2">
                   <Button onClick={handleSendLedgerWhatsApp} disabled={isSendingWaPdf} className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
                     <MessageCircle className="w-3.5 h-3.5 text-white" />
-                    <span>{isSendingWaPdf ? 'PDF তৈরি হচ্ছে...' : 'WhatsApp লেজার (PDF)'}</span>
+                    <span>{isSendingWaPdf ? t('partyProfile.btnPdfCreating') : t('partyProfile.btnWhatsAppLedgerPdf')}</span>
                   </Button>
                   <Button onClick={handlePrintLedger} className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer">
                     <Printer className="w-3.5 h-3.5 text-white" />
-                    <span>লেজার প্রিন্ট</span>
+                    <span>{t('partyProfile.btnPrintLedger')}</span>
                   </Button>
                   <Button variant="outline" className="h-9 px-3.5 border-slate-200 text-slate-700 font-bold text-xs rounded-xl bg-white hover:bg-slate-50 flex items-center gap-1.5">
                     <Filter className="w-3.5 h-3.5 text-slate-500" />
-                    <span>ফিল্টার</span>
+                    <span>{t('partyProfile.btnFilter')}</span>
                   </Button>
                 </div>
               </div>
@@ -2151,30 +2193,30 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="bg-blue-600 text-white font-black px-2.5 py-0.5 rounded text-[11px] flex items-center gap-1 shadow-xs">
                       {selectedSite === '__no_site__' ? (
-                        <>📦 সাধারণ খাতা (কোন সাইট ছাড়া)</>
+                        <>{t('partyProfile.siteBannerNoSite')}</>
                       ) : (
-                        <><MapPin className="w-3 h-3" /> {selectedSite} (সাইটের হিসাব)</>
+                        <><MapPin className="w-3 h-3" /> {t('partyProfile.siteBannerNamed', { site: selectedSite })}</>
                       )}
                     </span>
                     <span className="text-slate-700 font-bold">
-                      মোট বিল: <span className="text-slate-950">৳ {toBnDigits(siteTotalBill.toLocaleString('en-IN'))}</span>
+                      {t('partyProfile.bannerTotalBill')} <span className="text-slate-950">৳ {formatDigits(siteTotalBill.toLocaleString('en-IN'))}</span>
                     </span>
                     <span className="text-slate-400">|</span>
                     <span className="text-slate-700 font-bold">
-                      পরিশোধ: <span className="text-emerald-700">৳ {toBnDigits(siteTotalPaid.toLocaleString('en-IN'))}</span>
+                      {t('partyProfile.bannerPaid')} <span className="text-emerald-700">৳ {formatDigits(siteTotalPaid.toLocaleString('en-IN'))}</span>
                     </span>
                     {siteTotalAdjusted > 0 && (
                       <>
                         <span className="text-slate-400">|</span>
                         <span className="text-blue-700 font-bold bg-blue-100/80 px-2 py-0.5 rounded text-[11px]">
-                          অগ্রিম সমন্বয়: <span className="font-black text-blue-900">৳ {toBnDigits(siteTotalAdjusted.toLocaleString('en-IN'))}</span>
+                          {t('partyProfile.bannerAdvanceAdj')} <span className="font-black text-blue-900">৳ {formatDigits(siteTotalAdjusted.toLocaleString('en-IN'))}</span>
                         </span>
                       </>
                     )}
                     <span className="text-slate-400">|</span>
                     <span className="text-slate-700 font-bold">
-                      অবশিষ্ট জের: <span className={siteTotalDue <= 0 ? "text-emerald-600 font-black" : "text-rose-600 font-black"}>
-                        {siteTotalDue <= 0 ? 'পরিশোধিত (০.০০)' : `৳ ${toBnDigits(siteTotalDue.toLocaleString('en-IN'))}`}
+                      {t('partyProfile.bannerBalance')} <span className={siteTotalDue <= 0 ? "text-emerald-600 font-black" : "text-rose-600 font-black"}>
+                        {siteTotalDue <= 0 ? t('partyProfile.paidZero') : `৳ ${formatDigits(siteTotalDue.toLocaleString('en-IN'))}`}
                       </span>
                     </span>
                   </div>
@@ -2184,7 +2226,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     onClick={() => setSelectedSite('all')} 
                     className="h-7 px-2 text-[11px] font-bold text-blue-700 hover:text-blue-900 hover:bg-blue-100 cursor-pointer"
                   >
-                    ✕ সব সাইট দেখুন
+                    {t('partyProfile.btnShowAllSites')}
                   </Button>
                 </div>
               )}
@@ -2195,7 +2237,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   paginatedEntries.map(entry => {
                     const isSale = entry.type === 'SALE' || entry.type === 'PURCHASE';
                     const matchingTx = transactions.find(t => t.id === entry.orderId);
-                    const isLoan = entry.description.includes('লোন গ্রহণ');
+                    const isLoan = entry.refNo.startsWith('LOAN-') || entry.description.includes(t('partyProfile.badgeLoanIn')) || entry.description.includes('লোন গ্রহণ');
 
                     return (
                       <div
@@ -2209,10 +2251,10 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                               id: entry.orderId || entry.refNo || entry.id,
                               orderId: entry.refNo,
                               invoiceNo: entry.invoiceNo || entry.refNo,
-                              customerName: party?.name || 'সম্মানিত গ্রাহক',
+                              customerName: party?.name || t('partyProfile.honoredCustomer'),
                               customerPhone: party?.phone || '',
                               customerAddress: party?.address || '',
-                              supplierName: party?.name || 'সরবরাহকারী',
+                              supplierName: party?.name || t('partyProfile.supplierFallback'),
                               supplierPhone: party?.phone || '',
                               supplierAddress: party?.address || '',
                               totalAmount: entry.debit > 0 ? entry.debit : entry.credit,
@@ -2247,15 +2289,15 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                           <div className="shrink-0">
                             {isLoan ? (
                               <span className="inline-flex items-center gap-1 bg-purple-100/90 text-purple-800 font-bold text-[10px] px-2 py-0.5 rounded-full">
-                                লোন গ্রহণ
+                                {t('partyProfile.badgeLoanIn')}
                               </span>
                             ) : isSale ? (
                               <span className="inline-flex items-center gap-1 bg-emerald-100/90 text-emerald-800 font-bold text-[10px] px-2 py-0.5 rounded-full">
-                                {isCustomer ? 'বিক্রি' : 'ক্রয়'}
+                                {isCustomer ? t('partyProfile.badgeSaleShort') : t('partyProfile.badgePurchaseShort')}
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 bg-blue-100/90 text-blue-800 font-bold text-[10px] px-2 py-0.5 rounded-full">
-                                জমা
+                                {t('partyProfile.badgeDepositShort')}
                               </span>
                             )}
                           </div>
@@ -2263,26 +2305,26 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
 
                         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
                           <div>
-                            <span className="text-[10px] text-slate-400 font-semibold block">ডেবিট</span>
+                            <span className="text-[10px] text-slate-400 font-semibold block">{t('partyProfile.colDebitShort')}</span>
                             <span className="font-bold text-rose-600">
-                              {entry.debit > 0 ? `৳ ${toBnDigits(entry.debit.toLocaleString('en-IN'))}` : '—'}
+                              {entry.debit > 0 ? `৳ ${formatDigits(entry.debit.toLocaleString('en-IN'))}` : '—'}
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] text-slate-400 font-semibold block">ক্রেডিট</span>
+                            <span className="text-[10px] text-slate-400 font-semibold block">{t('partyProfile.colCreditShort')}</span>
                             <span className="font-bold text-emerald-600">
-                              {entry.credit > 0 ? `৳ ${toBnDigits(entry.credit.toLocaleString('en-IN'))}` : '—'}
+                              {entry.credit > 0 ? `৳ ${formatDigits(entry.credit.toLocaleString('en-IN'))}` : '—'}
                             </span>
                           </div>
                           <div className="text-right">
-                            <span className="text-[10px] text-slate-400 font-semibold block">ব্যালেন্স</span>
+                            <span className="text-[10px] text-slate-400 font-semibold block">{t('partyProfile.colBalanceShort')}</span>
                             <span className={cn(
                               "font-black",
                               entry.runningBalance < 0 ? "text-emerald-700" : "text-rose-600"
                             )}>
                               {entry.runningBalance < 0
-                                ? `-৳ ${toBnDigits(Math.abs(entry.runningBalance).toLocaleString('en-IN'))}`
-                                : `৳ ${toBnDigits(entry.runningBalance.toLocaleString('en-IN'))}`}
+                                ? `-৳ ${formatDigits(Math.abs(entry.runningBalance).toLocaleString('en-IN'))}`
+                                : `৳ ${formatDigits(entry.runningBalance.toLocaleString('en-IN'))}`}
                             </span>
                           </div>
                         </div>
@@ -2291,7 +2333,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   })
                 ) : (
                   <div className="text-center py-12 text-slate-400 font-bold text-xs border border-dashed border-slate-200 rounded-2xl">
-                    কোনো লেনদেনের রেকর্ড পাওয়া যায়নি
+                    {t('partyProfile.noLedgerRecords')}
                   </div>
                 )}
               </div>
@@ -2301,13 +2343,13 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 <Table>
                   <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                     <TableRow className="text-xs text-slate-700 font-black">
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">তারিখ</TableHead>
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">ভাউচার / ইনভয়েস</TableHead>
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">বিবরণ</TableHead>
-                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">ডেবিট (৳)</TableHead>
-                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">ক্রেডিট (৳)</TableHead>
-                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">ব্যালেন্স (৳)</TableHead>
-                      <TableHead className="py-3 px-4 text-center font-black text-slate-900">ধরণ</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('partyProfile.colDate')}</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('partyProfile.colVoucherInvoice')}</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('partyProfile.colDescription')}</TableHead>
+                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">{t('partyProfile.colDebit')}</TableHead>
+                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">{t('partyProfile.colCredit')}</TableHead>
+                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">{t('partyProfile.colBalance')}</TableHead>
+                      <TableHead className="py-3 px-4 text-center font-black text-slate-900">{t('partyProfile.colType')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs font-bold text-slate-800 divide-y divide-slate-100">
@@ -2315,6 +2357,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       paginatedEntries.map(entry => {
                         const isSale = entry.type === 'SALE' || entry.type === 'PURCHASE';
                         const matchingTx = transactions.find(t => t.id === entry.orderId);
+                        const isLoan = entry.refNo.startsWith('LOAN-') || entry.description.includes(t('partyProfile.badgeLoanIn')) || entry.description.includes('লোন গ্রহণ');
 
                         return (
                           <TableRow 
@@ -2325,15 +2368,14 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                                 setSelectedInvoiceTx(matchingTx);
                               } else {
                                 const isPayment = entry.type === 'PAYMENT';
-                                const isLoan = entry.description.includes('লোন গ্রহণ');
                                 setSelectedInvoiceTx({
                                   id: entry.orderId || entry.refNo || entry.id,
                                   orderId: entry.refNo,
                                   invoiceNo: entry.invoiceNo || entry.refNo,
-                                  customerName: party?.name || 'সম্মানিত গ্রাহক',
+                                  customerName: party?.name || t('partyProfile.honoredCustomer'),
                                   customerPhone: party?.phone || '',
                                   customerAddress: party?.address || '',
-                                  supplierName: party?.name || 'সরবরাহকারী',
+                                  supplierName: party?.name || t('partyProfile.supplierFallback'),
                                   supplierPhone: party?.phone || '',
                                   supplierAddress: party?.address || '',
                                   totalAmount: entry.debit > 0 ? entry.debit : entry.credit,
@@ -2367,12 +2409,12 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
 
                             {/* DEBIT COLUMN */}
                             <TableCell className="py-3.5 px-4 text-right font-bold text-rose-600 whitespace-nowrap">
-                              {entry.debit > 0 ? `৳ ${toBnDigits(entry.debit.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` : '—'}
+                              {entry.debit > 0 ? `৳ ${formatDigits(entry.debit.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` : '—'}
                             </TableCell>
 
                             {/* CREDIT COLUMN */}
                             <TableCell className="py-3.5 px-4 text-right font-bold text-emerald-600 whitespace-nowrap">
-                              {entry.credit > 0 ? `৳ ${toBnDigits(entry.credit.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` : '—'}
+                              {entry.credit > 0 ? `৳ ${formatDigits(entry.credit.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` : '—'}
                             </TableCell>
 
                             {/* RUNNING BALANCE COLUMN */}
@@ -2381,26 +2423,26 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                               entry.runningBalance < 0 ? "text-emerald-700 font-black" : "text-rose-600 font-black"
                             )}>
                               {entry.runningBalance < 0
-                                ? `-৳ ${toBnDigits(Math.abs(entry.runningBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
-                                : `৳ ${toBnDigits(entry.runningBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
+                                ? `-৳ ${formatDigits(Math.abs(entry.runningBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
+                                : `৳ ${formatDigits(entry.runningBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
                               }
                             </TableCell>
 
                             <TableCell className="py-3.5 px-4 text-center">
-                              {entry.description.includes('লোন গ্রহণ') ? (
+                              {isLoan ? (
                                 <span className="inline-flex items-center gap-1 bg-purple-100/90 text-purple-800 font-bold text-[11px] px-2.5 py-0.5 rounded-full shadow-2xs">
                                   <HandCoins className="w-3 h-3 text-purple-600" />
-                                  <span>লোন গ্রহণ</span>
+                                  <span>{t('partyProfile.badgeLoanIn')}</span>
                                 </span>
                               ) : isSale ? (
                                 <span className="inline-flex items-center gap-1 bg-emerald-100/90 text-emerald-800 font-bold text-[11px] px-2.5 py-0.5 rounded-full shadow-2xs">
                                   <FileText className="w-3 h-3 text-emerald-600" />
-                                  <span>{isCustomer ? 'বিক্রি (চালান)' : 'ক্রয় (চালান)'}</span>
+                                  <span>{isCustomer ? t('partyProfile.badgeSaleInvoice') : t('partyProfile.badgePurchaseInvoice')}</span>
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 bg-blue-100/90 text-blue-800 font-bold text-[11px] px-2.5 py-0.5 rounded-full shadow-2xs">
                                   <CreditCard className="w-3 h-3 text-blue-600" />
-                                  <span>জমা (পেমেন্ট)</span>
+                                  <span>{t('partyProfile.badgePaymentDeposit')}</span>
                                 </span>
                               )}
                             </TableCell>
@@ -2410,7 +2452,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     ) : (
                       <TableRow>
                         <TableCell colSpan={7} className="text-center py-12 text-slate-400 font-bold">
-                          কোনো লেনদেনের রেকর্ড পাওয়া যায়নি
+                          {t('partyProfile.noLedgerRecords')}
                         </TableCell>
                       </TableRow>
                     )}
@@ -2421,7 +2463,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               {/* 3. PAGINATION FOOTER BAR */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs font-semibold text-slate-500">
                 <div>
-                  মোট <strong className="text-slate-900 font-bold">{toBnDigits(filteredLedgerEntries.length)}</strong>টি লেনদেন দেখানো হচ্ছে
+                  {t('partyProfile.showingTxnsCount', { count: formatDigits(filteredLedgerEntries.length) })}
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -2456,7 +2498,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                           : "border-slate-200 text-slate-600 hover:bg-slate-50"
                       )}
                     >
-                      {toBnDigits(pNum)}
+                      {formatDigits(pNum)}
                     </Button>
                   ))}
 
@@ -2481,12 +2523,12 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
 
                   <Select value={String(itemsPerPage)} onValueChange={val => setItemsPerPage(Number(val))}>
                     <SelectTrigger className="w-24 h-7 rounded-lg border-slate-200 text-xs font-bold ml-2">
-                      <SelectValue />
+                      <SelectValue>{t('partyProfile.perPageOption', { count: formatDigits(itemsPerPage) })}</SelectValue>
                     </SelectTrigger>
                     <SelectContent className="font-bengali text-xs">
-                      <SelectItem value="10">১০ / পেজ</SelectItem>
-                      <SelectItem value="25">২৫ / পেজ</SelectItem>
-                      <SelectItem value="50">৫০ / পেজ</SelectItem>
+                      <SelectItem value="10">{t('partyProfile.perPageOption', { count: formatDigits(10) })}</SelectItem>
+                      <SelectItem value="25">{t('partyProfile.perPageOption', { count: formatDigits(25) })}</SelectItem>
+                      <SelectItem value="50">{t('partyProfile.perPageOption', { count: formatDigits(50) })}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -2496,7 +2538,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
           </Card>
         )}
 
-        {/* TAB 3: SALES (বিক্রি) TAB CONTENT - MATCHES IMAGE 1 EXACTLY */}
+        {/* TAB 3: SALES TAB CONTENT */}
         {activeMainTab === 'sales' && (
           <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs">
             <CardContent className="p-4 sm:p-5 space-y-4">
@@ -2507,7 +2549,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 {/* Left Filter Controls */}
                 <div className="flex flex-wrap items-center gap-2.5 flex-1">
                   
-                  {/* Bengali Date Range Picker */}
+                  {/* Date Range Picker */}
                   <BengaliDateRangePicker
                     startDate={startDate}
                     endDate={endDate}
@@ -2515,19 +2557,27 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       setStartDate(start);
                       setEndDate(end);
                     }}
-                    placeholder="তারিখ ফিল্টার"
+                    placeholder={t('partyProfile.dateFilterPlaceholder')}
                   />
 
                   {/* Status Filter Dropdown */}
-                  <Select defaultValue="all">
+                  <Select value={salesStatusFilter} onValueChange={(v: any) => setSalesStatusFilter(v || 'all')}>
                     <SelectTrigger className="w-36 h-9 bg-white border-slate-200 rounded-xl text-xs font-bold">
-                      <SelectValue placeholder="সব স্ট্যাটাস" />
+                      <SelectValue>
+                        {salesStatusFilter === 'paid'
+                          ? t('partyProfile.statusPaid')
+                          : salesStatusFilter === 'due'
+                            ? t('partyProfile.statusDue')
+                            : salesStatusFilter === 'partial'
+                              ? t('partyProfile.statusPartialPaid')
+                              : t('partyProfile.allStatuses')}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent className="font-bengali text-xs">
-                      <SelectItem value="all">সব স্ট্যাটাস</SelectItem>
-                      <SelectItem value="paid">পরিশোধিত</SelectItem>
-                      <SelectItem value="due">বকেয়া</SelectItem>
-                      <SelectItem value="partial">আংশিক পরিশোধিত</SelectItem>
+                      <SelectItem value="all">{t('partyProfile.allStatuses')}</SelectItem>
+                      <SelectItem value="paid">{t('partyProfile.statusPaid')}</SelectItem>
+                      <SelectItem value="due">{t('partyProfile.statusDue')}</SelectItem>
+                      <SelectItem value="partial">{t('partyProfile.statusPartialPaid')}</SelectItem>
                     </SelectContent>
                   </Select>
 
@@ -2537,13 +2587,19 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       <SelectTrigger className="w-40 h-9 bg-white border-slate-200 rounded-xl text-xs font-bold text-slate-800">
                         <div className="flex items-center gap-1.5 truncate">
                           <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                          <SelectValue placeholder="সব সাইট" />
+                          <SelectValue>
+                            {selectedSite === 'all'
+                              ? t('partyProfile.allSitesPlaceholder')
+                              : selectedSite === '__no_site__'
+                                ? t('partyProfile.generalLedgerShort')
+                                : selectedSite}
+                          </SelectValue>
                         </div>
                       </SelectTrigger>
                       <SelectContent className="font-bengali text-xs">
-                        <SelectItem value="all">সব সাইট (একত্রিত)</SelectItem>
+                        <SelectItem value="all">{t('partyProfile.allSitesCombined')}</SelectItem>
                         {hasUnassignedSiteTx && (
-                          <SelectItem value="__no_site__">📦 সাধারণ খাতা (সাইট ছাড়া)</SelectItem>
+                          <SelectItem value="__no_site__">{t('partyProfile.generalLedgerOption')}</SelectItem>
                         )}
                         {availableSites.map((s, idx) => (
                           <SelectItem key={idx} value={s}>
@@ -2558,7 +2614,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   <div className="relative flex-1 min-w-[200px] max-w-sm">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <Input
-                      placeholder="ইনভয়েস / গ্রাহক / বিবরণ খুঁজুন..."
+                      placeholder={t('partyProfile.searchSalesPlaceholder')}
                       className="pl-9 h-9 text-xs rounded-xl bg-white border-slate-200"
                     />
                   </div>
@@ -2566,15 +2622,15 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   {/* Filter Button */}
                   <Button variant="outline" className="h-9 px-3.5 border-slate-200 text-slate-700 font-bold text-xs rounded-xl bg-white hover:bg-slate-50 flex items-center gap-1.5">
                     <Filter className="w-3.5 h-3.5 text-slate-500" />
-                    <span>ফিল্টার</span>
+                    <span>{t('partyProfile.btnFilter')}</span>
                   </Button>
                 </div>
 
-                {/* Right Action Button: + নতুন বিক্রি */}
+                {/* Right Action Button: + New Sale */}
                 <Link href="/pos">
                   <Button className="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5">
                     <Plus className="w-4 h-4" />
-                    <span>নতুন বিক্রি</span>
+                    <span>{t('partyProfile.btnNewSale')}</span>
                   </Button>
                 </Link>
               </div>
@@ -2584,122 +2640,122 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 <Table>
                   <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                     <TableRow className="text-xs text-slate-700 font-black">
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">ইনভয়েস নং</TableHead>
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">তারিখ</TableHead>
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{isEngineer ? 'গ্রাহকের নাম' : isSupplier ? 'সরবরাহকৃত পণ্য' : 'পণ্যর ধরণ'}</TableHead>
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{isEngineer ? 'পণ্য ও পরিমাণ' : isSupplier ? 'চালান মূল্য (৳)' : 'মোট পরিমাণ (৳)'}</TableHead>
-                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">{isEngineer ? 'চালান মূল্য (৳)' : isSupplier ? 'পরিশোধ (৳)' : 'প্রাপ্তি (৳)'}</TableHead>
-                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">{isEngineer ? 'অর্জিত কমিশন (৳)' : 'বকেয়া (৳)'}</TableHead>
-                      <TableHead className="py-3 px-4 text-center font-black text-slate-900">স্ট্যাটাস</TableHead>
-                      <TableHead className="py-3 px-4 text-center font-black text-slate-900">অ্যাকশন</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('partyProfile.colInvoiceNo')}</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('partyProfile.colDate')}</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{isEngineer ? t('partyProfile.colCustomerName') : isSupplier ? t('partyProfile.colSuppliedGoods') : t('partyProfile.colProductType')}</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{isEngineer ? t('partyProfile.colProductQty') : isSupplier ? t('partyProfile.colInvoiceValue') : t('partyProfile.colTotalAmount')}</TableHead>
+                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">{isEngineer ? t('partyProfile.colInvoiceValue') : isSupplier ? t('partyProfile.colPaid') : t('partyProfile.colReceived')}</TableHead>
+                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">{isEngineer ? t('partyProfile.colEarnedComm') : t('partyProfile.colDue')}</TableHead>
+                      <TableHead className="py-3 px-4 text-center font-black text-slate-900">{t('partyProfile.colStatus')}</TableHead>
+                      <TableHead className="py-3 px-4 text-center font-black text-slate-900">{t('partyProfile.colAction')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs font-bold text-slate-800 divide-y divide-slate-100">
                     {siteTransactions.filter(t => isSupplier ? t.transactionType === 'purchase' : (t.transactionType === 'sale' || !t.transactionType)).length > 0 ? (
-                      siteTransactions.filter(t => isSupplier ? t.transactionType === 'purchase' : (t.transactionType === 'sale' || !t.transactionType)).map(t => {
+                      siteTransactions.filter(t => isSupplier ? t.transactionType === 'purchase' : (t.transactionType === 'sale' || !t.transactionType)).map(tx => {
                         let meta: any = {};
-                        if (t.notes && typeof t.notes === 'string' && t.notes.trim().startsWith('{')) {
-                          try { meta = JSON.parse(t.notes.split('\n')[0]); } catch {}
+                        if (tx.notes && typeof tx.notes === 'string' && tx.notes.trim().startsWith('{')) {
+                          try { meta = JSON.parse(tx.notes.split('\n')[0]); } catch {}
                         }
-                        const comm = Number(meta.engineerTotalCommission || (t as any).engineerTotalCommission || 0);
-                        const rodKg = Number(meta.engineerRodKg || (t as any).engineerRodKg || 0);
-                        const cemBags = Number(meta.engineerCementBags || (t as any).engineerCementBags || 0);
+                        const comm = Number(meta.engineerTotalCommission || (tx as any).engineerTotalCommission || 0);
+                        const rodKg = Number(meta.engineerRodKg || (tx as any).engineerRodKg || 0);
+                        const cemBags = Number(meta.engineerCementBags || (tx as any).engineerCementBags || 0);
 
-                        const due = t.dueAmount !== undefined ? t.dueAmount : (t.totalAmount - (t.paidAmount || 0));
+                        const due = tx.dueAmount !== undefined ? tx.dueAmount : (tx.totalAmount - (tx.paidAmount || 0));
                         const isPaid = due <= 0;
-                        const isPartial = !isPaid && (t.paidAmount || 0) > 0;
+                        const isPartial = !isPaid && (tx.paidAmount || 0) > 0;
                         return (
                           <TableRow 
-                            key={t.id} 
+                            key={tx.id} 
                             className="hover:bg-slate-50/70 transition-colors cursor-pointer"
-                            onClick={() => setSelectedInvoiceTx(t)}
+                            onClick={() => setSelectedInvoiceTx(tx)}
                           >
                             <TableCell className="py-3.5 px-4 text-left font-mono font-bold text-blue-600 hover:underline">
-                              <div>{t.invoiceNo || (isSupplier ? `PUR-${t.id.slice(0, 6).toUpperCase()}` : `INV-${t.id.slice(0, 6).toUpperCase()}`)}</div>
-                              {t.siteName && (
+                              <div>{tx.invoiceNo || (isSupplier ? `PUR-${tx.id.slice(0, 6).toUpperCase()}` : `INV-${tx.id.slice(0, 6).toUpperCase()}`)}</div>
+                              {tx.siteName && (
                                 <div className="inline-flex items-center gap-1 text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded font-sans font-semibold mt-0.5">
-                                  <MapPin className="w-2.5 h-2.5" /> {t.siteName}
+                                  <MapPin className="w-2.5 h-2.5" /> {tx.siteName}
                                 </div>
                               )}
                             </TableCell>
 
                             <TableCell className="py-3.5 px-4 text-left text-slate-700 font-medium">
-                              {formatBnDate(t.createdAt, 'dd MMMM yyyy')}
+                              {formatBnDate(tx.createdAt, 'dd MMMM yyyy')}
                             </TableCell>
 
                             <TableCell className="py-3.5 px-4 text-left text-slate-800 font-bold">
-                              {isEngineer ? (t.customerName || 'খুচরা গ্রাহক') : isSupplier ? (t.items && t.items.length > 0 ? t.items.map((i: any) => cleanLegacyBengaliText(i.product_name || i.name || 'পণ্য')).join(', ') : 'পণ্য সামগ্রী') : 'সিমেন্ট / রড'}
+                              {isEngineer ? (tx.customerName || t('partyProfile.retailCustomerFallback')) : isSupplier ? (tx.items && tx.items.length > 0 ? tx.items.map((i: any) => cleanLegacyBengaliText(i.product_name || i.name || t('partyProfile.itemFallback'))).join(', ') : t('partyProfile.goodsFallback')) : t('partyProfile.cementRodFallback')}
                             </TableCell>
 
                             <TableCell className="py-3.5 px-4 text-left text-slate-700">
                               {isEngineer ? (
                                 <div className="space-y-0.5 text-[11px]">
-                                  {rodKg > 0 && <span className="block text-slate-800 font-semibold">রড: {toBnDigits(rodKg)} কেজি</span>}
-                                  {cemBags > 0 && <span className="block text-slate-800 font-semibold">সিমেন্ট: {toBnDigits(cemBags)} বস্তা</span>}
-                                  {!rodKg && !cemBags && <span>পণ্য সামগ্রী</span>}
+                                  {rodKg > 0 && <span className="block text-slate-800 font-semibold">{t('partyProfile.rodKgLine', { qty: formatDigits(rodKg) })}</span>}
+                                  {cemBags > 0 && <span className="block text-slate-800 font-semibold">{t('partyProfile.cementBagLine', { qty: formatDigits(cemBags) })}</span>}
+                                  {!rodKg && !cemBags && <span>{t('partyProfile.goodsFallback')}</span>}
                                 </div>
                               ) : isSupplier ? (
                                 <div className="space-y-0.5 text-[11px]">
                                   <span className="text-slate-900 font-bold block">
-                                    ৳ {toBnDigits((t.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                                    ৳ {formatDigits((tx.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                                   </span>
                                   {meta.laborPayer === 'supplier' && Number(meta.laborCost || 0) > 0 && (
                                     <span className="inline-block text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded mr-1">
-                                      লেবার: +৳{toBnDigits(Number(meta.laborCost || 0).toLocaleString('en-IN'))}
+                                      {t('partyProfile.laborBadge', { amount: formatDigits(Number(meta.laborCost || 0).toLocaleString('en-IN')) })}
                                     </span>
                                   )}
                                   {meta.shippingPayer === 'supplier' && Number(meta.shippingCost || 0) > 0 && (
                                     <span className="inline-block text-[10px] font-bold text-blue-800 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
-                                      গাড়ি ভাড়া: +৳{toBnDigits(Number(meta.shippingCost || 0).toLocaleString('en-IN'))}
+                                      {t('partyProfile.shippingBadge', { amount: formatDigits(Number(meta.shippingCost || 0).toLocaleString('en-IN')) })}
                                     </span>
                                   )}
                                 </div>
                               ) : (
                                 <span className="text-emerald-600 font-bold">
-                                  ৳ {t.totalAmount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                                  ৳ {formatDigits(tx.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                                 </span>
                               )}
                             </TableCell>
 
                             <TableCell className="py-3.5 px-4 text-right font-bold text-slate-900">
-                              ৳ {toBnDigits((t.paidAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                              ৳ {formatDigits((tx.paidAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                             </TableCell>
 
                             <TableCell className="py-3.5 px-4 text-right font-bold text-emerald-600">
                               {isEngineer ? (
                                 <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-black">
-                                  ৳ {toBnDigits(comm.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                                  ৳ {formatDigits(comm.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                                 </span>
                               ) : (
                                 <span className="text-rose-600 font-bold">
-                                  ৳ {toBnDigits(due.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                                  ৳ {formatDigits(due.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                                 </span>
                               )}
                             </TableCell>
 
                             <TableCell className="py-3.5 px-4 text-center">
-                              {t.status === 'pending' || t.status === 'draft' ? (
+                              {tx.status === 'pending' || tx.status === 'draft' ? (
                                 <span className="inline-block bg-purple-100/90 text-purple-700 font-black text-[11px] px-2.5 py-0.5 rounded-full border border-purple-200">
-                                  অপেক্ষমাণ (Pending)
+                                  {t('partyProfile.statusPending')}
                                 </span>
                               ) : isPaid ? (
                                 <span className="inline-block bg-emerald-100/80 text-emerald-700 font-bold text-[11px] px-3 py-0.5 rounded-full">
-                                  পরিশোধিত
+                                  {t('partyProfile.statusPaid')}
                                 </span>
                               ) : isPartial ? (
                                 <span className="inline-block bg-yellow-100/80 text-yellow-800 font-bold text-[11px] px-3 py-0.5 rounded-full">
-                                  আংশিক পরিশোধিত
+                                  {t('partyProfile.statusPartialPaid')}
                                 </span>
                               ) : (
                                 <span className="inline-block bg-amber-100/80 text-amber-700 font-bold text-[11px] px-3 py-0.5 rounded-full">
-                                  বকেয়া
+                                  {t('partyProfile.statusDue')}
                                 </span>
                               )}
                             </TableCell>
 
                             <TableCell className="py-3.5 px-4 text-center">
                               <button 
-                                onClick={(e) => { e.stopPropagation(); setSelectedInvoiceTx(t); }}
+                                onClick={(e) => { e.stopPropagation(); setSelectedInvoiceTx(tx); }}
                                 className="text-slate-400 hover:text-slate-700 transition-colors p-1 rounded-lg hover:bg-slate-100"
                               >
                                 👁️
@@ -2711,7 +2767,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     ) : (
                       <TableRow>
                         <TableCell colSpan={8} className="text-center py-12 text-slate-400 font-bold">
-                          কোনো বিক্রি চালানের রেকর্ড পাওয়া যায়নি
+                          {t('partyProfile.noSalesRecords')}
                         </TableCell>
                       </TableRow>
                     )}
@@ -2722,22 +2778,22 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               {/* 3. PAGINATION FOOTER */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs font-semibold text-slate-500">
                 <div>
-                  মোট <strong className="text-slate-900 font-bold">{toBnDigits(transactions.length)}</strong>টি ইনভয়েস দেখানো হচ্ছে
+                  {t('partyProfile.showingInvoicesCount', { count: formatDigits(transactions.length) })}
                 </div>
 
                 <div className="flex items-center gap-1.5">
                   <Button variant="outline" size="icon" className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600">«</Button>
                   <Button variant="outline" size="icon" className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600">‹</Button>
-                  <Button className="w-7 h-7 rounded-lg text-xs font-bold p-0 bg-blue-600 text-white">১</Button>
+                  <Button className="w-7 h-7 rounded-lg text-xs font-bold p-0 bg-blue-600 text-white">{formatDigits(1)}</Button>
                   <Button variant="outline" size="icon" className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600">›</Button>
                   <Button variant="outline" size="icon" className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600">»</Button>
-                  <Select defaultValue="10">
+                  <Select value={salesPerPage} onValueChange={(v) => setSalesPerPage(v || '10')}>
                     <SelectTrigger className="w-24 h-7 rounded-lg border-slate-200 text-xs font-bold ml-2">
-                      <SelectValue />
+                      <SelectValue>{t('partyProfile.perPageOption', { count: formatDigits(salesPerPage) })}</SelectValue>
                     </SelectTrigger>
                     <SelectContent className="font-bengali text-xs">
-                      <SelectItem value="10">১০ / পেজ</SelectItem>
-                      <SelectItem value="25">২৫ / পেজ</SelectItem>
+                      <SelectItem value="10">{t('partyProfile.perPageOption', { count: formatDigits(10) })}</SelectItem>
+                      <SelectItem value="25">{t('partyProfile.perPageOption', { count: formatDigits(25) })}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -2747,7 +2803,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
           </Card>
         )}
 
-        {/* TAB 4: PAYMENTS (পেমেন্ট) TAB CONTENT - MATCHES IMAGE 2 EXACTLY */}
+        {/* TAB 4: PAYMENTS TAB CONTENT */}
         {activeMainTab === 'payments' && (
           <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs">
             <CardContent className="p-4 sm:p-5 space-y-4">
@@ -2758,7 +2814,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 {/* Left Filter Controls */}
                 <div className="flex flex-wrap items-center gap-2.5 flex-1">
                   
-                  {/* Bengali Date Range Picker */}
+                  {/* Date Range Picker */}
                   <BengaliDateRangePicker
                     startDate={startDate}
                     endDate={endDate}
@@ -2766,20 +2822,30 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       setStartDate(start);
                       setEndDate(end);
                     }}
-                    placeholder="তারিখ ফিল্টার"
+                    placeholder={t('partyProfile.dateFilterPlaceholder')}
                   />
 
                   {/* Payment Method Select */}
-                  <Select defaultValue="all">
+                  <Select value={paymentsMethodFilter} onValueChange={(v) => setPaymentsMethodFilter(v || 'all')}>
                     <SelectTrigger className="w-40 h-9 bg-white border-slate-200 rounded-xl text-xs font-bold">
-                      <SelectValue placeholder="সব পেমেন্ট মেথড" />
+                      <SelectValue>
+                        {paymentsMethodFilter === 'cash'
+                          ? t('partyProfile.pmCash')
+                          : paymentsMethodFilter === 'bank'
+                            ? t('partyProfile.pmBank')
+                            : paymentsMethodFilter === 'bkash'
+                              ? t('partyProfile.pmBkash')
+                              : paymentsMethodFilter === 'nagad'
+                                ? t('partyProfile.pmNagad')
+                                : t('partyProfile.allPaymentMethods')}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent className="font-bengali text-xs">
-                      <SelectItem value="all">সব পেমেন্ট মেথড</SelectItem>
-                      <SelectItem value="cash">ক্যাশ</SelectItem>
-                      <SelectItem value="bank">ব্যাংক</SelectItem>
-                      <SelectItem value="bkash">বিকাশ</SelectItem>
-                      <SelectItem value="nagad">নগদ</SelectItem>
+                      <SelectItem value="all">{t('partyProfile.allPaymentMethods')}</SelectItem>
+                      <SelectItem value="cash">{t('partyProfile.pmCash')}</SelectItem>
+                      <SelectItem value="bank">{t('partyProfile.pmBank')}</SelectItem>
+                      <SelectItem value="bkash">{t('partyProfile.pmBkash')}</SelectItem>
+                      <SelectItem value="nagad">{t('partyProfile.pmNagad')}</SelectItem>
                     </SelectContent>
                   </Select>
 
@@ -2787,16 +2853,16 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   <div className="relative flex-1 min-w-[200px] max-w-sm">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <Input
-                      placeholder="রেফারেন্স / বিবরণ খুঁজুন..."
+                      placeholder={t('partyProfile.searchPaymentPlaceholder')}
                       className="pl-9 h-9 text-xs rounded-xl bg-white border-slate-200"
                     />
                   </div>
                 </div>
 
-                {/* Right Action Button: + টাকা গ্রহণ */}
+                {/* Right Action Button */}
                 <Button onClick={openGeneralPaymentModal} className="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5">
                   <Plus className="w-4 h-4" />
-                  <span>টাকা গ্রহণ</span>
+                  <span>{t('partyProfile.btnReceiveCash')}</span>
                 </Button>
               </div>
 
@@ -2808,12 +2874,12 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono font-bold text-xs text-blue-600">{p.refNo}</span>
                         <span className="font-black text-sm text-emerald-600">
-                          ৳ {p.credit.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                          ৳ {formatDigits(p.credit.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
                         <span>{formatBnDate(p.date, 'dd MMMM yyyy')}</span>
-                        <span className="font-bold text-slate-700">{p.paymentMethod || 'ক্যাশ'} {p.account ? `• ${p.account}` : ''}</span>
+                        <span className="font-bold text-slate-700">{p.paymentMethod || t('partyProfile.pmCash')} {p.account ? `• ${p.account}` : ''}</span>
                       </div>
                       {p.description && (
                         <p className="text-xs text-slate-700 font-medium pt-1 border-t border-slate-100">{p.description}</p>
@@ -2822,7 +2888,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   ))
                 ) : (
                   <div className="text-center py-10 text-slate-400 font-bold text-xs border border-dashed border-slate-200 rounded-2xl">
-                    কোনো পেমেন্টের রেকর্ড পাওয়া যায়নি
+                    {t('partyProfile.noPaymentRecords')}
                   </div>
                 )}
               </div>
@@ -2832,13 +2898,13 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 <Table>
                   <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                     <TableRow className="text-xs text-slate-700 font-black">
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">রসিদ নং</TableHead>
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">তারিখ</TableHead>
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">পেমেন্ট মেথড</TableHead>
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">অ্যাকাউন্ট</TableHead>
-                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">টাকা (৳)</TableHead>
-                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">বিবরণ</TableHead>
-                      <TableHead className="py-3 px-4 text-center font-black text-slate-900">অ্যাকশন</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('partyProfile.colReceiptNo')}</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('partyProfile.colDate')}</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('partyProfile.colPaymentMethod')}</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('partyProfile.colAccount')}</TableHead>
+                      <TableHead className="py-3 px-4 text-right font-black text-slate-900">{t('partyProfile.colAmount')}</TableHead>
+                      <TableHead className="py-3 px-4 text-left font-black text-slate-900">{t('partyProfile.colDescription')}</TableHead>
+                      <TableHead className="py-3 px-4 text-center font-black text-slate-900">{t('partyProfile.colAction')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs font-bold text-slate-800 divide-y divide-slate-100">
@@ -2854,7 +2920,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                           </TableCell>
 
                           <TableCell className="py-3.5 px-4 text-left text-slate-800 font-bold">
-                            {p.paymentMethod || 'ক্যাশ'}
+                            {p.paymentMethod || t('partyProfile.pmCash')}
                           </TableCell>
 
                           <TableCell className="py-3.5 px-4 text-left text-slate-600 font-medium">
@@ -2862,11 +2928,11 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                           </TableCell>
 
                           <TableCell className="py-3.5 px-4 text-right font-bold text-emerald-600">
-                            ৳ {p.credit.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                            ৳ {formatDigits(p.credit.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                           </TableCell>
 
                           <TableCell className="py-3.5 px-4 text-left text-slate-700 font-medium">
-                            {p.description || 'ক্যাশ পেমেন্ট'}
+                            {p.description || t('partyProfile.cashPaymentFallback')}
                           </TableCell>
 
                           <TableCell className="py-3.5 px-4 text-center">
@@ -2879,7 +2945,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     ) : (
                       <TableRow>
                         <TableCell colSpan={7} className="text-center py-12 text-slate-400 font-bold">
-                          কোনো পেমেন্টের রেকর্ড পাওয়া যায়নি
+                          {t('partyProfile.noPaymentRecords')}
                         </TableCell>
                       </TableRow>
                     )}
@@ -2890,22 +2956,22 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               {/* 3. PAGINATION FOOTER */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs font-semibold text-slate-500">
                 <div>
-                  মোট <strong className="text-slate-900 font-bold">{toBnDigits(ledgerEntries.filter(e => e.type === 'PAYMENT').length)}</strong>টি লেনদেন দেখানো হচ্ছে
+                  {t('partyProfile.showingTxnsCount', { count: formatDigits(ledgerEntries.filter(e => e.type === 'PAYMENT').length) })}
                 </div>
 
                 <div className="flex items-center gap-1.5">
                   <Button variant="outline" size="icon" className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600">«</Button>
                   <Button variant="outline" size="icon" className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600">‹</Button>
-                  <Button className="w-7 h-7 rounded-lg text-xs font-bold p-0 bg-blue-600 text-white">১</Button>
+                  <Button className="w-7 h-7 rounded-lg text-xs font-bold p-0 bg-blue-600 text-white">{formatDigits(1)}</Button>
                   <Button variant="outline" size="icon" className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600">›</Button>
                   <Button variant="outline" size="icon" className="w-7 h-7 rounded-lg border-slate-200 text-xs text-slate-600">»</Button>
-                  <Select defaultValue="10">
+                  <Select value={paymentsPerPage} onValueChange={(v) => setPaymentsPerPage(v || '10')}>
                     <SelectTrigger className="w-24 h-7 rounded-lg border-slate-200 text-xs font-bold ml-2">
-                      <SelectValue />
+                      <SelectValue>{t('partyProfile.perPageOption', { count: formatDigits(paymentsPerPage) })}</SelectValue>
                     </SelectTrigger>
                     <SelectContent className="font-bengali text-xs">
-                      <SelectItem value="10">১০ / পেজ</SelectItem>
-                      <SelectItem value="25">২৫ / পেজ</SelectItem>
+                      <SelectItem value="10">{t('partyProfile.perPageOption', { count: formatDigits(10) })}</SelectItem>
+                      <SelectItem value="25">{t('partyProfile.perPageOption', { count: formatDigits(25) })}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -2915,7 +2981,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
           </Card>
         )}
 
-        {/* TAB 5: DOCUMENTS (ডকুমেন্টস) TAB CONTENT */}
+        {/* TAB 5: DOCUMENTS TAB CONTENT */}
         {activeMainTab === 'documents' && (
           <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
             <CardContent className="p-6 sm:p-10">
@@ -2924,20 +2990,20 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   <FileText className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="text-sm font-bold text-slate-800">কোনো ফাইল বা ডকুমেন্ট যুক্ত করা হয়নি</h4>
+                  <h4 className="text-sm font-bold text-slate-800">{t('partyProfile.noDocumentsTitle')}</h4>
                   <p className="text-xs text-slate-500 max-w-md">
-                    আপনার গ্রাহক বা সরবরাহকারীর সংগে সম্পর্কিত যেকোনো ডকুমেন্টস (যেমন: NID, Trade License, TIN ইত্যাদি) এখানে নিরাপদে আপলোড করে রাখতে পারেন।
+                    {t('partyProfile.documentsEmptyDesc')}
                   </p>
                 </div>
                 <label className="cursor-pointer pt-2">
                   <input
                     type="file"
                     className="hidden"
-                    onChange={() => toast.info('ডকুমেন্ট আপলোড সুবিধা শীঘ্রই চালু হচ্ছে')}
+                    onChange={() => toast.info(t('partyProfile.toastDocUploadSoon'))}
                   />
                   <Button type="button" className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xs h-9 px-4">
                     <Plus className="w-4 h-4" />
-                    <span>নতুন ডকুমেন্ট আপলোড করুন</span>
+                    <span>{t('partyProfile.uploadNewDocBtn')}</span>
                   </Button>
                 </label>
               </div>
@@ -2945,18 +3011,18 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
           </Card>
         )}
 
-        {/* TAB 6: NOTES (নোটস) TAB CONTENT */}
+        {/* TAB 6: NOTES TAB CONTENT */}
         {activeMainTab === 'notes' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             
-            {/* Column 1: অভ্যন্তরীণ নোট */}
+            {/* Column 1: Internal Note */}
             <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
               <CardContent className="p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900">অভ্যন্তরীণ নোট</h3>
+                  <h3 className="text-sm font-bold text-slate-900">{t('partyProfile.internalNoteTitle')}</h3>
                   {party?.createdAt && (
                     <span className="text-[11px] text-slate-400 font-medium">
-                      যুক্ত করার তারিখ: {formatBnDate(party.createdAt, 'dd MMMM yyyy')}
+                      {t('partyProfile.addedDateLabel', { date: formatBnDate(party.createdAt, 'dd MMMM yyyy') })}
                     </span>
                   )}
                 </div>
@@ -2967,26 +3033,26 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       {party.note}
                     </p>
                     <div className="border-t border-amber-200/60 pt-2 flex items-center justify-between text-[11px] text-amber-900/80 font-medium">
-                      <span>নিবন্ধিত নোট</span>
+                      <span>{t('partyProfile.registeredNoteBadge')}</span>
                     </div>
                   </div>
                 ) : (
                   <div className="py-12 text-center text-xs font-bold text-slate-400 border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
-                    কোনো অভ্যন্তরীণ নোট যুক্ত করা হয়নি
+                    {t('partyProfile.noInternalNote')}
                   </div>
                 )}
               </CardContent>
             </Card>
 
-            {/* Column 2: কল ইতিহাস */}
+            {/* Column 2: Call History */}
             <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
               <CardContent className="p-5 space-y-4">
                 <div className="border-b border-slate-100 pb-3">
-                  <h3 className="text-sm font-bold text-slate-900">কল ইতিহাস</h3>
+                  <h3 className="text-sm font-bold text-slate-900">{t('partyProfile.callHistoryTitle')}</h3>
                 </div>
 
                 <div className="py-12 text-center text-xs font-bold text-slate-400 border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
-                  কোনো কল ইতিহাস সংরক্ষণ করা নেই
+                  {t('partyProfile.noCallHistory')}
                 </div>
               </CardContent>
             </Card>
@@ -3006,6 +3072,8 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               {(() => {
                 const isLoanTx = selectedInvoiceTx.transactionType === 'loan_in' || 
                   (selectedInvoiceTx as any).transaction_type === 'loan_in' ||
+                  String(selectedInvoiceTx.invoiceNo || selectedInvoiceTx.orderId || '').startsWith('LOAN-') ||
+                  String(selectedInvoiceTx.description || selectedInvoiceTx.note || '').includes(t('partyProfile.badgeLoanIn')) ||
                   String(selectedInvoiceTx.description || selectedInvoiceTx.note || '').includes('লোন গ্রহণ');
 
                 const isPaymentTx = isLoanTx ||
@@ -3021,8 +3089,8 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     id: selectedInvoiceTx.id,
                     voucherNo: selectedInvoiceTx.orderId || selectedInvoiceTx.invoiceNo || selectedInvoiceTx.id,
                     type: (isLoanTx ? 'income' : (isCustomer ? 'income' : 'expense')) as any,
-                    category: isLoanTx ? 'লোন গ্রহণ' : undefined,
-                    partyName: isCustomer ? (selectedInvoiceTx.customerName || party?.name || 'গ্রাহক') : (selectedInvoiceTx.supplierName || party?.name || 'সরবরাহকারী'),
+                    category: isLoanTx ? t('partyProfile.badgeLoanIn') : undefined,
+                    partyName: isCustomer ? (selectedInvoiceTx.customerName || party?.name || t('partyProfile.customerFallback')) : (selectedInvoiceTx.supplierName || party?.name || t('partyProfile.supplierFallback')),
                     partyPhone: party?.phone || '',
                     partyAddress: party?.address || '',
                     amount: selectedInvoiceTx.paidAmount || selectedInvoiceTx.totalAmount,
@@ -3030,7 +3098,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     paymentMethod: selectedInvoiceTx.paymentMethod || 'cash',
                     bankName: selectedInvoiceTx.bankName,
                     chequeNo: selectedInvoiceTx.chequeNo,
-                    description: selectedInvoiceTx.description || selectedInvoiceTx.note || (isLoanTx ? 'লোন গ্রহণ ভাউচার' : 'পেমেন্ট ভাউচার'),
+                    description: selectedInvoiceTx.description || selectedInvoiceTx.note || (isLoanTx ? t('partyProfile.loanVoucherFallback') : t('partyProfile.paymentVoucherFallback')),
                     createdAt: selectedInvoiceTx.createdAt
                   };
 
@@ -3055,7 +3123,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   const returnData = {
                     id: selectedInvoiceTx.id,
                     invoiceNo: selectedInvoiceTx.orderId || selectedInvoiceTx.invoiceNo || `RET-${String(selectedInvoiceTx.id).slice(0, 6).toUpperCase()}`,
-                    customerName: selectedInvoiceTx.customerName || (isCustomer ? (party?.name || 'সম্মানিত গ্রাহক') : 'সম্মানিত গ্রাহক'),
+                    customerName: selectedInvoiceTx.customerName || (isCustomer ? (party?.name || t('partyProfile.honoredCustomer')) : t('partyProfile.honoredCustomer')),
                     customerPhone: selectedInvoiceTx.customerPhone || (isCustomer ? (party?.phone || '') : ''),
                     customerAddress: selectedInvoiceTx.customerAddress || (isCustomer ? (party?.address || '') : ''),
                     totalReturnValue: selectedInvoiceTx.totalAmount,
@@ -3066,13 +3134,13 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     dueAmount: selectedInvoiceTx.dueAmount,
                     items: selectedInvoiceTx.items || [],
                     returnedItems: (selectedInvoiceTx.items || []).map((it: any) => ({
-                      name: cleanLegacyBengaliText(it.name || it.product_name || 'পণ্য'),
+                      name: cleanLegacyBengaliText(it.name || it.product_name || t('partyProfile.itemFallback')),
                       quantity: Number(it.quantity || 1),
                       price: Number(it.price || it.rate || 0),
-                      unit: it.unit || 'টি',
+                      unit: it.unit || t('partyProfile.unitFallback'),
                       total: Number(it.total || (it.quantity * (it.price || it.rate)) || 0)
                     })),
-                    reason: selectedInvoiceTx.note || selectedInvoiceTx.notes || 'পণ্য ফেরত',
+                    reason: selectedInvoiceTx.note || selectedInvoiceTx.notes || t('partyProfile.returnReasonFallback'),
                     createdAt: selectedInvoiceTx.createdAt,
                     paymentMethod: selectedInvoiceTx.paymentMethod || 'cash'
                   };
@@ -3105,7 +3173,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     id: selectedInvoiceTx.id,
                     invoiceNo: selectedInvoiceTx.orderId || selectedInvoiceTx.invoiceNo || `INV-${String(selectedInvoiceTx.id).slice(0, 6).toUpperCase()}`,
                     orderId: selectedInvoiceTx.orderId || selectedInvoiceTx.id,
-                    customerName: selectedInvoiceTx.customerName || (isCustomer ? (party?.name || 'সম্মানিত গ্রাহক') : 'সম্মানিত গ্রাহক'),
+                    customerName: selectedInvoiceTx.customerName || (isCustomer ? (party?.name || t('partyProfile.honoredCustomer')) : t('partyProfile.honoredCustomer')),
                     customerPhone: selectedInvoiceTx.customerPhone || (isCustomer ? (party?.phone || '') : ''),
                     customerAddress: selectedInvoiceTx.customerAddress || (isCustomer ? (party?.address || '') : ''),
                     siteName: (selectedInvoiceTx as any).siteName || (selectedInvoiceTx as any).site_name || meta.siteName || meta.site_name || '',
@@ -3115,10 +3183,10 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     paidAmount: selectedInvoiceTx.paidAmount,
                     dueAmount: selectedInvoiceTx.dueAmount,
                     items: (selectedInvoiceTx.items || []).map((it: any) => ({
-                      name: cleanLegacyBengaliText(it.name || it.product_name || 'পণ্য'),
+                      name: cleanLegacyBengaliText(it.name || it.product_name || t('partyProfile.itemFallback')),
                       quantity: Number(it.quantity || 1),
                       price: Number(it.price || it.rate || 0),
-                      unit: it.unit || 'টি',
+                      unit: it.unit || t('partyProfile.unitFallback'),
                       totalPrice: Number(it.totalPrice || (it.quantity * (it.price || it.rate)) || 0)
                     })),
                     createdAt: selectedInvoiceTx.createdAt,
@@ -3152,17 +3220,17 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                   id: selectedInvoiceTx.id,
                   invoiceNo: selectedInvoiceTx.orderId || selectedInvoiceTx.invoiceNo || `PUR-${String(selectedInvoiceTx.id).slice(0, 6).toUpperCase()}`,
                   orderId: selectedInvoiceTx.orderId || selectedInvoiceTx.id,
-                  supplierName: selectedInvoiceTx.supplierName || party?.name || 'সরবরাহকারী',
+                  supplierName: selectedInvoiceTx.supplierName || party?.name || t('partyProfile.supplierFallback'),
                   supplierPhone: party?.phone || '',
                   supplierAddress: party?.address || '',
                   totalAmount: selectedInvoiceTx.totalAmount,
                   paidAmount: selectedInvoiceTx.paidAmount,
                   dueAmount: selectedInvoiceTx.dueAmount,
                   items: (selectedInvoiceTx.items || []).map((it: any) => ({
-                    name: cleanLegacyBengaliText(it.name || it.product_name || 'পণ্য'),
+                    name: cleanLegacyBengaliText(it.name || it.product_name || t('partyProfile.itemFallback')),
                     quantity: Number(it.quantity || 1),
                     price: Number(it.price || it.rate || 0),
-                    unit: it.unit || 'টি',
+                    unit: it.unit || t('partyProfile.unitFallback'),
                     totalPrice: Number(it.totalPrice || (it.quantity * it.price) || 0)
                   })),
                   createdAt: selectedInvoiceTx.createdAt,
@@ -3209,7 +3277,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
         preselectedParty={party ? { id: party.id, name: party.name, phone: party.phone } : undefined}
         onSuccess={() => {
           loadData();
-          toast.success('কাস্টমার লেজার সফলভাবে হালনাগাদ করা হয়েছে!');
+          toast.success(t('partyProfile.toastLedgerUpdated'));
         }}
       />
 
@@ -3219,41 +3287,41 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
               <MapPin className="w-4 h-4 text-blue-600" />
-              <span>কাস্টমারের নতুন সাইট যুক্ত করুন</span>
+              <span>{t('partyProfile.addSiteModalTitle')}</span>
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3.5 py-2 text-xs">
             <div>
-              <Label className="text-xs font-bold text-slate-700">সাইটের নাম *</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('partyProfile.siteNameLabel')}</Label>
               <Input
                 value={newSiteName}
                 onChange={e => setNewSiteName(e.target.value)}
-                placeholder="যেমন: মিয়াপাড়া সাইট, বাসভবন, মার্কেট প্রজেক্ট..."
+                placeholder={t('partyProfile.siteNamePlaceholder')}
                 className="mt-1 h-9 rounded-xl text-xs"
               />
             </div>
             <div>
-              <Label className="text-xs font-bold text-slate-700">সাইটের পূর্ণ ঠিকানা (ঐচ্ছিক)</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('partyProfile.siteAddressLabel')}</Label>
               <Input
                 value={newSiteAddress}
                 onChange={e => setNewSiteAddress(e.target.value)}
-                placeholder="যেমন: মিয়াপাড়া মোড়, গোপালগঞ্জ"
+                placeholder={t('partyProfile.siteAddressPlaceholder')}
                 className="mt-1 h-9 rounded-xl text-xs"
               />
             </div>
             <div>
-              <Label className="text-xs font-bold text-slate-700">সাইটের দায়িত্বপ্রাপ্ত ব্যক্তি / মিস্ত্রি (ঐচ্ছিক)</Label>
+              <Label className="text-xs font-bold text-slate-700">{t('partyProfile.siteContactLabel')}</Label>
               <Input
                 value={newSiteContact}
                 onChange={e => setNewSiteContact(e.target.value)}
-                placeholder="যেমন: রফিক মিস্ত্রি (০১৭১১...)"
+                placeholder={t('partyProfile.siteContactPlaceholder')}
                 className="mt-1 h-9 rounded-xl text-xs"
               />
             </div>
           </div>
           <DialogFooter className="gap-2 pt-2">
             <Button variant="outline" size="sm" onClick={() => setIsAddSiteOpen(false)} className="rounded-xl font-bold">
-              বাতিল
+              {t('dues.btnCancel')}
             </Button>
             <Button 
               size="sm" 
@@ -3261,7 +3329,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               disabled={isSavingSite} 
               className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold"
             >
-              {isSavingSite ? 'সংরক্ষণ হচ্ছে...' : 'সাইট যুক্ত করুন'}
+              {isSavingSite ? t('partyProfile.btnSaving') : t('partyProfile.btnAddSite')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -3275,7 +3343,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               <span className="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
                 <DollarSign className="w-4 h-4" />
               </span>
-              <span>বকেয়া মওকুফ / রাইট-অফ (Waive-off)</span>
+              <span>{t('dues.waiveModalTitle')}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -3283,23 +3351,23 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
             <div className="space-y-4 py-2">
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
                 <div className="flex justify-between items-center">
-                  <span className="text-xs text-slate-500 font-bold">গ্রাহকের নাম:</span>
+                  <span className="text-xs text-slate-500 font-bold">{t('dues.waiveCustomerName')}</span>
                   <span className="text-sm font-black text-slate-900">{party.name}</span>
                 </div>
                 {party.businessName && (
                   <div className="flex justify-between items-center">
-                    <span className="text-xs text-slate-500 font-bold">প্রতিষ্ঠান:</span>
+                    <span className="text-xs text-slate-500 font-bold">{t('dues.waiveBusinessName')}</span>
                     <span className="text-xs font-bold text-slate-700">{party.businessName}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center">
-                  <span className="text-xs text-slate-500 font-bold">বর্তমান বকেয়া:</span>
-                  <span className="text-sm font-black text-rose-600">৳ {toBnDigits(totalDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                  <span className="text-xs text-slate-500 font-bold">{t('dues.waiveCurrentDue')}</span>
+                  <span className="text-sm font-black text-rose-600">৳ {formatDigits(totalDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">মওকুফের পরিমাণ (টাকা):</Label>
+                <Label className="text-xs font-bold text-slate-700">{t('dues.waiveAmountLabel')}</Label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">৳</span>
                   <Input
@@ -3307,7 +3375,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     value={waiveAmount || ''}
                     onChange={(e) => setWaiveAmount(Number(e.target.value) || 0)}
                     className="pl-8 rounded-xl font-mono font-black text-sm h-10 border-slate-200"
-                    placeholder="০"
+                    placeholder={formatDigits(0)}
                     max={totalDue}
                   />
                 </div>
@@ -3317,7 +3385,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     onClick={() => setWaiveAmount(Number(Number(totalDue).toFixed(2)))}
                     className="text-[11px] font-bold text-blue-600 hover:underline bg-blue-50 px-2 py-0.5 rounded cursor-pointer"
                   >
-                    সম্পূর্ণ বকেয়া (৳{toBnDigits(Number(totalDue).toFixed(2))})
+                    {t('dues.waiveFullDueBtn', { amount: formatDigits(Number(totalDue).toFixed(2)) })}
                   </button>
                   {Math.round(totalDue) > 20 && (
                     <button
@@ -3325,7 +3393,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       onClick={() => setWaiveAmount(20)}
                       className="text-[11px] font-bold text-slate-600 hover:underline bg-slate-100 px-2 py-0.5 rounded cursor-pointer"
                     >
-                      ২০ টাকা
+                      {t('dues.waiveTakaBtn', { amount: formatDigits(20) })}
                     </button>
                   )}
                   {Math.round(totalDue) > 10 && (
@@ -3334,19 +3402,19 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                       onClick={() => setWaiveAmount(10)}
                       className="text-[11px] font-bold text-slate-600 hover:underline bg-slate-100 px-2 py-0.5 rounded cursor-pointer"
                     >
-                      ১০ টাকা
+                      {t('dues.waiveTakaBtn', { amount: formatDigits(10) })}
                     </button>
                   )}
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">মওকুফের কারণ / বিবরণ:</Label>
+                <Label className="text-xs font-bold text-slate-700">{t('dues.waiveReasonLabel')}</Label>
                 <Input
                   value={waiveReason}
                   onChange={(e) => setWaiveReason(e.target.value)}
                   className="rounded-xl text-xs font-bold h-10 border-slate-200"
-                  placeholder="যেমন: খুচরা বকেয়া মওকুফ"
+                  placeholder={t('dues.waiveReasonPlaceholder')}
                 />
               </div>
 
@@ -3355,16 +3423,16 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-rose-600" />
-                    মওকুফ সিকিউরিটি পাসওয়ার্ড:
+                    {t('dues.waivePinLabel')}
                   </Label>
-                  <span className="text-[10px] text-slate-400 font-semibold">(সেটিংস থেকে পরিবর্তনযোগ্য)</span>
+                  <span className="text-[10px] text-slate-400 font-semibold">{t('dues.waivePinHint')}</span>
                 </div>
                 <div className="relative">
                   <Input
                     type={showWaivePassword ? "text" : "password"}
                     value={waivePassword}
                     onChange={(e) => setWaivePassword(e.target.value)}
-                    placeholder="পাসওয়ার্ড লিখুন (যেমন: 1234)"
+                    placeholder={t('dues.waivePinPlaceholder')}
                     data-no-bangla="true"
                     name="password"
                     autoComplete="off"
@@ -3374,18 +3442,18 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     type="button"
                     onClick={() => setShowWaivePassword(!showWaivePassword)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                    title={showWaivePassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                    title={showWaivePassword ? t('dues.hidePasswordTitle') : t('dues.showPasswordTitle')}
                   >
                     {showWaivePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
                 {waivePassword && toEnglishDigits(waivePassword).trim() !== getWaivePin() ? (
                   <p className="text-[11px] font-bold text-rose-600 flex items-center gap-1 mt-1">
-                    ⚠️ ভুল পাসওয়ার্ড! সঠিক মওকুফ সিকিউরিটি পাসওয়ার্ড প্রদান করুন
+                    {t('dues.waivePinError')}
                   </p>
                 ) : waivePassword ? (
                   <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 mt-1">
-                    ✓ পাসওয়ার্ড সঠিক হয়েছে, মওকুফ নিশ্চিত করতে পারেন
+                    {t('dues.waivePinValid')}
                   </p>
                 ) : null}
               </div>
@@ -3393,7 +3461,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-[11.5px] font-bold text-amber-900 flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <span>
-                  এই ৳{toBnDigits(waiveAmount)} টাকা ডিসকাউন্ট হিসেবে লেজারে জমা হবে এবং অবশিষ্ট বকেয়া থাকবে: <strong>৳{toBnDigits(Math.max(0, Math.round(totalDue - waiveAmount)))}</strong>।
+                  {t('partyProfile.waiveLedgerExplainBefore', { waive: formatDigits(waiveAmount) })}<strong>৳{formatDigits(Math.max(0, Math.round(totalDue - waiveAmount)))}</strong>{t('partyProfile.waiveLedgerExplainAfter')}
                 </span>
               </div>
             </div>
@@ -3407,7 +3475,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               disabled={isWaiving}
               className="rounded-xl text-xs font-bold h-9"
             >
-              বাতিল
+              {t('dues.btnCancel')}
             </Button>
             <Button
               type="button"
@@ -3415,7 +3483,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               disabled={isWaiving || waiveAmount <= 0 || !waivePassword.trim() || toEnglishDigits(waivePassword).trim() !== getWaivePin()}
               className="rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white h-9 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isWaiving ? 'মওকুফ হচ্ছে...' : 'মওকুফ নিশ্চিত করুন'}
+              {isWaiving ? t('dues.btnWaiving') : t('dues.btnConfirmWaive')}
             </Button>
           </DialogFooter>
         </DialogContent>

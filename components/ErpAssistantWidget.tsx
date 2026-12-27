@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, Trash2, ArrowRight, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/lib/languageContext';
 
 interface ChatMessage {
   id: string;
@@ -13,13 +14,6 @@ interface ChatMessage {
   suggestedRoute?: { label: string; href: string } | null;
   liveDataUsed?: boolean;
 }
-
-const QUICK_PROMPTS = [
-  'আজকের বিক্রি ও বাকি আদায় কত?',
-  'কোন কোন পণ্যের স্টক কম আছে?',
-  'কার কার কাছে সবচেয়ে বেশি বাকি?',
-  'নতুন বিক্রয় মেমো কিভাবে তৈরি করবো?',
-];
 
 function HtsAssistantAvatar({
   className = 'w-7 h-7',
@@ -106,12 +100,20 @@ function HtsAssistantAvatar({
 }
 
 export function ErpAssistantWidget() {
+  const { lang, t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const quickPrompts = [
+    t('assistant.quickPrompt1'),
+    t('assistant.quickPrompt2'),
+    t('assistant.quickPrompt3'),
+    t('assistant.quickPrompt4'),
+  ];
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -157,6 +159,7 @@ export function ErpAssistantWidget() {
         headers: reqHeaders,
         body: JSON.stringify({
           message: trimmed,
+          lang,
           history: messages.map((m) => ({ role: m.role, content: m.content })),
         }),
       });
@@ -165,7 +168,7 @@ export function ErpAssistantWidget() {
       const replyText =
         data?.reply ||
         data?.error ||
-        'দুঃখিত, উত্তর পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।';
+        t('assistant.noReplyFallback');
 
       const assistantMsg: ChatMessage = {
         id: `${Date.now()}-a`,
@@ -182,7 +185,7 @@ export function ErpAssistantWidget() {
         {
           id: `${Date.now()}-err`,
           role: 'assistant',
-          content: 'সার্ভারের সাথে সংযোগে সমস্যা হয়েছে। একটু পর আবার চেষ্টা করুন।',
+          content: t('assistant.connectionError'),
         },
       ]);
     } finally {
@@ -226,7 +229,7 @@ export function ErpAssistantWidget() {
                   className="relative flex-shrink-0"
                 >
                   <HtsAssistantAvatar className="w-10 h-10 drop-shadow-sm" animated />
-                  <span className="absolute bottom-0 right-0 flex h-3 w-3" title="অনলাইন">
+                  <span className="absolute bottom-0 right-0 flex h-3 w-3" title={t('assistant.onlineTitle')}>
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border-2 border-[#0f293a]" />
                   </span>
@@ -243,7 +246,7 @@ export function ErpAssistantWidget() {
                   </div>
                   <p className="text-[10px] text-emerald-300 font-bold flex items-center gap-1.5 mt-0.5 truncate">
                     <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    অনলাইন • সার্বক্ষণিক সহায়তায়
+                    {t('assistant.onlineSubtitle')}
                   </p>
                 </div>
               </div>
@@ -259,7 +262,7 @@ export function ErpAssistantWidget() {
                       whileTap={{ scale: 0.92 }}
                       type="button"
                       onClick={() => setMessages([])}
-                      title="চ্যাট মুছুন"
+                      title={t('assistant.clearChatTitle')}
                       className="p-1.5 rounded-xl text-amber-100/80 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -272,7 +275,7 @@ export function ErpAssistantWidget() {
                   transition={{ type: 'spring', stiffness: 400, damping: 22 }}
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  title="বন্ধ করুন"
+                  title={t('assistant.closeTitle')}
                   className="p-1.5 rounded-xl text-amber-100/80 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -307,12 +310,12 @@ export function ErpAssistantWidget() {
 
                   <p className="text-sm font-black text-slate-900">HTS Assistant</p>
                   <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-[270px]">
-                    সফটওয়্যারের যেকোনো কাজ বা নিয়ম বুঝতে না পারলে নিচে লিখে প্রশ্ন করুন।
+                    {t('assistant.welcomeDesc')}
                   </p>
 
                   {/* Quick Prompt Chips */}
                   <div className="mt-4 w-full flex flex-wrap items-center justify-center gap-1.5">
-                    {QUICK_PROMPTS.map((prompt, idx) => (
+                    {quickPrompts.map((prompt, idx) => (
                       <motion.button
                         key={prompt}
                         type="button"
@@ -383,7 +386,7 @@ export function ErpAssistantWidget() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
                     transition={{ duration: 0.2 }}
-                    aria-label="HTS Assistant লিখছে"
+                    aria-label={t('assistant.typingAria')}
                     className="mr-auto flex items-center gap-2"
                   >
                     <HtsAssistantAvatar className="w-6 h-6 flex-shrink-0 drop-shadow-2xs" animated />
@@ -417,13 +420,13 @@ export function ErpAssistantWidget() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="HTS Assistant-কে প্রশ্ন করুন..."
+                placeholder={t('assistant.inputPlaceholder')}
                 className="flex-1 min-w-0 px-3.5 py-2 text-xs sm:text-sm bg-[#faf8f5] border border-[#e2d7c5] rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#b88e2d]/30 focus:border-[#b88e2d] transition-all"
               />
               <motion.button
                 type="submit"
                 disabled={!input.trim() || isLoading}
-                aria-label="Send message"
+                aria-label={t('assistant.sendAria')}
                 whileHover={input.trim() && !isLoading ? { scale: 1.06 } : undefined}
                 whileTap={input.trim() && !isLoading ? { scale: 0.92 } : undefined}
                 className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8c6b1c] to-[#b88e2d] text-white flex items-center justify-center shadow-sm disabled:opacity-40 transition-opacity flex-shrink-0 cursor-pointer"
@@ -439,8 +442,8 @@ export function ErpAssistantWidget() {
       <motion.button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        aria-label="HTS Assistant খুলুন"
-        title="HTS Assistant (অনলাইন)"
+        aria-label={t('assistant.openAria')}
+        title={t('assistant.toggleTitle')}
         whileHover={{ scale: 1.07 }}
         whileTap={{ scale: 0.92 }}
         transition={{ type: 'spring', stiffness: 420, damping: 24 }}

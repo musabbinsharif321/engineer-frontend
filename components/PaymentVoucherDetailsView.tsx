@@ -6,13 +6,14 @@ import { bn } from 'date-fns/locale';
 import { 
   ArrowLeft, Printer, Download, Mail, Edit, 
   Receipt, User, CreditCard, FileText, Trash2, 
-  ArrowUpRight, ArrowDownRight, Landmark, Wallet, CheckCircle2, HandCoins
+  ArrowUpRight, ArrowDownRight, Wallet, HandCoins
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { toBengaliDigits, numberToBengaliWords } from '@/lib/bengaliUtils';
+import { numberToWords } from '@/lib/bengaliUtils';
 import { printElement } from '@/lib/printUtils';
 import { useAuth } from '@/lib/authContext';
+import { useLanguage } from '@/lib/languageContext';
 
 export interface PaymentVoucherDetailsViewProps {
   voucher: any;
@@ -34,6 +35,7 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
   onSendEmail
 }) => {
   const { canEditInvoice, canDeleteInvoice } = useAuth();
+  const { lang, isBn, effectivePrintLang, t, td, formatDigits } = useLanguage();
   if (!voucher) return null;
 
   // Format Date & Time
@@ -43,12 +45,14 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
   let dateStr = '';
   let timeStr = '';
   try {
-    dateStr = toBengaliDigits(format(d, 'dd/MM/yyyy'));
-    timeStr = toBengaliDigits(format(d, 'hh:mm a', { locale: bn }))
-      .replace('AM', 'পূর্বাহ্ন')
-      .replace('PM', 'অপরাহ্ন');
+    dateStr = formatDigits(format(d, 'dd/MM/yyyy'));
+    timeStr = isBn
+      ? formatDigits(format(d, 'hh:mm a', { locale: bn }))
+          .replace('AM', t('detailsViews.amLabel'))
+          .replace('PM', t('detailsViews.pmLabel'))
+      : format(d, 'hh:mm a');
   } catch {
-    dateStr = format(new Date(), 'dd/MM/yyyy');
+    dateStr = formatDigits(format(new Date(), 'dd/MM/yyyy'));
     timeStr = '';
   }
 
@@ -75,10 +79,11 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
                      rawType === 'contra' ||
                      rawNoteStr.includes('[টাকা যোগ');
 
-  const addMoneyCategory = meta.addMoneyCategory || 
+  const rawAddMoneyCategory = meta.addMoneyCategory || 
                            (rawNoteStr.match(/\[টাকা যোগ - ([^\]]+)\]/)?.[1]) || 
                            (voucher.partyName && voucher.partyName !== 'কাস্টমার' && voucher.partyName !== 'সরবরাহকারী' && voucher.partyName !== 'দোকান ক্যাশ / মূলধন' ? voucher.partyName : '') || 
-                           'ক্যাশে জমা';
+                           '';
+  const addMoneyCategory = rawAddMoneyCategory ? td(rawAddMoneyCategory) : t('printMemos.addMoneyCategoryDefault');
 
   const isLoanIn = meta.isLoanIn === true || 
                    voucher.category === 'লোন গ্রহণ' || 
@@ -102,9 +107,13 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
   const pm = (voucher.paymentMethod || meta.paymentMethodName || 'Cash').toLowerCase();
   const isBank = pm.includes('bank') || pm.includes('ব্যাংক');
   const isCheque = pm.includes('check') || pm.includes('cheque') || pm.includes('চেক');
-  const paymentMethodLabel = isBank ? '🏦 ব্যাংক ডিপোজিট' : isCheque ? '📄 চেক' : '💵 নগদ';
+  const paymentMethodLabel = isBank ? t('printMemos.payMethodBankDeposit') : isCheque ? t('printMemos.payMethodCheque') : t('printMemos.payMethodCash');
 
-  const categoryName = isLoanIn ? 'লোন গ্রহণ' : isAddMoney ? 'টাকা যোগ' : (voucher.category || (isIncome ? 'পেমেন্ট গ্রহণ' : isExpense ? 'পেমেন্ট প্রদান' : 'লেনদেন'));
+  const categoryName = isLoanIn
+    ? t('detailsViews.badgeLoanIn')
+    : isAddMoney
+      ? t('printMemos.txnTypeAddMoney')
+      : (voucher.category ? td(voucher.category) : (isIncome ? t('printMemos.txnTypePaymentIn') : isExpense ? t('printMemos.txnTypePaymentOut') : t('detailsViews.voucherDetailsGeneric')));
 
   return (
     <div className="w-full bg-slate-100 min-h-screen p-4 sm:p-6 font-bengali space-y-4 text-slate-800">
@@ -122,7 +131,7 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
               className="rounded-lg h-9 px-3 border-slate-300 text-slate-700 bg-white hover:bg-slate-50 font-bold text-xs shadow-xs cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 mr-1 text-slate-600" />
-              <span>ফিরে যান</span>
+              <span>{t('detailsViews.backBtn')}</span>
             </Button>
           )}
           <div>
@@ -137,19 +146,19 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
                 ) : (
                   <ArrowUpRight className="w-5 h-5 text-rose-600" />
                 )}
-                {isLoanIn ? 'লোন গ্রহণ বিবরণী (সরবরাহকারী ঋণ)' : isAddMoney ? 'টাকা যোগ বিবরণী' : isIncome ? 'পেমেন্ট গ্রহণ / জমার বিবরণী' : isExpense ? 'পেমেন্ট প্রদান বিবরণী' : 'লেনদেন বিবরণী'}
+                {isLoanIn ? t('detailsViews.voucherDetailsLoanIn') : isAddMoney ? t('detailsViews.voucherDetailsAddMoney') : isIncome ? t('detailsViews.voucherDetailsIncome') : isExpense ? t('detailsViews.voucherDetailsExpense') : t('detailsViews.voucherDetailsGeneric')}
               </h1>
               <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-                {toBengaliDigits(voucherNo)}
+                {formatDigits(voucherNo)}
               </span>
               <span className={cn("text-xs font-black px-2.5 py-0.5 rounded-full border", 
                 isLoanIn ? "bg-purple-100 text-purple-800 border-purple-200" : isAddMoney ? "bg-blue-100 text-blue-800 border-blue-200" : isIncome ? "bg-emerald-100 text-emerald-800 border-emerald-200" : "bg-rose-100 text-rose-800 border-rose-200"
               )}>
-                {isLoanIn ? 'লোন গ্রহণ' : isAddMoney ? 'টাকা যোগ' : isIncome ? 'প্রাপ্ত জমা' : 'প্রদত্ত অর্থ'}
+                {isLoanIn ? t('detailsViews.badgeLoanIn') : isAddMoney ? t('printMemos.txnTypeAddMoney') : isIncome ? t('detailsViews.badgeReceivedDeposit') : t('detailsViews.badgePaidAmount')}
               </span>
             </div>
             <p className="text-xs text-slate-500 font-semibold mt-0.5">
-              তারিখ: {dateStr} {timeStr ? `• সময়: ${timeStr}` : ''}
+              {t('detailsViews.dateTimeLine', { date: dateStr })}{timeStr ? t('detailsViews.timePart', { time: timeStr }) : ''}
             </p>
           </div>
         </div>
@@ -158,13 +167,13 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
         <div className="flex flex-wrap items-center gap-2">
           
           <Button
-            onClick={() => onPrint ? onPrint(voucher) : printElement('printable-memo-wrapper')}
+            onClick={() => onPrint ? onPrint(voucher) : printElement('printable-memo-wrapper', effectivePrintLang)}
             className={cn("rounded-lg h-9 px-3.5 text-xs font-bold text-white flex items-center gap-1.5 shadow-xs cursor-pointer",
               isAddMoney ? "bg-blue-600 hover:bg-blue-700" : isIncome ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700"
             )}
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>প্রিন্ট রশিদ</span>
+            <span>{t('detailsViews.printReceiptShort')}</span>
           </Button>
 
           {onDownloadPdf && (
@@ -174,7 +183,7 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
               className="rounded-lg h-9 px-3.5 text-xs font-bold text-slate-700 border-slate-300 bg-white hover:bg-slate-50 flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-slate-600" />
-              <span>পিডিএফ ডাউনলোড</span>
+              <span>{t('detailsViews.downloadPdfBtn')}</span>
             </Button>
           )}
 
@@ -185,7 +194,7 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
               className="rounded-lg h-9 px-3.5 text-xs font-bold text-slate-700 border-slate-300 bg-white hover:bg-slate-50 flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Mail className="w-3.5 h-3.5 text-slate-600" />
-              <span>ইমেইল পাঠান</span>
+              <span>{t('detailsViews.sendEmailBtn')}</span>
             </Button>
           )}
 
@@ -196,7 +205,7 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
               className="rounded-lg h-9 px-3.5 text-xs font-bold text-amber-700 border-amber-300 bg-amber-50 hover:bg-amber-100 flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Edit className="w-3.5 h-3.5 text-amber-600" />
-              <span>সম্পাদনা করুন</span>
+              <span>{t('detailsViews.editBtn')}</span>
             </Button>
           )}
 
@@ -207,7 +216,7 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
               className="rounded-lg h-9 px-3.5 text-xs font-bold text-rose-700 border-rose-300 bg-rose-50 hover:bg-rose-100 flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-              <span>মুছে ফেলুন</span>
+              <span>{t('detailsViews.deleteBtn')}</span>
             </Button>
           )}
 
@@ -220,101 +229,101 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             
-            {/* Card 1: টাকা যোগের খাত ও বিবরণ */}
+            {/* Card 1: Add Money Info */}
             <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 shadow-xs">
               <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 text-slate-900 font-black text-sm">
                 <Wallet className="w-4 h-4 text-blue-600" />
-                <h3>টাকা যোগের খাত ও তথ্য</h3>
+                <h3>{t('detailsViews.addMoneyInfoTitle')}</h3>
               </div>
 
               <div className="space-y-2.5 text-xs font-medium text-slate-700">
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">টাকা যোগের খাত</span>
+                  <span className="text-slate-500">{t('detailsViews.addMoneyHeadLabel')}</span>
                   <span className="font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md border border-blue-200 text-xs">
                     {addMoneyCategory}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">ভাউচার নম্বর</span>
-                  <span className="font-mono font-bold text-slate-900">{toBengaliDigits(voucherNo)}</span>
+                  <span className="text-slate-500">{t('printMemos.voucherNumberLabel')}</span>
+                  <span className="font-mono font-bold text-slate-900">{formatDigits(voucherNo)}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">তারিখ</span>
+                  <span className="text-slate-500">{t('printMemos.ledgerColDate')}</span>
                   <span className="font-mono font-bold text-slate-900">{dateStr}</span>
                 </div>
                 {timeStr && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">সময়</span>
+                    <span className="text-slate-500">{t('detailsViews.timeLabel')}</span>
                     <span className="font-bold text-slate-900">{timeStr}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">এন্ট্রি করেছেন</span>
-                  <span className="font-bold text-slate-900">{voucher.operatorName || 'অ্যাডমিন / ক্যাশিয়ার'}</span>
+                  <span className="text-slate-500">{t('detailsViews.enteredByLabel')}</span>
+                  <span className="font-bold text-slate-900">{voucher.operatorName || t('detailsViews.adminCashierFallback')}</span>
                 </div>
               </div>
             </div>
 
-            {/* Card 2: পেমেন্ট মাধ্যম ও ব্যাংক তথ্য */}
+            {/* Card 2: Payment Method & Deposit Info */}
             <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 shadow-xs">
               <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 text-slate-900 font-black text-sm">
                 <CreditCard className="w-4 h-4 text-blue-600" />
-                <h3>পেমেন্ট মাধ্যম ও জমা তথ্য</h3>
+                <h3>{t('detailsViews.paymentMethodDepositInfo')}</h3>
               </div>
 
               <div className="space-y-2.5 text-xs font-medium text-slate-700">
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">পেমেন্ট মাধ্যম</span>
+                  <span className="text-slate-500">{t('printMemos.paymentMethodLabel')}</span>
                   <span className="font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
                     {paymentMethodLabel}
                   </span>
                 </div>
                 {voucher.bankName && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">ব্যাংকের নাম</span>
+                    <span className="text-slate-500">{t('printMemos.bankNameLabel')}</span>
                     <span className="font-bold text-slate-900">{voucher.bankName}</span>
                   </div>
                 )}
                 {voucher.accountNo && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">অ্যাকাউন্ট নম্বর</span>
-                    <span className="font-mono font-bold text-slate-900">{toBengaliDigits(voucher.accountNo)}</span>
+                    <span className="text-slate-500">{t('printMemos.accountNoLabel')}</span>
+                    <span className="font-mono font-bold text-slate-900">{formatDigits(voucher.accountNo)}</span>
                   </div>
                 )}
                 {voucher.transactionRef && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">ট্রানজ্যাকশন রেফারেন্স</span>
-                    <span className="font-mono font-bold text-slate-900">{toBengaliDigits(voucher.transactionRef)}</span>
+                    <span className="text-slate-500">{t('detailsViews.txnRefLabel')}</span>
+                    <span className="font-mono font-bold text-slate-900">{formatDigits(voucher.transactionRef)}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">স্ট্যাটাস</span>
+                  <span className="text-slate-500">{t('printMemos.statusLabel')}</span>
                   <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    সফলভাবে যোগ হয়েছে ✓
+                    {t('detailsViews.statusAddedSuccess')}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Card 3: টাকার পরিমাণ ও কথায় */}
+            {/* Card 3: Amount & In Words */}
             <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 shadow-xs flex flex-col justify-between">
               <div className="space-y-4">
                 <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 text-slate-900 font-black text-sm">
                   <Receipt className="w-4 h-4 text-blue-600" />
-                  <h3>জমার পরিমাণ</h3>
+                  <h3>{t('detailsViews.depositAmountTitle')}</h3>
                 </div>
 
                 <div>
-                  <span className="text-slate-500 text-xs font-bold block mb-1">মোট যোগকৃত অর্থ:</span>
+                  <span className="text-slate-500 text-xs font-bold block mb-1">{t('detailsViews.totalAddedMoneyColon')}</span>
                   <span className="font-mono font-black text-2xl text-blue-600">
-                    ৳ {toBengaliDigits(amount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                    ৳ {formatDigits(amount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                   </span>
                 </div>
 
                 <div className="p-3 bg-blue-50/50 rounded-lg border border-blue-100 space-y-1">
-                  <span className="text-[11px] font-bold text-slate-500 block">কথায়:</span>
+                  <span className="text-[11px] font-bold text-slate-500 block">{t('detailsViews.inWordsColon')}</span>
                   <p className="font-black text-xs text-slate-900">
-                    {numberToBengaliWords(amount).replace(/ টাকা মাত্র$/, '')} টাকা মাত্র।
+                    {numberToWords(amount, lang)}{isBn ? '।' : '.'}
                   </p>
                 </div>
               </div>
@@ -322,15 +331,15 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
 
           </div>
 
-          {/* Card 4: নোট ও বিবরণী */}
+          {/* Card 4: Note & Description */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 shadow-xs">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
               <FileText className="w-4 h-4 text-blue-600" />
-              <h3>নোট / বিবরণী</h3>
+              <h3>{t('detailsViews.noteDescTitle')}</h3>
             </div>
             <div className="text-xs font-medium text-slate-700">
               <p className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-slate-800 font-bold leading-relaxed">
-                {userNote || (rawNoteStr.includes('[টাকা যোগ') ? rawNoteStr.replace(/\[টাকা যোগ - [^\]]+\]\s*/, '') : '') || 'কোনো বিবরণ দেওয়া হয়নি'}
+                {userNote || (rawNoteStr.includes('[টাকা যোগ') ? rawNoteStr.replace(/\[টাকা যোগ - [^\]]+\]\s*/, '') : '') || t('detailsViews.noDescProvided')}
               </p>
             </div>
           </div>
@@ -341,72 +350,72 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
           {/* --- SECTION 1: 3 CARDS (VOUCHER INFO, PARTY INFO, PAYMENT INFO) --- */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             
-            {/* Card 1: ভাউচার ও ট্রানজ্যাকশন তথ্য */}
+            {/* Card 1: Voucher & Transaction Info */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-xs">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
                 <Receipt className={cn("w-4 h-4", isIncome ? "text-emerald-600" : "text-rose-600")} />
-                <h3>ভাউচার ও লেনদেনের তথ্য</h3>
+                <h3>{t('detailsViews.voucherTxnInfoTitle')}</h3>
               </div>
 
               <div className="space-y-2 text-xs font-medium text-slate-700">
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">ভাউচার নম্বর</span>
-                  <span className="font-mono font-bold text-slate-900">{toBengaliDigits(voucherNo)}</span>
+                  <span className="text-slate-500">{t('printMemos.voucherNumberLabel')}</span>
+                  <span className="font-mono font-bold text-slate-900">{formatDigits(voucherNo)}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">লেনদেনের তারিখ</span>
+                  <span className="text-slate-500">{t('detailsViews.txnDateLabel')}</span>
                   <span className="font-mono font-bold text-slate-900">{dateStr}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">লেনদেনের ধরন</span>
+                  <span className="text-slate-500">{t('printMemos.txnTypeLabel')}</span>
                   <span className={cn("font-bold px-2 py-0.5 rounded border", isIncome ? "text-emerald-700 bg-emerald-50 border-emerald-200" : "text-rose-700 bg-rose-50 border-rose-200")}>
                     {categoryName}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">অপারেটর</span>
-                  <span className="font-bold text-slate-900">{voucher.operatorName || 'ক্যাশিয়ার'}</span>
+                  <span className="text-slate-500">{t('detailsViews.operatorLabel')}</span>
+                  <span className="font-bold text-slate-900">{voucher.operatorName || t('detailsViews.cashierFallback')}</span>
                 </div>
               </div>
             </div>
 
-            {/* Card 2: পার্টি ও কাস্টমার/সাপ্লায়ার তথ্য */}
+            {/* Card 2: Party Info */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-xs">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
                 <User className={cn("w-4 h-4", isIncome ? "text-emerald-600" : "text-rose-600")} />
-                <h3>{isIncome ? 'কাস্টমার / গ্রাহকের তথ্য' : 'সরবরাহকারীর তথ্য'}</h3>
+                <h3>{isIncome ? t('detailsViews.customerClientInfoTitle') : t('detailsViews.supplierInfoTitle')}</h3>
               </div>
 
               <div className="space-y-2 text-xs font-medium text-slate-700">
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">পার্টির নাম</span>
+                  <span className="text-slate-500">{t('detailsViews.partyNameLabel')}</span>
                   <span className="font-bold text-slate-900">
                     {(voucher.partyName && voucher.partyName !== 'কাস্টমার' && voucher.partyName !== 'সরবরাহকারী') 
                       ? voucher.partyName 
-                      : (voucher.customerName || (voucher.invoiceNo && voucher.invoiceNo !== '—' ? `ইনভয়েস ${voucher.invoiceNo} কাস্টমার` : 'সাধারণ পার্টি'))}
+                      : (voucher.customerName || (voucher.invoiceNo && voucher.invoiceNo !== '—' ? t('printMemos.invoiceCustomerFallback', { invoiceNo: voucher.invoiceNo }) : t('printMemos.generalPartyFallback')))}
                   </span>
                 </div>
                 {voucher.businessName && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">কোম্পানি</span>
+                    <span className="text-slate-500">{t('printMemos.companyShortLabel')}</span>
                     <span className="font-bold text-blue-700">{voucher.businessName}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">মোবাইল নম্বর</span>
+                  <span className="text-slate-500">{t('printMemos.mobileNoLabel')}</span>
                   <span className="font-mono font-bold text-slate-900">
-                    {voucher.partyPhone ? toBengaliDigits(voucher.partyPhone) : '—'}
+                    {voucher.partyPhone ? formatDigits(voucher.partyPhone) : '—'}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">ঠিকানা</span>
+                  <span className="text-slate-500">{t('printMemos.addressLabel')}</span>
                   <span className="font-bold text-slate-800 truncate max-w-[180px]">
                     {voucher.partyAddress || '—'}
                   </span>
                 </div>
                 {(voucher.siteName || meta.siteName) && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">সাইট</span>
+                    <span className="text-slate-500">{t('printMemos.siteLabel')}</span>
                     <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
                       📍 {voucher.siteName || meta.siteName}
                     </span>
@@ -415,42 +424,42 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
               </div>
             </div>
 
-            {/* Card 3: পেমেন্ট বিস্তারিত ও ব্যাংক অ্যাকাউন্ট তথ্য */}
+            {/* Card 3: Payment & Bank Account Info */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-xs">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
                 <CreditCard className={cn("w-4 h-4", isIncome ? "text-emerald-600" : "text-rose-600")} />
-                <h3>পেমেন্ট ও ব্যাংক অ্যাকাউন্ট তথ্য</h3>
+                <h3>{t('detailsViews.paymentBankAccountInfo')}</h3>
               </div>
 
               <div className="space-y-2 text-xs font-medium text-slate-700">
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">পেমেন্ট মাধ্যম</span>
+                  <span className="text-slate-500">{t('printMemos.paymentMethodLabel')}</span>
                   <span className="font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                     {paymentMethodLabel}
                   </span>
                 </div>
                 {voucher.bankName && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">ব্যাংকের নাম</span>
+                    <span className="text-slate-500">{t('printMemos.bankNameLabel')}</span>
                     <span className="font-bold font-mono text-slate-900">{voucher.bankName}</span>
                   </div>
                 )}
                 {voucher.accountNo && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">অ্যাকাউন্ট নম্বর</span>
-                    <span className="font-mono font-bold">{toBengaliDigits(voucher.accountNo)}</span>
+                    <span className="text-slate-500">{t('printMemos.accountNoLabel')}</span>
+                    <span className="font-mono font-bold">{formatDigits(voucher.accountNo)}</span>
                   </div>
                 )}
                 {voucher.chequeNo && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">চেক নম্বর</span>
-                    <span className="font-mono font-bold">{toBengaliDigits(voucher.chequeNo)}</span>
+                    <span className="text-slate-500">{t('printMemos.chequeNoLabel')}</span>
+                    <span className="font-mono font-bold">{formatDigits(voucher.chequeNo)}</span>
                   </div>
                 )}
                 {voucher.transactionRef && (
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">লেনদেন রেফারেন্স আইডি</span>
-                    <span className="font-mono font-bold">{toBengaliDigits(voucher.transactionRef)}</span>
+                    <span className="text-slate-500">{t('printMemos.txnRefIdLabel')}</span>
+                    <span className="font-mono font-bold">{formatDigits(voucher.transactionRef)}</span>
                   </div>
                 )}
               </div>
@@ -461,67 +470,67 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
           {/* --- SECTION 2: 2 CARDS (FINANCIAL AMOUNT BREAKDOWN & NOTES) --- */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             
-            {/* Card 1: অর্থের পরিমাণ ও সমন্বয় বিবরণী */}
+            {/* Card 1: Amount & Adjustment Summary */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-xs">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
                 <Receipt className={cn("w-4 h-4", isIncome ? "text-emerald-600" : "text-rose-600")} />
-                <h3>অর্থের পরিমাণ ও সমন্বয় বিবরণী</h3>
+                <h3>{t('detailsViews.amountAdjustmentTitle')}</h3>
               </div>
 
               <div className="space-y-2 text-xs font-medium text-slate-700">
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">আজকের {isIncome ? 'প্রাপ্ত জমা' : 'প্রদত্ত অর্থ'}</span>
+                  <span className="text-slate-500">{isIncome ? t('detailsViews.todayReceivedLabel') : t('detailsViews.todayPaidLabel')}</span>
                   <span className={cn("font-mono font-black text-lg", isIncome ? "text-emerald-600" : "text-rose-600")}>
-                    ৳ {toBengaliDigits(amount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                    ৳ {formatDigits(amount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
                   </span>
                 </div>
 
                 {discountAmount > 0 && (
                   <div className="flex justify-between items-center text-amber-700">
-                    <span>বিশেষ ছাড়</span>
-                    <span className="font-mono font-bold">৳ {toBengaliDigits(discountAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                    <span>{t('printMemos.specialDiscountShort')}</span>
+                    <span className="font-mono font-bold">৳ {formatDigits(discountAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                   </div>
                 )}
 
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
-                  <span className="text-[11px] font-bold text-slate-500 block">কথায়:</span>
+                  <span className="text-[11px] font-bold text-slate-500 block">{t('detailsViews.inWordsColon')}</span>
                   <p className="font-black text-sm text-slate-900">
-                    {numberToBengaliWords(amount).replace(/ টাকা মাত্র$/, '')} টাকা মাত্র।
+                    {numberToWords(amount, lang)}{isBn ? '।' : '.'}
                   </p>
                 </div>
 
                 {voucher.invoiceNo && (
                   <div className="flex justify-between items-center pt-1 border-t border-slate-100">
-                    <span className="text-slate-500">সংযুক্ত চালান / ইনভয়েস নম্বর</span>
-                    <span className="font-mono font-bold text-blue-700">{toBengaliDigits(voucher.invoiceNo)}</span>
+                    <span className="text-slate-500">{t('detailsViews.linkedInvoiceNoLabel')}</span>
+                    <span className="font-mono font-bold text-blue-700">{formatDigits(voucher.invoiceNo)}</span>
                   </div>
                 )}
 
                 {previousBalance > 0 && (
                   <div className="pt-2 border-t border-slate-200 space-y-1">
                     <div className="flex justify-between items-center text-slate-600">
-                      <span>পূর্বের মোট বকেয়া</span>
-                      <span className="font-mono font-bold">৳ {toBengaliDigits(previousBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                      <span>{t('printMemos.previousTotalDue')}</span>
+                      <span className="font-mono font-bold">৳ {formatDigits(previousBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                     </div>
                     <div className="flex justify-between items-center p-2 rounded-lg bg-slate-100 font-black text-xs text-slate-900">
-                      <span>অবশিষ্ট বকেয়া / দেনা</span>
-                      <span className="font-mono text-sm">৳ {toBengaliDigits(Math.max(0, remainingBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
+                      <span>{t('printMemos.remainingDuePayable')}</span>
+                      <span className="font-mono text-sm">৳ {formatDigits(Math.max(0, remainingBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</span>
                     </div>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Card 2: নোট ও বিবরণ */}
+            {/* Card 2: Notes & Description */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-xs">
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
                 <FileText className="w-4 h-4 text-blue-600" />
-                <h3>নোট ও বিবরণ</h3>
+                <h3>{t('detailsViews.notesAndDescTitle')}</h3>
               </div>
 
               <div className="space-y-2 text-xs font-medium text-slate-700">
                 <div>
-                  <span className="text-slate-500 block mb-1">বিবরণ / লেনদেনের কারণ:</span>
+                  <span className="text-slate-500 block mb-1">{t('detailsViews.descReasonColon')}</span>
                   <p className="p-2.5 bg-slate-50 rounded border border-slate-200 text-slate-800 font-bold leading-relaxed">
                     {userNote || '—'}
                   </p>

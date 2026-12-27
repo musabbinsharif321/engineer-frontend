@@ -24,6 +24,8 @@ export interface ShopSettingsData {
   sms_custom_url?: string;
   sms_template?: string;
   weighted_average_cost_enabled?: boolean;
+  default_language?: 'bn' | 'en';
+  print_language?: 'follow_ui' | 'bn' | 'en';
 }
 
 export interface CustomerSiteData {
@@ -282,6 +284,7 @@ export interface AuthUserData {
   role_display?: string;
   role_badge?: string;
   avatar?: string;
+  preferred_language?: 'bn' | 'en';
   is_active?: boolean;
   is_superuser?: boolean;
   shop?: TenantShopSummary | null;
@@ -476,6 +479,12 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   
   const token = typeof window !== 'undefined' ? sessionStorage.getItem('dokan_auth_token') : null;
+  let activeLang: 'bn' | 'en' = 'bn';
+  if (typeof window !== 'undefined') {
+    try {
+      if (localStorage.getItem('hts_ghor_lang') === 'en') activeLang = 'en';
+    } catch {}
+  }
   const authHeaders: Record<string, string> = {};
   if (token && /^[a-f0-9]{30,}$/i.test(token.trim())) {
     authHeaders['Authorization'] = `Token ${token.trim()}`;
@@ -484,6 +493,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const headers = {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
+    'Accept-Language': activeLang,
     ...authHeaders,
     ...(options.headers || {}),
   };
@@ -537,7 +547,10 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     return response.json();
   } catch (err: any) {
     if (err.name === 'TypeError' && err.message.includes('fetch')) {
-      throw new Error(`Django ব্যাকএন্ড সার্ভারের সাথে সংযোগ করা যায়নি (${API_BASE_URL})। অনুগ্রহ করে ব্যাকএন্ড সার্ভার চালু রাখুন: python backend/manage.py runserver 8000`);
+      const msg = activeLang === 'en'
+        ? `Could not connect to Django backend server (${API_BASE_URL}). Please ensure the backend server is running: python backend/manage.py runserver 8000`
+        : `Django ব্যাকএন্ড সার্ভারের সাথে সংযোগ করা যায়নি (${API_BASE_URL})। অনুগ্রহ করে ব্যাকএন্ড সার্ভার চালু রাখুন: python backend/manage.py runserver 8000`;
+      throw new Error(msg);
     }
     throw err;
   }
@@ -1032,7 +1045,7 @@ export const api = {
         });
       },
     },
-    updateProfile: async (data: { full_name?: string; phone?: string; email?: string; password?: string; avatar?: string }): Promise<AuthUserData> => {
+    updateProfile: async (data: { full_name?: string; phone?: string; email?: string; password?: string; avatar?: string; preferred_language?: 'bn' | 'en' }): Promise<AuthUserData> => {
       return request<AuthUserData>('/auth/me/', {
         method: 'PATCH',
         body: JSON.stringify(data),

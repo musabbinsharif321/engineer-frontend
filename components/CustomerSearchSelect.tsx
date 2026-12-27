@@ -5,7 +5,8 @@ import { createPortal } from 'react-dom';
 import { Search, X, ChevronDown, Check, Plus, Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { toBengaliDigits } from '@/lib/bengaliUtils';
+import { formatDigits } from '@/lib/bengaliUtils';
+import { useTranslation } from '@/lib/languageContext';
 
 export interface CustomerOption {
   id: string;
@@ -30,11 +31,13 @@ export function CustomerSearchSelect({
   customers,
   selectedCustomer,
   onSelectCustomer,
-  placeholder = 'কাস্টমারের নাম বা মোবাইল নম্বর দিয়ে খুঁজুন...',
+  placeholder,
   className,
   onAddNewClick,
   disabled = false,
 }: CustomerSearchSelectProps) {
+  const { t, lang, isEn } = useTranslation();
+  const resolvedPlaceholder = placeholder || t('searchSelect.customerPlaceholder');
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [coords, setCoords] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 });
@@ -120,7 +123,7 @@ export function CustomerSearchSelect({
   const isClient = typeof document !== 'undefined';
 
   return (
-    <div ref={containerRef} className={cn('relative w-full font-bengali', className)}>
+    <div ref={containerRef} className={cn('relative w-full', isEn ? 'font-sans' : 'font-bengali', className)}>
       {/* Search Input Box */}
       <div
         className={cn(
@@ -144,7 +147,7 @@ export function CustomerSearchSelect({
               type="button"
               onClick={handleClear}
               className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors ml-2 shrink-0"
-              title="কাস্টমার বাদ দিন"
+              title={t('searchSelect.clearCustomer')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -165,7 +168,7 @@ export function CustomerSearchSelect({
             placeholder={
               selectedCustomer
                 ? `${selectedCustomer.name} ${selectedCustomer.phone ? `(${selectedCustomer.phone})` : ''}`
-                : placeholder
+                : resolvedPlaceholder
             }
             className="w-full py-2.5 pl-2.5 pr-8 bg-transparent text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none"
             disabled={disabled}
@@ -211,7 +214,7 @@ export function CustomerSearchSelect({
               width: `${coords.width}px`,
               zIndex: 99999,
             }}
-            className="bg-white border border-slate-200/90 rounded-2xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-100 font-bengali animate-in fade-in-50 zoom-in-95 duration-100"
+            className={cn('bg-white border border-slate-200/90 rounded-2xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-100 animate-in fade-in-50 zoom-in-95 duration-100', isEn ? 'font-sans' : 'font-bengali')}
           >
             {filteredCustomers.length > 0 ? (
               <div className="py-1">
@@ -232,7 +235,7 @@ export function CustomerSearchSelect({
                         <span>{cust.name}</span>
                         {cust.phone && (
                           <span className="text-slate-500 font-medium font-mono">
-                            ({toBengaliDigits(cust.phone)})
+                            ({formatDigits(cust.phone, lang)})
                           </span>
                         )}
                       </div>
@@ -244,7 +247,7 @@ export function CustomerSearchSelect({
               </div>
             ) : (
               <div className="p-4 text-center space-y-2">
-                <p className="text-xs text-slate-400 font-bold">কোনো কাস্টমার পাওয়া যায়নি</p>
+                <p className="text-xs text-slate-400 font-bold">{t('searchSelect.noCustomerFound')}</p>
                 {onAddNewClick && (
                   <Button
                     type="button"
@@ -256,7 +259,7 @@ export function CustomerSearchSelect({
                     }}
                     className="rounded-xl h-8 text-xs font-bold text-emerald-600 border-emerald-300 hover:bg-emerald-50"
                   >
-                    <Plus className="w-3.5 h-3.5 mr-1" /> নতুন কাস্টমার এন্ট্রি করুন
+                    <Plus className="w-3.5 h-3.5 mr-1" /> {t('searchSelect.addNewCustomer')}
                   </Button>
                 )}
               </div>

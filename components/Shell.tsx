@@ -13,22 +13,23 @@ import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { BengaliDatePicker } from './ui/BengaliDatePicker';
 import { ErpAssistantWidget } from './ErpAssistantWidget';
+import { useLanguage } from '@/lib/languageContext';
 
 export const toBnDigits = (val: string | number | undefined | null): string => {
   if (val === undefined || val === null || val === '') return '';
   return String(val).replace(/[0-9]/g, (d) => '০১২৩৪৫৬৭৮৯'[parseInt(d, 10)]);
 };
 
-export const formatBnDate = (dateVal: any, pattern: string = 'dd MMMM yyyy') => {
+export const formatBnDate = (dateVal: any, pattern: string = 'dd MMMM yyyy', lang: 'bn' | 'en' = 'bn') => {
   if (!dateVal) return '—';
   try {
     const d = new Date(dateVal);
     if (isNaN(d.getTime())) return String(dateVal);
-    const raw = format(d, pattern, { locale: bn });
-    return toBnDigits(raw);
+    const raw = format(d, pattern, { locale: lang === 'en' ? enUS : bn });
+    return lang === 'en' ? raw : toBnDigits(raw);
   } catch {
     return '—';
   }
@@ -129,6 +130,11 @@ function ShellInner({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, role, isAdmin, isStaff, isViewer, isDeveloper, isImpersonating, exitImpersonation, logout } = useAuth();
+  const { t, lang, formatDigits } = useLanguage();
+  const fontClass = lang === 'en' ? 'font-sans' : 'font-bengali';
+  const fmtNum = (val: number | undefined | null, opts?: Intl.NumberFormatOptions) =>
+    Number(val || 0).toLocaleString(lang === 'en' ? 'en-US' : 'bn-BD', opts);
+  const fmtDate = (dateVal: any, pattern: string = 'dd MMMM yyyy') => formatBnDate(dateVal, pattern, lang);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showMobileQuickTools, setShowMobileQuickTools] = useState(false);
   const mobileQuickToolsRef = useRef<HTMLDivElement>(null);
@@ -246,7 +252,7 @@ function ShellInner({ children }: { children: ReactNode }) {
 
     const numAmount = parseFloat(hawlatAmount);
     if (isNaN(numAmount) || numAmount <= 0) {
-      toast.error('সঠিক টাকার পরিমাণ লিখুন');
+      toast.error(t('shell.invalidAmountError'));
       return;
     }
 
@@ -280,9 +286,9 @@ function ShellInner({ children }: { children: ReactNode }) {
       console.error('Error creating hawlat outflow transaction:', err);
       const errMsg = err?.message || (typeof err === 'object' ? JSON.stringify(err) : '');
       if (errMsg.includes('পর্যাপ্ত নগদ ক্যাশ ব্যালেন্স নেই') || errMsg.includes('paid_amount')) {
-        toast.error('পর্যাপ্ত নগদ ক্যাশ ব্যালেন্স নেই! হাওলাত প্রদান করা সম্ভব নয়।');
+        toast.error(t('shell.insufficientCashHawlat'));
       } else {
-        toast.error('ক্যাশ থেকে টাকা কর্তন লেনদেন তৈরি করতে সমস্যা হয়েছে');
+        toast.error(t('shell.hawlatOutflowError'));
       }
       setIsAddingHawlat(false);
       return;
@@ -321,7 +327,7 @@ function ShellInner({ children }: { children: ReactNode }) {
 
     const updated = [newHawlat, ...hawlatItems];
     saveHawlatItems(updated);
-    toast.success(`৳ ${numAmount.toLocaleString('bn-BD')} টাকা হাওলাত প্রদান ও ক্যাশ থেকে কর্তন করা হয়েছে!`);
+    toast.success(t('shell.hawlatAddedToast', { amount: fmtNum(numAmount) }));
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('orderUpdated'));
@@ -363,7 +369,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         }
       } catch (err) {
         console.error('Error creating hawlat inflow transaction:', err);
-        toast.error('হাওলাত আদায় ক্যাশে জমা করতে সমস্যা হয়েছে');
+        toast.error(t('shell.hawlatInflowError'));
         return;
       }
 
@@ -392,7 +398,7 @@ function ShellInner({ children }: { children: ReactNode }) {
           : h
       );
       saveHawlatItems(updated);
-      toast.success(`৳ ${item.amount.toLocaleString('bn-BD')} টাকা হাওলাত পরিশোধ সম্পন্ন এবং ক্যাশে জমা হয়েছে!`);
+      toast.success(t('shell.hawlatSettledToast', { amount: fmtNum(item.amount) }));
       setSettlingHawlat(null);
 
       if (typeof window !== 'undefined') {
@@ -422,7 +428,7 @@ function ShellInner({ children }: { children: ReactNode }) {
     }
     const updated = hawlatItems.filter(h => h.id !== id);
     saveHawlatItems(updated);
-    toast.info('হাওলাত এন্ট্রি মুছে ফেলা হয়েছে');
+    toast.info(t('shell.hawlatDeletedToast'));
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('orderUpdated'));
@@ -993,14 +999,14 @@ function ShellInner({ children }: { children: ReactNode }) {
       const txId = item.rawTx?.id || item.id;
       await api.transactions.update(txId, { notes: newNotes });
 
-      toast.success(`গাড়ি ভাড়া ৳ ${payAmount.toLocaleString('bn-BD')} ক্যাশ থেকে পরিশোধ করা হয়েছে!`);
+      toast.success(t('shell.shippingPaidToast', { amount: fmtNum(payAmount) }));
       void loadChequesAndOrders();
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('orderUpdated'));
       }
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || 'গাড়ি ভাড়া পরিশোধ করতে সমস্যা হয়েছে');
+      toast.error(err?.message || t('shell.shippingPayError'));
       void loadChequesAndOrders();
     } finally {
       setIsSettlingPayment(false);
@@ -1037,7 +1043,7 @@ function ShellInner({ children }: { children: ReactNode }) {
       const txId = item.rawTx?.id || item.id;
       await api.transactions.update(txId, { notes: newNotes });
 
-      toast.success(`অতিরিক্ত গাড়ি ভাড়া ৳ ${refundAmount.toLocaleString('bn-BD')} সফলভাবে ERP-তে সমন্বয় করা হয়েছে!`);
+      toast.success(t('shell.shippingAdjustedToast', { amount: fmtNum(refundAmount) }));
       setSettlingShipping(null);
       void loadChequesAndOrders();
       if (typeof window !== 'undefined') {
@@ -1045,7 +1051,7 @@ function ShellInner({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       console.error(err);
-      toast.error('গাড়ি ভাড়া সমন্বয় করতে সমস্যা হয়েছে');
+      toast.error(t('shell.shippingAdjustError'));
     }
   };
 
@@ -1192,14 +1198,23 @@ function ShellInner({ children }: { children: ReactNode }) {
       const txId = item.rawTx?.id || item.id;
       await api.transactions.update(txId, { notes: newNotes });
 
-      toast.success(`${item.type === 'loading' ? 'সিমেন্ট লোডিং' : item.type === 'rod_loading' ? 'রড লোডিং' : item.type === 'rod_unloading' ? 'রড আনলোডিং' : item.type === 'cement_unloading' ? 'সিমেন্ট আনলোডিং' : 'লেবার'} খরচ ৳ ${payAmount.toLocaleString('bn-BD')} ক্যাশ থেকে পরিশোধ করা হয়েছে!`);
+      const laborTypeFull = item.type === 'loading'
+        ? t('shell.laborTypeCementLoadingFull')
+        : item.type === 'rod_loading'
+        ? t('shell.laborTypeRodLoadingFull')
+        : item.type === 'rod_unloading'
+        ? t('shell.laborTypeRodUnloadingFull')
+        : item.type === 'cement_unloading'
+        ? t('shell.laborTypeCementUnloadingFull')
+        : t('shell.laborTypeGeneric');
+      toast.success(t('shell.laborPaidToast', { type: laborTypeFull, amount: fmtNum(payAmount) }));
       void loadChequesAndOrders();
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('orderUpdated'));
       }
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || 'লেবার খরচ পরিশোধ করতে সমস্যা হয়েছে');
+      toast.error(err?.message || t('shell.laborPayError'));
       void loadChequesAndOrders();
     } finally {
       setIsSettlingPayment(false);
@@ -1241,7 +1256,7 @@ function ShellInner({ children }: { children: ReactNode }) {
       const txId = item.rawTx?.id || item.id;
       await api.transactions.update(txId, { notes: newNotes });
 
-      toast.success(`অতিরিক্ত লেবার খরচ ৳ ${refundAmount.toLocaleString('bn-BD')} সফলভাবে ERP-তে সমন্বয় করা হয়েছে!`);
+      toast.success(t('shell.laborAdjustedToast', { amount: fmtNum(refundAmount) }));
       setSettlingLabor(null);
       void loadChequesAndOrders();
       if (typeof window !== 'undefined') {
@@ -1249,7 +1264,7 @@ function ShellInner({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       console.error(err);
-      toast.error('লেবার খরচ সমন্বয় করতে সমস্যা হয়েছে');
+      toast.error(t('shell.laborAdjustError'));
     }
   };
 
@@ -1259,10 +1274,10 @@ function ShellInner({ children }: { children: ReactNode }) {
       await api.transactions.update(cheque.id, {
         cheque_status: 'cleared'
       });
-      toast.success(`চেক ক্যাশ হয়েছে: ৳${cheque.amount.toLocaleString('bn-BD')}`);
+      toast.success(t('shell.chequeClearedToast', { amount: fmtNum(cheque.amount) }));
       loadChequesAndOrders();
     } catch (err) {
-      toast.error('চেক ক্যাশ করতে সমস্যা হয়েছে');
+      toast.error(t('shell.chequeClearError'));
     } finally {
       setClearingId(null);
     }
@@ -1271,16 +1286,16 @@ function ShellInner({ children }: { children: ReactNode }) {
   return (
     <div className="relative flex min-h-screen bg-[#faf8f5] text-[#2e2316] font-sans antialiased selection:bg-[#b88e2d] selection:text-white overflow-x-hidden">
       {isImpersonating && (
-        <div className="hidden md:flex fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] items-center gap-3 rounded-2xl border border-amber-300 bg-slate-900 px-4 py-2.5 text-white shadow-xl font-bengali max-w-[95vw]">
+        <div className={cn("hidden md:flex fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] items-center gap-3 rounded-2xl border border-amber-300 bg-slate-900 px-4 py-2.5 text-white shadow-xl max-w-[95vw]", fontClass)}>
           <span className="text-xs font-bold truncate">
-            ডেভেলপার মোড: <span className="text-amber-300">{user?.shop?.name || 'ক্লায়েন্ট দোকান'}</span>
+            {t('shell.developerMode')} <span className="text-amber-300">{user?.shop?.name || t('shell.clientShopFallback')}</span>
           </span>
           <button
             type="button"
             onClick={exitImpersonation}
             className="shrink-0 rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-black text-slate-950 hover:bg-amber-400 transition cursor-pointer"
           >
-            সুপার অ্যাডমিনে ফিরে যান
+            {t('shell.backToSuperAdmin')}
           </button>
         </div>
       )}
@@ -1308,7 +1323,7 @@ function ShellInner({ children }: { children: ReactNode }) {
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="md:hidden p-1.5 text-[#4a3b2c] hover:text-[#8c6b1c] hover:bg-[#f5f0e6] active:scale-95 rounded-xl transition-all flex-shrink-0 cursor-pointer"
-              title="মেনু খুলুন"
+              title={t('shell.openMenuTitle')}
               aria-label="Toggle navigation menu"
             >
               <Menu className="w-5 h-5" />
@@ -1318,10 +1333,10 @@ function ShellInner({ children }: { children: ReactNode }) {
               <Search className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#8c7a65]" />
               <input
                 type="text"
-                placeholder="সার্চ..."
+                placeholder={t('shell.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 sm:pl-9 pr-2.5 sm:pr-4 py-1.5 sm:py-2 text-xs sm:text-sm bg-[#f5f0e6]/70 border border-[#e2d7c5] rounded-xl text-[#2e2316] placeholder:text-[#8c7a65] focus:outline-none focus:ring-2 focus:ring-[#b88e2d]/30 focus:border-[#b88e2d] transition-all font-bengali"
+                className={cn("w-full pl-8 sm:pl-9 pr-2.5 sm:pr-4 py-1.5 sm:py-2 text-xs sm:text-sm bg-[#f5f0e6]/70 border border-[#e2d7c5] rounded-xl text-[#2e2316] placeholder:text-[#8c7a65] focus:outline-none focus:ring-2 focus:ring-[#b88e2d]/30 focus:border-[#b88e2d] transition-all", fontClass)}
               />
             </div>
           </div>
@@ -1331,14 +1346,14 @@ function ShellInner({ children }: { children: ReactNode }) {
             {/* Shipping Charges Drawer Trigger */}
             <button
               onClick={() => setShowShippingDrawer(!showShippingDrawer)}
-              className="hidden sm:flex relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-blue-50 md:border md:border-slate-200 hover:border-blue-300 rounded-xl transition-all items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs cursor-pointer"
-              title="গাড়ি ভাড়া খাতা (ট্রাক / পরিবহন খরচ)"
+              className={cn("hidden sm:flex relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-blue-50 md:border md:border-slate-200 hover:border-blue-300 rounded-xl transition-all items-center gap-1.5 font-semibold text-xs md:shadow-2xs cursor-pointer", fontClass)}
+              title={t('shell.shippingBtnTitle')}
             >
               <Truck className="h-4.5 w-4.5 text-blue-600" />
-              <span className="hidden lg:inline text-slate-800 font-bold">গাড়ি ভাড়া</span>
+              <span className="hidden lg:inline text-slate-800 font-bold">{t('shell.shippingBtn')}</span>
               {pendingShippingItems.length > 0 && (
                 <span className="flex items-center justify-center px-1 py-0.2 text-[9px] sm:text-[10px] font-bold bg-blue-600 text-white rounded-full min-w-[16px] sm:min-w-[18px]">
-                  {toBnDigits(pendingShippingItems.length)}
+                  {formatDigits(pendingShippingItems.length)}
                 </span>
               )}
             </button>
@@ -1346,14 +1361,14 @@ function ShellInner({ children }: { children: ReactNode }) {
             {/* Labor Charges Drawer Trigger */}
             <button
               onClick={() => setShowLaborDrawer(!showLaborDrawer)}
-              className="hidden sm:flex relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-amber-50 md:border md:border-slate-200 hover:border-amber-300 rounded-xl transition-all items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs cursor-pointer"
-              title="লেবার খরচ খাতা (আনলোডিং / শ্রমিক মজুরি)"
+              className={cn("hidden sm:flex relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-amber-50 md:border md:border-slate-200 hover:border-amber-300 rounded-xl transition-all items-center gap-1.5 font-semibold text-xs md:shadow-2xs cursor-pointer", fontClass)}
+              title={t('shell.laborBtnTitle')}
             >
               <HardHat className="h-4.5 w-4.5 text-amber-600" />
-              <span className="hidden lg:inline text-slate-800 font-bold">লেবার খরচ</span>
+              <span className="hidden lg:inline text-slate-800 font-bold">{t('shell.laborBtn')}</span>
               {pendingLaborItems.length > 0 && (
                 <span className="flex items-center justify-center px-1 py-0.2 text-[9px] sm:text-[10px] font-bold bg-amber-600 text-white rounded-full min-w-[16px] sm:min-w-[18px]">
-                  {toBnDigits(pendingLaborItems.length)}
+                  {formatDigits(pendingLaborItems.length)}
                 </span>
               )}
             </button>
@@ -1362,12 +1377,12 @@ function ShellInner({ children }: { children: ReactNode }) {
             <button
               onClick={() => setShowOrdersDrawer(!showOrdersDrawer)}
               className="relative p-1.5 sm:p-2 text-slate-600 hover:text-amber-800 hover:bg-amber-50 rounded-xl transition-all flex items-center gap-1"
-              title="চালান অপেক্ষমাণ অর্ডারসমূহ"
+              title={t('shell.pendingOrdersTitle')}
             >
               <ShoppingCart className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-amber-700" />
               {pendingOrders.length > 0 && (
                 <span className="flex items-center justify-center px-1 py-0.2 text-[9px] sm:text-[10px] font-bold bg-gradient-to-r from-[#b88e2d] to-[#d4af37] text-white rounded-full min-w-[16px] sm:min-w-[18px] shadow-xs">
-                  {toBnDigits(pendingOrders.length)}
+                  {formatDigits(pendingOrders.length)}
                 </span>
               )}
             </button>
@@ -1375,14 +1390,14 @@ function ShellInner({ children }: { children: ReactNode }) {
             {/* Hawlat Drawer Trigger */}
             <button
               onClick={() => setShowHawlatDrawer(!showHawlatDrawer)}
-              className="hidden sm:flex relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-emerald-50 md:border md:border-slate-200 hover:border-emerald-300 rounded-xl transition-all items-center gap-1.5 font-bengali font-semibold text-xs md:shadow-2xs"
-              title="হাওলাত খাতা (নোট মেমো)"
+              className={cn("hidden sm:flex relative p-1.5 sm:p-2 sm:px-2.5 text-slate-700 hover:text-slate-900 hover:bg-emerald-50 md:border md:border-slate-200 hover:border-emerald-300 rounded-xl transition-all items-center gap-1.5 font-semibold text-xs md:shadow-2xs", fontClass)}
+              title={t('shell.hawlatBtnTitle')}
             >
               <NotebookPen className="h-4.5 w-4.5 text-emerald-600" />
-              <span className="hidden lg:inline text-slate-800 font-bold">হাওলাত</span>
+              <span className="hidden lg:inline text-slate-800 font-bold">{t('shell.hawlatBtn')}</span>
               {hawlatItems.length > 0 && (
                 <span className="flex items-center justify-center px-1 py-0.2 text-[9px] sm:text-[10px] font-bold bg-emerald-600 text-white rounded-full min-w-[16px] sm:min-w-[18px]">
-                  {toBnDigits(hawlatItems.length)}
+                  {formatDigits(hawlatItems.length)}
                 </span>
               )}
             </button>
@@ -1391,12 +1406,12 @@ function ShellInner({ children }: { children: ReactNode }) {
             <button
               onClick={() => setShowChequeDrawer(!showChequeDrawer)}
               className="hidden sm:flex relative p-1.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all items-center gap-1 cursor-pointer"
-              title="চেক ব্যবস্থাপনা"
+              title={t('shell.chequeBtnTitle')}
             >
               <Landmark className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-indigo-600" />
               {pendingCheques.length > 0 && (
                 <span className="flex items-center justify-center px-1 py-0.2 text-[9px] sm:text-[10px] font-bold bg-indigo-600 text-white rounded-full min-w-[16px] sm:min-w-[18px]">
-                  {toBnDigits(pendingCheques.length)}
+                  {formatDigits(pendingCheques.length)}
                 </span>
               )}
             </button>
@@ -1407,27 +1422,28 @@ function ShellInner({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setShowMobileQuickTools((prev) => !prev)}
                 className={cn(
-                  "relative p-1.5 px-2 text-slate-700 hover:text-slate-900 rounded-xl transition-all flex items-center gap-1 font-bengali font-bold text-[11px] border cursor-pointer",
+                  "relative p-1.5 px-2 text-slate-700 hover:text-slate-900 rounded-xl transition-all flex items-center gap-1 font-bold text-[11px] border cursor-pointer",
+                  fontClass,
                   showMobileQuickTools
                     ? "bg-amber-50 border-amber-300 text-amber-900"
                     : "bg-[#f5f0e6]/70 border-[#e2d7c5]"
                 )}
-                title="দ্রুত খাতাসমূহ (গাড়ি, লেবার, হাওলাত, চেক)"
+                title={t('shell.mobileKhataTitle')}
               >
                 <NotebookPen className="h-4 w-4 text-[#8c6b1c]" />
-                <span>খাতা</span>
+                <span>{t('shell.mobileKhataBtn')}</span>
                 {(pendingShippingItems.length + pendingLaborItems.length + hawlatItems.length + pendingCheques.length) > 0 && (
                   <span className="flex items-center justify-center px-1 text-[9px] font-black bg-[#b88e2d] text-white rounded-full min-w-[16px] h-4">
-                    {toBnDigits(pendingShippingItems.length + pendingLaborItems.length + hawlatItems.length + pendingCheques.length)}
+                    {formatDigits(pendingShippingItems.length + pendingLaborItems.length + hawlatItems.length + pendingCheques.length)}
                   </span>
                 )}
               </button>
 
               {showMobileQuickTools && (
                 <>
-                  <div className="absolute right-0 top-full mt-2 z-50 w-56 rounded-2xl bg-white border border-slate-200 shadow-2xl p-1.5 font-bengali animate-in fade-in zoom-in-95 duration-150">
+                  <div className={cn("absolute right-0 top-full mt-2 z-50 w-56 rounded-2xl bg-white border border-slate-200 shadow-2xl p-1.5 animate-in fade-in zoom-in-95 duration-150", fontClass)}>
                     <p className="px-2.5 py-1.5 text-[10px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 mb-1">
-                      দ্রুত খাতা ও ব্যবস্থাপনা
+                      {t('shell.mobileKhataHeader')}
                     </p>
                     <button
                       type="button"
@@ -1436,11 +1452,11 @@ function ShellInner({ children }: { children: ReactNode }) {
                     >
                       <span className="flex items-center gap-2.5">
                         <Truck className="w-4 h-4 text-blue-600" />
-                        গাড়ি ভাড়া খাতা
+                        {t('shell.shippingBook')}
                       </span>
                       {pendingShippingItems.length > 0 && (
                         <span className="px-1.5 py-0.5 text-[10px] font-black bg-blue-600 text-white rounded-full">
-                          {toBnDigits(pendingShippingItems.length)}
+                          {formatDigits(pendingShippingItems.length)}
                         </span>
                       )}
                     </button>
@@ -1451,11 +1467,11 @@ function ShellInner({ children }: { children: ReactNode }) {
                     >
                       <span className="flex items-center gap-2.5">
                         <HardHat className="w-4 h-4 text-amber-600" />
-                        লেবার খরচ খাতা
+                        {t('shell.laborBook')}
                       </span>
                       {pendingLaborItems.length > 0 && (
                         <span className="px-1.5 py-0.5 text-[10px] font-black bg-amber-600 text-white rounded-full">
-                          {toBnDigits(pendingLaborItems.length)}
+                          {formatDigits(pendingLaborItems.length)}
                         </span>
                       )}
                     </button>
@@ -1466,11 +1482,11 @@ function ShellInner({ children }: { children: ReactNode }) {
                     >
                       <span className="flex items-center gap-2.5">
                         <NotebookPen className="w-4 h-4 text-emerald-600" />
-                        হাওলাত খাতা
+                        {t('shell.hawlatBook')}
                       </span>
                       {hawlatItems.length > 0 && (
                         <span className="px-1.5 py-0.5 text-[10px] font-black bg-emerald-600 text-white rounded-full">
-                          {toBnDigits(hawlatItems.length)}
+                          {formatDigits(hawlatItems.length)}
                         </span>
                       )}
                     </button>
@@ -1481,11 +1497,11 @@ function ShellInner({ children }: { children: ReactNode }) {
                     >
                       <span className="flex items-center gap-2.5">
                         <Landmark className="w-4 h-4 text-indigo-600" />
-                        চেক ব্যবস্থাপনা
+                        {t('shell.chequeManagement')}
                       </span>
                       {pendingCheques.length > 0 && (
                         <span className="px-1.5 py-0.5 text-[10px] font-black bg-indigo-600 text-white rounded-full">
-                          {toBnDigits(pendingCheques.length)}
+                          {formatDigits(pendingCheques.length)}
                         </span>
                       )}
                     </button>
@@ -1507,14 +1523,14 @@ function ShellInner({ children }: { children: ReactNode }) {
                   role === 'staff' ? '👔' : '👑'
                 )}
               </div>
-              <div className="hidden md:block text-left font-bengali">
+              <div className={cn("hidden md:block text-left", fontClass)}>
                 <p className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                  <span className="truncate max-w-[140px]">{user?.full_name || user?.username || 'ইউজার'}</span>
+                  <span className="truncate max-w-[140px]">{user?.full_name || user?.username || t('shell.userFallback')}</span>
                   <span className={cn(
                     "text-[10px] px-1.5 py-0.5 rounded-md font-bold",
                     role === 'staff' ? "bg-blue-100 text-blue-900 border border-blue-300" : "bg-amber-100 text-amber-900 border border-amber-300"
                   )}>
-                    {role === 'staff' ? 'স্টাফ' : 'অ্যাডমিন'}
+                    {role === 'staff' ? t('shell.roleStaff') : t('shell.roleAdmin')}
                   </span>
                 </p>
               </div>
@@ -1524,16 +1540,16 @@ function ShellInner({ children }: { children: ReactNode }) {
 
         {/* Mobile Impersonation Top Strip (never overlaps bottom nav, chatbot, or page inputs) */}
         {isImpersonating && (
-          <div className="md:hidden bg-slate-900 border-b border-amber-400/40 px-3 py-1.5 text-white flex items-center justify-between gap-2 font-bengali print:hidden">
+          <div className={cn("md:hidden bg-slate-900 border-b border-amber-400/40 px-3 py-1.5 text-white flex items-center justify-between gap-2 print:hidden", fontClass)}>
             <span className="text-[11px] font-bold truncate">
-              🛠️ ডেভেলপার: <span className="text-amber-300">{user?.shop?.name || 'ক্লায়েন্ট দোকান'}</span>
+              {t('shell.developerShort')} <span className="text-amber-300">{user?.shop?.name || t('shell.clientShopFallback')}</span>
             </span>
             <button
               type="button"
               onClick={exitImpersonation}
               className="shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-[10px] font-black text-slate-950 active:scale-95 transition cursor-pointer"
             >
-              সুপার অ্যাডমিন →
+              {t('shell.superAdminShort')}
             </button>
           </div>
         )}
@@ -1541,38 +1557,38 @@ function ShellInner({ children }: { children: ReactNode }) {
         {/* Page Content Container - Widescreen Optimized with mobile bottom-nav safe padding */}
         <main className="flex-1 p-3 sm:p-4 md:p-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6 w-full max-w-[1700px] mx-auto min-w-0">
           {user?.shop?.plan_type === 'trial' && user.shop.is_subscription_valid && !isDeveloper && (
-            <div className="mb-3 rounded-2xl bg-amber-50 border border-amber-200/80 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bengali print:hidden">
+            <div className={cn("mb-3 rounded-2xl bg-amber-50 border border-amber-200/80 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs print:hidden", fontClass)}>
               <span className="font-bold text-amber-900">
-                🎁 ফ্রি ট্রায়াল চালু আছে — আর <strong className="font-black">{toBnDigits(user.shop.days_remaining)} দিন</strong> বাকি
+                {t('shell.freeTrialActivePrefix')} <strong className="font-black">{t('shell.daysRemaining', { days: formatDigits(user.shop.days_remaining) })}</strong> {t('shell.freeTrialActiveSuffix')}
               </span>
               <Link
                 href="/subscription"
                 className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black text-[11px] transition-colors"
               >
-                প্ল্যান আপগ্রেড করুন →
+                {t('shell.upgradePlan')}
               </Link>
             </div>
           )}
 
           {user?.shop && !user.shop.is_subscription_valid && !isDeveloper && !pathname?.startsWith('/subscription') ? (
-            <div className="max-w-lg mx-auto my-12 rounded-3xl bg-white border border-rose-200 p-6 sm:p-8 text-center shadow-xl space-y-4 font-bengali">
+            <div className={cn("max-w-lg mx-auto my-12 rounded-3xl bg-white border border-rose-200 p-6 sm:p-8 text-center shadow-xl space-y-4", fontClass)}>
               <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-2xl">
                 🔒
               </div>
               <h2 className="text-lg sm:text-xl font-black text-slate-900">
-                {user.shop.is_active ? 'ফ্রি ট্রায়াল / সাবস্ক্রিপশনের মেয়াদ শেষ হয়েছে' : 'দোকানের অ্যাক্সেস সাময়িকভাবে বন্ধ রয়েছে'}
+                {user.shop.is_active ? t('shell.trialExpiredTitle') : t('shell.shopSuspendedTitle')}
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {user.shop.is_active
-                  ? 'আপনার দোকানের ব্যবহার চালিয়ে যেতে অনুগ্রহ করে সাবস্ক্রিপশন পেজ থেকে Monthly, Yearly বা Lifetime প্ল্যান নির্বাচন করে পেমেন্ট করুন।'
-                  : 'সুপার অ্যাডমিন কর্তৃক আপনার দোকানের অ্যাক্সেস সাময়িকভাবে বন্ধ করা হয়েছে। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।'}
+                  ? t('shell.trialExpiredDesc')
+                  : t('shell.shopSuspendedDesc')}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                 <Link
                   href="/subscription"
                   className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs sm:text-sm shadow-sm"
                 >
-                  সাবস্ক্রিপশন পেজে যান
+                  {t('shell.goToSubscription')}
                 </Link>
                 <Button
                   type="button"
@@ -1580,7 +1596,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                   onClick={() => logout()}
                   className="rounded-xl text-xs font-bold"
                 >
-                  লগআউট
+                  {t('shell.logout')}
                 </Button>
               </div>
             </div>
@@ -1600,7 +1616,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         {/* Mobile App Bottom Navigation Bar */}
         <nav
           aria-label="Mobile navigation"
-          className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white/95 backdrop-blur-xl border-t border-[#e5dac8] shadow-[0_-8px_28px_rgba(15,41,58,0.08)] pb-[env(safe-area-inset-bottom)] print:hidden font-bengali"
+          className={cn("fixed bottom-0 inset-x-0 z-40 md:hidden bg-white/95 backdrop-blur-xl border-t border-[#e5dac8] shadow-[0_-8px_28px_rgba(15,41,58,0.08)] pb-[env(safe-area-inset-bottom)] print:hidden", fontClass)}
         >
           <div className="grid grid-cols-5 h-[62px] items-center px-1.5">
             <Link
@@ -1616,7 +1632,7 @@ function ShellInner({ children }: { children: ReactNode }) {
               <div className={cn("px-2.5 py-1 rounded-xl transition-colors", (pathname?.startsWith('/invoices') || pathname?.startsWith('/orders') || pathname?.startsWith('/pos')) && "bg-amber-100/85")}>
                 <Receipt className="w-5 h-5" />
               </div>
-              <span className="text-[10px] leading-none">বিক্রয়</span>
+              <span className="text-[10px] leading-none">{t('shell.navSales')}</span>
             </Link>
 
             <Link
@@ -1632,7 +1648,7 @@ function ShellInner({ children }: { children: ReactNode }) {
               <div className={cn("px-2.5 py-1 rounded-xl transition-colors", pathname?.startsWith('/purchases') && "bg-amber-100/85")}>
                 <Truck className="w-5 h-5" />
               </div>
-              <span className="text-[10px] leading-none">ক্রয়</span>
+              <span className="text-[10px] leading-none">{t('shell.navPurchases')}</span>
             </Link>
 
             <Link
@@ -1650,7 +1666,7 @@ function ShellInner({ children }: { children: ReactNode }) {
               )}>
                 <LayoutDashboard className="w-5 h-5" />
               </div>
-              <span className="text-[10px] leading-none">হোম</span>
+              <span className="text-[10px] leading-none">{t('shell.navHome')}</span>
             </Link>
 
             <Link
@@ -1666,7 +1682,7 @@ function ShellInner({ children }: { children: ReactNode }) {
               <div className={cn("px-2.5 py-1 rounded-xl transition-colors", pathname?.startsWith('/transactions') && "bg-amber-100/85")}>
                 <ArrowRightLeft className="w-5 h-5" />
               </div>
-              <span className="text-[10px] leading-none">লেনদেন</span>
+              <span className="text-[10px] leading-none">{t('shell.navTransactions')}</span>
             </Link>
 
             <button
@@ -1683,7 +1699,7 @@ function ShellInner({ children }: { children: ReactNode }) {
               <div className={cn("px-2.5 py-1 rounded-xl transition-colors", mobileMenuOpen && "bg-amber-100/85")}>
                 <LayoutGrid className="w-5 h-5" />
               </div>
-              <span className="text-[10px] leading-none">সব মেনু</span>
+              <span className="text-[10px] leading-none">{t('shell.navAllMenu')}</span>
             </button>
           </div>
         </nav>
@@ -1705,26 +1721,26 @@ function ShellInner({ children }: { children: ReactNode }) {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.85 }}
-              className="fixed right-0 top-0 bottom-0 z-[60] w-full max-w-md bg-slate-900 border-l border-slate-800 p-4 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col"
+              className={cn("fixed right-0 top-0 bottom-0 z-[60] w-full max-w-md bg-slate-900 border-l border-slate-800 p-4 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col", fontClass)}
             >
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
                 <div className="flex items-center gap-2">
                   <Landmark className="h-5 w-5 text-indigo-400" />
-                  <h3 className="text-lg font-bold text-white">পেন্ডিং চেকসমূহ</h3>
+                  <h3 className="text-lg font-bold text-white">{t('shell.pendingChequesTitle')}</h3>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setShowChequeDrawer(false)} className="text-slate-400 hover:text-white">
-                  বন্ধ করুন
+                  {t('shell.close')}
                 </Button>
               </div>
 
               <div className="mt-4 p-3 bg-indigo-950/40 border border-indigo-800/40 rounded-xl">
-                <p className="text-xs text-indigo-300">মোট পেন্ডিং পরিমাণ</p>
-                <p className="text-2xl font-black text-indigo-400">৳ {pendingTotalAmount.toLocaleString('bn-BD')}</p>
+                <p className="text-xs text-indigo-300">{t('shell.totalPendingAmount')}</p>
+                <p className="text-2xl font-black text-indigo-400">৳ {fmtNum(pendingTotalAmount)}</p>
               </div>
 
               <div className="mt-6 flex-1 space-y-3">
                 {pendingCheques.length === 0 ? (
-                  <p className="text-center text-slate-500 py-10 text-sm">কোন পেন্ডিং চেক নেই</p>
+                  <p className="text-center text-slate-500 py-10 text-sm">{t('shell.noPendingCheques')}</p>
                 ) : (
                   pendingCheques.map(cheque => (
                     <div key={cheque.id} className="p-4 bg-slate-800/60 border border-slate-700/60 rounded-xl space-y-2">
@@ -1733,17 +1749,17 @@ function ShellInner({ children }: { children: ReactNode }) {
                           <p className="font-semibold text-slate-200 text-sm">{cheque.customerName}</p>
                           <p className="text-xs text-slate-400">{cheque.bankName} - {cheque.chequeNo}</p>
                         </div>
-                        <span className="text-sm font-extrabold text-orange-400">৳{cheque.amount.toLocaleString('bn-BD')}</span>
+                        <span className="text-sm font-extrabold text-orange-400">৳{fmtNum(cheque.amount)}</span>
                       </div>
                       <div className="flex justify-between items-center pt-2 border-t border-slate-700/40">
-                        <span className="text-[11px] text-slate-400">{cheque.chequeDate ? `তারিখ: ${cheque.chequeDate}` : 'তারিখ নির্দিষ্ট নেই'}</span>
+                        <span className="text-[11px] text-slate-400">{cheque.chequeDate ? t('shell.datePrefix', { date: cheque.chequeDate }) : t('shell.dateNotSpecified')}</span>
                         <Button
                           size="sm"
                           onClick={() => handleClearCheque(cheque)}
                           disabled={clearingId === cheque.id}
                           className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs h-8"
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> ক্যাশ করুন
+                          <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> {t('shell.cashChequeBtn')}
                         </Button>
                       </div>
                     </div>
@@ -1771,26 +1787,26 @@ function ShellInner({ children }: { children: ReactNode }) {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.85 }}
-              className="fixed right-0 top-0 bottom-0 z-[60] w-full max-w-md bg-slate-900 border-l border-slate-800 p-4 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col font-bengali"
+              className={cn("fixed right-0 top-0 bottom-0 z-[60] w-full max-w-md bg-slate-900 border-l border-slate-800 p-4 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col", fontClass)}
             >
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
                 <div className="flex items-center gap-2">
                   <ShoppingCart className="h-5 w-5 text-orange-500" />
-                  <h3 className="text-lg font-bold text-white">চালান অপেক্ষমাণ অর্ডারসমূহ</h3>
+                  <h3 className="text-lg font-bold text-white">{t('shell.pendingOrdersTitle')}</h3>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setShowOrdersDrawer(false)} className="text-slate-400 hover:text-white">
-                  বন্ধ করুন
+                  {t('shell.close')}
                 </Button>
               </div>
 
               <div className="mt-4 p-3.5 bg-orange-950/40 border border-orange-800/40 rounded-2xl flex justify-between items-center">
                 <div>
-                  <p className="text-xs text-orange-300 font-semibold">অপেক্ষমাণ অর্ডারের সংখ্যা</p>
-                  <p className="text-xl font-black text-orange-400 mt-0.5">{toBnDigits(pendingOrders.length)} টি অর্ডার</p>
+                  <p className="text-xs text-orange-300 font-semibold">{t('shell.pendingOrdersCountLabel')}</p>
+                  <p className="text-xl font-black text-orange-400 mt-0.5">{t('shell.ordersCountUnit', { count: formatDigits(pendingOrders.length) })}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-orange-300 font-semibold">মোট বকেয়া বিল</p>
-                  <p className="text-xl font-black text-orange-400 mt-0.5">৳ {pendingOrdersTotal.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</p>
+                  <p className="text-xs text-orange-300 font-semibold">{t('shell.totalPendingBill')}</p>
+                  <p className="text-xl font-black text-orange-400 mt-0.5">৳ {fmtNum(pendingOrdersTotal, { minimumFractionDigits: 2 })}</p>
                 </div>
               </div>
 
@@ -1798,8 +1814,8 @@ function ShellInner({ children }: { children: ReactNode }) {
                 {pendingOrders.length === 0 ? (
                   <div className="text-center text-slate-500 py-16 space-y-2">
                     <CheckCircle2 className="w-12 h-12 text-emerald-500/40 mx-auto" />
-                    <p className="font-bold text-slate-400 text-base">সব অর্ডারের চালান সম্পন্ন হয়েছে!</p>
-                    <p className="text-xs text-slate-600">বর্তমানে কোনো অপেক্ষমাণ অর্ডার নেই</p>
+                    <p className="font-bold text-slate-400 text-base">{t('shell.allOrdersInvoicedTitle')}</p>
+                    <p className="text-xs text-slate-600">{t('shell.noPendingOrdersSub')}</p>
                   </div>
                 ) : (
                   pendingOrders.map(order => (
@@ -1815,31 +1831,31 @@ function ShellInner({ children }: { children: ReactNode }) {
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-xs font-bold text-orange-400 bg-orange-500/10 px-2 py-0.5 rounded border border-orange-500/20">
-                              #{toBnDigits(order.id.slice(0, 8).toUpperCase())}
+                              #{formatDigits(order.id.slice(0, 8).toUpperCase())}
                             </span>
                             <span className="text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                              চালান বাকি
+                              {t('shell.invoicePendingBadge')}
                             </span>
                           </div>
                           <p className="font-bold text-slate-100 text-base mt-1 group-hover:text-orange-400 transition-colors">
                             {order.customerName}
                           </p>
                           {order.customerPhone && (
-                            <p className="text-xs text-slate-400 font-semibold">{toBnDigits(order.customerPhone)}</p>
+                            <p className="text-xs text-slate-400 font-semibold">{formatDigits(order.customerPhone)}</p>
                           )}
                         </div>
                         <div className="text-right">
                           <span className="text-base font-black text-emerald-400 block">
-                            ৳ {order.totalAmount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                            ৳ {fmtNum(order.totalAmount, { minimumFractionDigits: 2 })}
                           </span>
                           <span className="text-[11px] text-slate-400 mt-1 block">
-                            {formatBnDate(order.createdAt)}
+                            {fmtDate(order.createdAt)}
                           </span>
                         </div>
                       </div>
 
                       <div className="flex items-center justify-between pt-2 border-t border-slate-700/50 text-xs text-orange-400 font-bold group-hover:translate-x-0.5 transition-transform">
-                        <span>বিবরণী ও চালান তৈরি করুন</span>
+                        <span>{t('shell.viewAndCreateInvoice')}</span>
                         <ArrowRight className="w-4 h-4" />
                       </div>
                     </div>
@@ -1867,7 +1883,7 @@ function ShellInner({ children }: { children: ReactNode }) {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.85 }}
-              className="fixed right-0 top-0 bottom-0 z-[60] w-full max-w-lg bg-slate-900 border-l border-slate-800 p-4 sm:p-5 md:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col font-bengali text-slate-100"
+              className={cn("fixed right-0 top-0 bottom-0 z-[60] w-full max-w-lg bg-slate-900 border-l border-slate-800 p-4 sm:p-5 md:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl flex flex-col text-slate-100", fontClass)}
             >
               {/* Drawer Header */}
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
@@ -1877,12 +1893,12 @@ function ShellInner({ children }: { children: ReactNode }) {
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                      হাওলাত খাতা
+                      {t('shell.hawlatBook')}
                       <span className="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                        মেমো নোট
+                        {t('shell.hawlatMemoBadge')}
                       </span>
                     </h3>
-                    <p className="text-xs text-slate-400">ব্যক্তিগত বা সাময়িক হাওলাতের হিসেব নোট</p>
+                    <p className="text-xs text-slate-400">{t('shell.hawlatSubtitle')}</p>
                   </div>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setShowHawlatDrawer(false)} className="text-slate-400 hover:text-white hover:bg-slate-800">
@@ -1894,7 +1910,7 @@ function ShellInner({ children }: { children: ReactNode }) {
               <div className="mt-4 p-3 bg-slate-800/80 border border-emerald-500/30 rounded-xl flex items-start gap-2.5">
                 <Info className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  এখানে কাউকে <span className="text-amber-400 font-bold">হাওলাত দিলে সরাসরি ক্যাশ ব্যালেন্স থেকে কর্তন (-) হবে</span> এবং পরবর্তীতে <span className="text-emerald-400 font-bold">পরিশোধে ক্লিক করলে ক্যাশে জমা (+ ইন)</span> হবে।
+                  {t('shell.hawlatInfoPrefix')} <span className="text-amber-400 font-bold">{t('shell.hawlatInfoDeduct')}</span> {t('shell.hawlatInfoMid')} <span className="text-emerald-400 font-bold">{t('shell.hawlatInfoCredit')}</span> {t('shell.hawlatInfoSuffix')}
                 </p>
               </div>
 
@@ -1902,16 +1918,16 @@ function ShellInner({ children }: { children: ReactNode }) {
               <div className="mt-4 p-4 bg-emerald-950/30 border border-emerald-800/40 rounded-2xl flex flex-col sm:flex-row justify-between sm:items-center gap-3">
                 <div className="flex gap-4 items-center">
                   <div>
-                    <p className="text-[11px] text-amber-400 font-semibold">চলতি হাওলাত</p>
+                    <p className="text-[11px] text-amber-400 font-semibold">{t('shell.ongoingHawlat')}</p>
                     <p className="text-xl font-black text-amber-400 mt-0.5">
-                      ৳ {pendingHawlatAmount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                      ৳ {fmtNum(pendingHawlatAmount, { minimumFractionDigits: 2 })}
                     </p>
                   </div>
                   <div className="w-px h-8 bg-slate-800" />
                   <div>
-                    <p className="text-[11px] text-emerald-400 font-semibold">পরিশোধিত</p>
+                    <p className="text-[11px] text-emerald-400 font-semibold">{t('shell.settled')}</p>
                     <p className="text-xl font-black text-emerald-400 mt-0.5">
-                      ৳ {settledHawlatAmount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                      ৳ {fmtNum(settledHawlatAmount, { minimumFractionDigits: 2 })}
                     </p>
                   </div>
                 </div>
@@ -1920,7 +1936,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                   className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-lg shadow-emerald-900/40 flex items-center justify-center gap-1.5 transition-all"
                 >
                   {showAddHawlatForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                  {showAddHawlatForm ? 'ফর্ম বন্ধ করুন' : 'নতুন হাওলাত যোগ করুন'}
+                  {showAddHawlatForm ? t('shell.closeForm') : t('shell.addNewHawlat')}
                 </Button>
               </div>
 
@@ -1933,7 +1949,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                     hawlatFilterTab === 'all' ? "bg-slate-700 text-white shadow-xs" : "text-slate-400 hover:text-slate-200"
                   )}
                 >
-                  সবগুলো ({toBnDigits(hawlatItems.length)})
+                  {t('shell.tabAllCount', { count: formatDigits(hawlatItems.length) })}
                 </button>
                 <button
                   onClick={() => setHawlatFilterTab('pending')}
@@ -1942,7 +1958,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                     hawlatFilterTab === 'pending' ? "bg-amber-500/20 text-amber-300 border border-amber-500/30 shadow-xs" : "text-slate-400 hover:text-slate-200"
                   )}
                 >
-                  চলতি ({toBnDigits(pendingHawlatItems.length)})
+                  {t('shell.tabOngoingCount', { count: formatDigits(pendingHawlatItems.length) })}
                 </button>
                 <button
                   onClick={() => setHawlatFilterTab('settled')}
@@ -1951,7 +1967,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                     hawlatFilterTab === 'settled' ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-xs" : "text-slate-400 hover:text-slate-200"
                   )}
                 >
-                  পরিশোধিত ({toBnDigits(settledHawlatItems.length)})
+                  {t('shell.tabSettledCount', { count: formatDigits(settledHawlatItems.length) })}
                 </button>
               </div>
 
@@ -1967,31 +1983,31 @@ function ShellInner({ children }: { children: ReactNode }) {
                   >
                     <div className="flex items-center justify-between border-b border-slate-700/60 pb-2">
                       <h4 className="text-sm font-bold text-emerald-400 flex items-center gap-1.5">
-                        <Plus className="w-4 h-4" /> নতুন হাওলাত তথ্য লিখুন
+                        <Plus className="w-4 h-4" /> {t('shell.newHawlatFormTitle')}
                       </h4>
                       <span className="text-[11px] text-amber-400/90 font-medium">
-                        * হাওলাত দিলে ক্যাশ থেকে কর্তন (-) হবে
+                        {t('shell.hawlatDeductHint')}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs text-slate-300 font-medium mb-1">ব্যক্তি / গ্রাহকের নাম</label>
+                        <label className="block text-xs text-slate-300 font-medium mb-1">{t('shell.personNameLabel')}</label>
                         <input
                           type="text"
-                          placeholder="রহিম ভাই / ব্যক্তির নাম"
+                          placeholder={t('shell.personNamePlaceholder')}
                           value={hawlatPersonName}
                           onChange={(e) => setHawlatPersonName(e.target.value)}
                           className="w-full px-3 py-2 text-xs bg-slate-900 border border-slate-700 rounded-xl text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-300 font-medium mb-1">টাকার পরিমাণ (৳) *</label>
+                        <label className="block text-xs text-slate-300 font-medium mb-1">{t('shell.amountLabel')}</label>
                         <input
                           type="number"
                           step="any"
                           required
-                          placeholder="০.০০"
+                          placeholder={t('shell.zeroAmountPlaceholder')}
                           value={hawlatAmount}
                           onChange={(e) => setHawlatAmount(e.target.value)}
                           className="w-full px-3 py-2 text-xs bg-slate-900 border border-slate-700 rounded-xl placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 font-bold text-emerald-400"
@@ -2001,19 +2017,19 @@ function ShellInner({ children }: { children: ReactNode }) {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs text-slate-300 font-medium mb-1">তারিখ</label>
+                        <label className="block text-xs text-slate-300 font-medium mb-1">{t('shell.dateLabel')}</label>
                         <BengaliDatePicker
                           value={hawlatDate}
                           onChange={(val) => setHawlatDate(val)}
-                          placeholder="তারিখ নির্বাচন"
+                          placeholder={t('shell.selectDatePlaceholder')}
                           className="w-full"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-300 font-medium mb-1">নোট / বিবরণ</label>
+                        <label className="block text-xs text-slate-300 font-medium mb-1">{t('shell.noteLabel')}</label>
                         <input
                           type="text"
-                          placeholder="জরুরি প্রয়োজনে দেয়া হলো / বিবরণ"
+                          placeholder={t('shell.notePlaceholder')}
                           value={hawlatNote}
                           onChange={(e) => setHawlatNote(e.target.value)}
                           className="w-full px-3 py-2 text-xs bg-slate-900 border border-slate-700 rounded-xl text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
@@ -2030,7 +2046,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                         onClick={() => setShowAddHawlatForm(false)}
                         className="text-xs text-slate-400 hover:text-white"
                       >
-                        বাতিল
+                        {t('shell.cancel')}
                       </Button>
                       <Button
                         type="submit"
@@ -2041,10 +2057,10 @@ function ShellInner({ children }: { children: ReactNode }) {
                         {isAddingHawlat ? (
                           <>
                             <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            সংরক্ষণ হচ্ছে...
+                            {t('shell.saving')}
                           </>
                         ) : (
-                          'সংরক্ষণ করুন (ক্যাশ কর্তন)'
+                          t('shell.saveHawlatBtn')
                         )}
                       </Button>
                     </div>
@@ -2055,15 +2071,15 @@ function ShellInner({ children }: { children: ReactNode }) {
               {/* Hawlat List Table */}
               <div className="mt-5 flex-1 overflow-y-auto">
                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
-                  হাওলাত এন্ট্রি তালিকা
+                  {t('shell.hawlatListTitle')}
                 </h4>
 
                 {filteredHawlatItems.length === 0 ? (
                   <div className="text-center text-slate-500 py-16 space-y-3 bg-slate-800/40 border border-slate-800 rounded-2xl">
                     <NotebookPen className="w-12 h-12 text-slate-600/50 mx-auto" />
-                    <p className="font-bold text-slate-300 text-sm">কোনো হাওলাত এন্ট্রি পাওয়া যায়নি</p>
+                    <p className="font-bold text-slate-300 text-sm">{t('shell.noHawlatFound')}</p>
                     <p className="text-xs text-slate-500 max-w-xs mx-auto">
-                      &quot;নতুন হাওলাত যোগ করুন&quot; বাটনে ক্লিক করে নতুন নোট তৈরি করুন
+                      {t('shell.noHawlatSub')}
                     </p>
                   </div>
                 ) : (
@@ -2072,18 +2088,18 @@ function ShellInner({ children }: { children: ReactNode }) {
                       <table className="w-full text-left text-xs text-slate-300">
                         <thead className="bg-slate-800/80 text-slate-400 font-bold uppercase text-[10px] tracking-wider border-b border-slate-700/60">
                           <tr>
-                            <th className="py-2.5 px-3">তারিখ</th>
-                            <th className="py-2.5 px-3">ব্যক্তি ও বিবরণ</th>
-                            <th className="py-2.5 px-3 text-right">পরিমাণ (৳)</th>
-                            <th className="py-2.5 px-2 text-center">অবস্থা / অ্যাকশন</th>
-                            <th className="py-2.5 px-1 text-center">মুছুন</th>
+                            <th className="py-2.5 px-3">{t('shell.thDate')}</th>
+                            <th className="py-2.5 px-3">{t('shell.thPersonNote')}</th>
+                            <th className="py-2.5 px-3 text-right">{t('shell.thAmount')}</th>
+                            <th className="py-2.5 px-2 text-center">{t('shell.thStatusAction')}</th>
+                            <th className="py-2.5 px-1 text-center">{t('shell.thDelete')}</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-800/80 font-bengali">
+                        <tbody className={cn("divide-y divide-slate-800/80", fontClass)}>
                           {filteredHawlatItems.map((item) => (
                             <tr key={item.id} className="hover:bg-slate-800/60 transition-colors group">
                               <td className="py-3 px-3 align-top font-sans text-[11px] text-slate-400 whitespace-nowrap">
-                                {formatBnDate(item.date, 'dd/MM/yyyy')}
+                                {fmtDate(item.date, 'dd/MM/yyyy')}
                               </td>
                               <td className="py-3 px-3 align-top">
                                 <p className="font-bold text-slate-100 text-sm group-hover:text-emerald-400 transition-colors">
@@ -2094,27 +2110,27 @@ function ShellInner({ children }: { children: ReactNode }) {
                                 </p>
                               </td>
                               <td className="py-3 px-3 align-top text-right whitespace-nowrap font-black text-amber-400 text-sm">
-                                ৳ {item.amount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                                ৳ {fmtNum(item.amount, { minimumFractionDigits: 2 })}
                               </td>
                               <td className="py-3 px-2 align-top text-center whitespace-nowrap">
                                 {item.isSettled ? (
                                   <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-lg">
                                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                                    পরিশোধিত
+                                    {t('shell.settled')}
                                   </span>
                                 ) : (
                                   <button
                                     onClick={() => setSettlingHawlat(item)}
                                     className="px-2.5 py-1 text-[11px] font-bold bg-amber-500/20 hover:bg-emerald-600 text-amber-300 hover:text-white border border-amber-500/30 hover:border-emerald-500 rounded-lg transition-all shadow-xs inline-flex items-center gap-1 cursor-pointer"
                                   >
-                                    পরিশোধ করুন
+                                    {t('shell.settleBtn')}
                                   </button>
                                 )}
                               </td>
                               <td className="py-3 px-1 align-top text-center">
                                 <button
                                   onClick={() => handleDeleteHawlat(item)}
-                                  title="মুছে ফেলুন"
+                                  title={t('shell.deleteTitle')}
                                   className="p-1 text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all cursor-pointer"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -2144,7 +2160,7 @@ function ShellInner({ children }: { children: ReactNode }) {
               onClick={() => {
                 if (!isSettlingHawlat) setSettlingHawlat(null);
               }}
-              className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 font-bengali"
+              className={cn("fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4", fontClass)}
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -2158,30 +2174,30 @@ function ShellInner({ children }: { children: ReactNode }) {
                     <CheckCircle2 className="w-6 h-6 text-emerald-400" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-base text-white">হাওলাত পরিশোধ নিশ্চিতকরণ</h3>
-                    <p className="text-xs text-slate-400">এই হাওলাতের টাকা কি আদায়/ফেরত পাওয়া গেছে?</p>
+                    <h3 className="font-bold text-base text-white">{t('shell.hawlatSettleModalTitle')}</h3>
+                    <p className="text-xs text-slate-400">{t('shell.hawlatSettleModalSub')}</p>
                   </div>
                 </div>
 
                 <div className="p-3 bg-slate-800/80 border border-slate-700/60 rounded-xl space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-slate-400">ব্যক্তি/গ্রাহক:</span>
+                    <span className="text-slate-400">{t('shell.personLabelColon')}</span>
                     <span className="font-bold text-white">{settlingHawlat.personName}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">টাকার পরিমাণ:</span>
-                    <span className="font-black text-amber-400">৳ {settlingHawlat.amount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                    <span className="text-slate-400">{t('shell.amountLabelColon')}</span>
+                    <span className="font-black text-amber-400">৳ {fmtNum(settlingHawlat.amount, { minimumFractionDigits: 2 })}</span>
                   </div>
                   {settlingHawlat.note && (
                     <div className="flex justify-between">
-                      <span className="text-slate-400">বিবরণ:</span>
+                      <span className="text-slate-400">{t('shell.descLabelColon')}</span>
                       <span className="text-slate-300 truncate max-w-[180px]">{settlingHawlat.note}</span>
                     </div>
                   )}
                 </div>
 
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  নিশ্চিত করলে এই এন্ট্রিটি &quot;<span className="text-emerald-400 font-bold">পরিশোধিত</span>&quot; চিহ্নিত হবে এবং <span className="text-emerald-400 font-bold">৳ {settlingHawlat.amount.toLocaleString('bn-BD')} টাকা সরাসরি ক্যাশ ব্যালেন্সে যোগ (+ ইন)</span> হবে।
+                  {t('shell.hawlatSettleConfirmPrefix')}<span className="text-emerald-400 font-bold">{t('shell.settled')}</span>{t('shell.hawlatSettleConfirmMid')} <span className="text-emerald-400 font-bold">{t('shell.hawlatSettleConfirmCredit', { amount: fmtNum(settlingHawlat.amount) })}</span> {t('shell.hawlatSettleConfirmSuffix')}
                 </p>
 
                 <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
@@ -2192,7 +2208,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                     onClick={() => setSettlingHawlat(null)}
                     className="text-xs text-slate-400 hover:text-white"
                   >
-                    বাতিল
+                    {t('shell.cancel')}
                   </Button>
                   <Button
                     size="sm"
@@ -2203,10 +2219,10 @@ function ShellInner({ children }: { children: ReactNode }) {
                     {isSettlingHawlat ? (
                       <>
                         <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        সংরক্ষণ হচ্ছে...
+                        {t('shell.saving')}
                       </>
                     ) : (
-                      'হ্যাঁ, পরিশোধিত নিশ্চিত করুন'
+                      t('shell.confirmSettledBtn')
                     )}
                   </Button>
                 </div>
@@ -2216,7 +2232,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         )}
       </AnimatePresence>
 
-      {/* Shipping Charges Drawer (গাড়ি ভাড়া খাতা) */}
+      {/* Shipping Charges Drawer */}
       <AnimatePresence>
         {showShippingDrawer && (
           <>
@@ -2225,14 +2241,14 @@ function ShellInner({ children }: { children: ReactNode }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowShippingDrawer(false)}
-              className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs font-bengali"
+              className={cn("fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs", fontClass)}
             />
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.85 }}
-              className="fixed top-0 right-0 z-[60] h-full w-full max-w-xl bg-slate-900 text-white shadow-2xl flex flex-col border-l border-slate-800 font-bengali pb-[env(safe-area-inset-bottom)]"
+              className={cn("fixed top-0 right-0 z-[60] h-full w-full max-w-xl bg-slate-900 text-white shadow-2xl flex flex-col border-l border-slate-800 pb-[env(safe-area-inset-bottom)]", fontClass)}
             >
               <div className="p-5 bg-gradient-to-r from-blue-900/40 via-slate-900 to-slate-900 border-b border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -2241,9 +2257,9 @@ function ShellInner({ children }: { children: ReactNode }) {
                   </div>
                   <div>
                     <h3 className="font-bold text-lg text-white flex items-center gap-2">
-                      গাড়ি ভাড়া খাতা <span className="text-xs font-normal text-blue-400">(পরিবহন খরচ)</span>
+                      {t('shell.shippingBook')} <span className="text-xs font-normal text-blue-400">{t('shell.shippingBookSubtitleTag')}</span>
                     </h3>
-                    <p className="text-xs text-slate-400">ক্রয় ও বিক্রয় চালানের ড্রাইভার ও গাড়ি ভাড়ার হিসাব</p>
+                    <p className="text-xs text-slate-400">{t('shell.shippingBookDesc')}</p>
                   </div>
                 </div>
                 <button
@@ -2263,7 +2279,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                       shippingFilterTab === 'pending' ? "bg-blue-600 text-white shadow-sm" : "text-slate-400 hover:text-white"
                     )}
                   >
-                    বকেয়া/সমন্বয় ({toBnDigits(pendingShippingItems.length)})
+                    {t('shell.dueAdjustTab', { count: formatDigits(pendingShippingItems.length) })}
                   </button>
                   <button
                     onClick={() => setShippingFilterTab('paid')}
@@ -2272,7 +2288,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                       shippingFilterTab === 'paid' ? "bg-emerald-600 text-white shadow-sm" : "text-slate-400 hover:text-white"
                     )}
                   >
-                    পরিশোধিত
+                    {t('shell.paidTab')}
                   </button>
                   <button
                     onClick={() => setShippingFilterTab('all')}
@@ -2281,13 +2297,13 @@ function ShellInner({ children }: { children: ReactNode }) {
                       shippingFilterTab === 'all' ? "bg-slate-700 text-white shadow-sm" : "text-slate-400 hover:text-white"
                     )}
                   >
-                    সকল
+                    {t('shell.allTab')}
                   </button>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-slate-400 block font-medium">মোট বকেয়া গাড়ি ভাড়া</span>
+                  <span className="text-[10px] text-slate-400 block font-medium">{t('shell.totalDueShipping')}</span>
                   <span className="text-base font-black text-blue-400">
-                    ৳ {pendingShippingItems.reduce((a, b) => a + (b.dueAmount || 0), 0).toLocaleString('bn-BD')}
+                    ৳ {fmtNum(pendingShippingItems.reduce((a, b) => a + (b.dueAmount || 0), 0))}
                   </span>
                 </div>
               </div>
@@ -2296,7 +2312,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                 {filteredShippingItems.length === 0 ? (
                   <div className="text-center text-slate-500 py-20 space-y-3 bg-slate-800/30 border border-slate-800/60 rounded-2xl">
                     <Truck className="w-12 h-12 text-slate-600/40 mx-auto" />
-                    <p className="font-bold text-slate-300 text-sm">কোনো গাড়ি ভাড়া রেকর্ড পাওয়া যায়নি</p>
+                    <p className="font-bold text-slate-300 text-sm">{t('shell.noShippingFound')}</p>
                   </div>
                 ) : (
                   filteredShippingItems.map((item) => (
@@ -2312,46 +2328,46 @@ function ShellInner({ children }: { children: ReactNode }) {
                             </span>
                             {item.type === 'sale' ? (
                               <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-md border border-emerald-500/30">
-                                🚚 বিক্রয় চালান
+                                {t('shell.saleInvoiceBadge')}
                               </span>
                             ) : (
                               <span className="text-[10px] font-bold bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded-md border border-blue-500/30">
-                                🏗️ ক্রয় চালান
+                                {t('shell.purchaseInvoiceBadge')}
                               </span>
                             )}
                             <span className="text-xs text-slate-400 font-sans">
-                              {formatBnDate(item.date, 'dd/MM/yyyy')}
+                              {fmtDate(item.date, 'dd/MM/yyyy')}
                             </span>
                           </div>
                           {item.type === 'sale' && item.partyName && (
                             <p className="text-xs text-slate-300 mt-1">
-                              গ্রাহক: <strong className="text-white">{item.partyName}</strong>
+                              {t('shell.customerColon')} <strong className="text-white">{item.partyName}</strong>
                             </p>
                           )}
                           <p className="font-bold text-slate-200 text-sm mt-0.5">
-                            গাড়ি নং: <span className="text-white">{item.vehicleNo || '—'}</span>
+                            {t('shell.vehicleNoColon')} <span className="text-white">{item.vehicleNo || '—'}</span>
                           </p>
                           {item.deliveryAddress && (
                             <p className="text-[11px] text-slate-400 truncate max-w-[280px]">
-                              স্থান: {item.deliveryAddress}
+                              {t('shell.locationColon')} {item.deliveryAddress}
                             </p>
                           )}
                         </div>
                         <div className="text-right">
                           <p className="text-base font-black text-amber-400">
-                            ৳ {item.amount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                            ৳ {fmtNum(item.amount, { minimumFractionDigits: 2 })}
                           </p>
                           {(item.dueAmount || 0) > 0 ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-md mt-0.5">
-                              বকেয়া: ৳ {(item.dueAmount || 0).toLocaleString('bn-BD')}
+                              {t('shell.dueColonAmount', { amount: fmtNum(item.dueAmount || 0) })}
                             </span>
                           ) : (item.overpaidAmount || 0) > 0 ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-md mt-0.5">
-                              অতিরিক্ত: ৳ {(item.overpaidAmount || 0).toLocaleString('bn-BD')}
+                              {t('shell.overpaidColonAmount', { amount: fmtNum(item.overpaidAmount || 0) })}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md mt-0.5">
-                              <CheckCircle2 className="w-3 h-3" /> পরিশোধিত
+                              <CheckCircle2 className="w-3 h-3" /> {t('shell.paidTab')}
                             </span>
                           )}
                         </div>
@@ -2359,15 +2375,15 @@ function ShellInner({ children }: { children: ReactNode }) {
 
                       {item.paidAmount !== undefined && item.paidAmount > 0 && (
                         <div className="text-xs text-slate-400 bg-slate-900/40 px-2.5 py-1.5 rounded-lg flex justify-between">
-                          <span>পূর্বে পরিশোধিত: <strong className="text-slate-200">৳ {item.paidAmount.toLocaleString('bn-BD')}</strong></span>
-                          <span>সংশোধিত খরচ: <strong className="text-slate-200">৳ {item.amount.toLocaleString('bn-BD')}</strong></span>
+                          <span>{t('shell.previouslyPaidColon')} <strong className="text-slate-200">৳ {fmtNum(item.paidAmount)}</strong></span>
+                          <span>{t('shell.revisedCostColon')} <strong className="text-slate-200">৳ {fmtNum(item.amount)}</strong></span>
                         </div>
                       )}
 
                       {(item.driverName || item.driverPhone) && (
                         <div className="text-xs text-slate-400 bg-slate-900/60 p-2 rounded-xl border border-slate-800 flex items-center justify-between">
-                          <span>ড্রাইভার: <strong className="text-slate-200">{item.driverName || '—'}</strong></span>
-                          <span>মোবাইল: <strong className="text-slate-200">{item.driverPhone || '—'}</strong></span>
+                          <span>{t('shell.driverColon')} <strong className="text-slate-200">{item.driverName || '—'}</strong></span>
+                          <span>{t('shell.phoneColon')} <strong className="text-slate-200">{item.driverPhone || '—'}</strong></span>
                         </div>
                       )}
 
@@ -2378,7 +2394,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                             onClick={() => setSettlingShipping(item)}
                             className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 rounded-xl shadow-md cursor-pointer"
                           >
-                            বাকি ৳ {(item.dueAmount || 0).toLocaleString('bn-BD')} পরিশোধ করুন
+                            {t('shell.payDueAmountBtn', { amount: fmtNum(item.dueAmount || 0) })}
                           </Button>
                         </div>
                       )}
@@ -2390,7 +2406,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                             onClick={() => setSettlingShipping(item)}
                             className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 rounded-xl shadow-md cursor-pointer"
                           >
-                            অতিরিক্ত ৳ {(item.overpaidAmount || 0).toLocaleString('bn-BD')} ERP-তে সমন্বয় করুন
+                            {t('shell.adjustOverpaidBtn', { amount: fmtNum(item.overpaidAmount || 0) })}
                           </Button>
                         </div>
                       )}
@@ -2403,7 +2419,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         )}
       </AnimatePresence>
 
-      {/* Labor Charges Drawer (লেবার খরচ খাতা) */}
+      {/* Labor Charges Drawer */}
       <AnimatePresence>
         {showLaborDrawer && (
           <>
@@ -2412,14 +2428,14 @@ function ShellInner({ children }: { children: ReactNode }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowLaborDrawer(false)}
-              className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs font-bengali"
+              className={cn("fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs", fontClass)}
             />
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 32, stiffness: 340, mass: 0.85 }}
-              className="fixed top-0 right-0 z-[60] h-full w-full max-w-xl bg-slate-900 text-white shadow-2xl flex flex-col border-l border-slate-800 font-bengali pb-[env(safe-area-inset-bottom)]"
+              className={cn("fixed top-0 right-0 z-[60] h-full w-full max-w-xl bg-slate-900 text-white shadow-2xl flex flex-col border-l border-slate-800 pb-[env(safe-area-inset-bottom)]", fontClass)}
             >
               <div className="p-5 bg-gradient-to-r from-amber-900/40 via-slate-900 to-slate-900 border-b border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -2428,9 +2444,9 @@ function ShellInner({ children }: { children: ReactNode }) {
                   </div>
                   <div>
                     <h3 className="font-bold text-lg text-white flex items-center gap-2">
-                      লেবার খরচ খাতা <span className="text-xs font-normal text-amber-400">(লোডিং ও আনলোডিং মজুরি)</span>
+                      {t('shell.laborBook')} <span className="text-xs font-normal text-amber-400">{t('shell.laborBookSubtitleTag')}</span>
                     </h3>
-                    <p className="text-xs text-slate-400">ক্রয় আনলোডিং ও বিক্রয় লোডিং (সিমেন্ট ও রড) লেবার মজুরির হিসাব</p>
+                    <p className="text-xs text-slate-400">{t('shell.laborBookDesc')}</p>
                   </div>
                 </div>
                 <button
@@ -2450,7 +2466,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                       laborFilterTab === 'pending' ? "bg-amber-600 text-white shadow-sm" : "text-slate-400 hover:text-white"
                     )}
                   >
-                    বকেয়া/সমন্বয় ({toBnDigits(pendingLaborItems.length)})
+                    {t('shell.dueAdjustTab', { count: formatDigits(pendingLaborItems.length) })}
                   </button>
                   <button
                     onClick={() => setLaborFilterTab('paid')}
@@ -2459,7 +2475,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                       laborFilterTab === 'paid' ? "bg-emerald-600 text-white shadow-sm" : "text-slate-400 hover:text-white"
                     )}
                   >
-                    পরিশোধিত
+                    {t('shell.paidTab')}
                   </button>
                   <button
                     onClick={() => setLaborFilterTab('all')}
@@ -2468,13 +2484,13 @@ function ShellInner({ children }: { children: ReactNode }) {
                       laborFilterTab === 'all' ? "bg-slate-700 text-white shadow-sm" : "text-slate-400 hover:text-white"
                     )}
                   >
-                    সকল
+                    {t('shell.allTab')}
                   </button>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-slate-400 block font-medium">মোট বকেয়া লেবার খরচ</span>
+                  <span className="text-[10px] text-slate-400 block font-medium">{t('shell.totalDueLabor')}</span>
                   <span className="text-base font-black text-amber-400">
-                    ৳ {pendingLaborItems.reduce((a, b) => a + (b.dueAmount || 0), 0).toLocaleString('bn-BD')}
+                    ৳ {fmtNum(pendingLaborItems.reduce((a, b) => a + (b.dueAmount || 0), 0))}
                   </span>
                 </div>
               </div>
@@ -2483,7 +2499,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                 {filteredLaborItems.length === 0 ? (
                   <div className="text-center text-slate-500 py-20 space-y-3 bg-slate-800/30 border border-slate-800/60 rounded-2xl">
                     <HardHat className="w-12 h-12 text-slate-600/40 mx-auto" />
-                    <p className="font-bold text-slate-300 text-sm">কোনো লেবার খরচ রেকর্ড পাওয়া যায়নি</p>
+                    <p className="font-bold text-slate-300 text-sm">{t('shell.noLaborFound')}</p>
                   </div>
                 ) : (
                   filteredLaborItems.map((item) => (
@@ -2499,112 +2515,112 @@ function ShellInner({ children }: { children: ReactNode }) {
                             </span>
                             {item.type === 'loading' ? (
                               <span className="text-[10px] font-bold bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-md border border-amber-500/30">
-                                🚚 বিক্রয় লোডিং (সিমেন্ট)
+                                {t('shell.badgeSaleCementLoading')}
                               </span>
                             ) : item.type === 'rod_loading' ? (
                               <span className="text-[10px] font-bold bg-sky-500/20 text-sky-300 px-2 py-0.5 rounded-md border border-sky-500/30">
-                                🔹 বিক্রয় লোডিং (রড)
+                                {t('shell.badgeSaleRodLoading')}
                               </span>
                             ) : item.type === 'rod_unloading' ? (
                               <span className="text-[10px] font-bold bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-md border border-teal-500/30">
-                                🏗️ বিক্রয় আনলোডিং (রড)
+                                {t('shell.badgeSaleRodUnloading')}
                               </span>
                             ) : item.type === 'cement_unloading' ? (
                               <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-md border border-emerald-500/30">
-                                🏗️ বিক্রয় আনলোডিং (সিমেন্ট)
+                                {t('shell.badgeSaleCementUnloading')}
                               </span>
                             ) : (
                               <span className="text-[10px] font-bold bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded-md border border-blue-500/30">
-                                🏗️ ক্রয় আনলোডিং
+                                {t('shell.badgePurchaseUnloading')}
                               </span>
                             )}
                             <span className="text-xs text-slate-400 font-sans">
-                              {formatBnDate(item.date, 'dd/MM/yyyy')}
+                              {fmtDate(item.date, 'dd/MM/yyyy')}
                             </span>
                           </div>
 
                           {item.type === 'loading' ? (
                             <div className="text-xs space-y-0.5 mt-1.5">
                               <p className="text-slate-300">
-                                গ্রাহক: <strong className="text-white">{item.partyName || 'খুচরা গ্রাহক'}</strong>
+                                {t('shell.customerColon')} <strong className="text-white">{item.partyName || t('shell.retailCustomerFallback')}</strong>
                               </p>
                               {item.cementBags ? (
                                 <p className="text-slate-300">
-                                  সিমেন্ট পরিমাণ: <strong className="text-amber-300 font-mono">{toBnDigits(item.cementBags)} বস্তা</strong> {item.loadingRate ? `(@ ৳${toBnDigits(item.loadingRate)}/বস্তা)` : ''}
+                                  {t('shell.cementQtyColon')} <strong className="text-amber-300 font-mono">{formatDigits(item.cementBags)} {t('shell.bagsUnit')}</strong> {item.loadingRate ? t('shell.perBagRate', { rate: formatDigits(item.loadingRate) }) : ''}
                                 </p>
                               ) : null}
                               {item.unloadingSite && (
-                                <p className="text-slate-400 text-[11px]">ডেলিভারি ঠিকানা: {item.unloadingSite}</p>
+                                <p className="text-slate-400 text-[11px]">{t('shell.deliveryAddressColon')} {item.unloadingSite}</p>
                               )}
                             </div>
                           ) : item.type === 'rod_loading' ? (
                             <div className="text-xs space-y-0.5 mt-1.5">
                               <p className="text-slate-300">
-                                গ্রাহক: <strong className="text-white">{item.partyName || 'খুচরা গ্রাহক'}</strong>
+                                {t('shell.customerColon')} <strong className="text-white">{item.partyName || t('shell.retailCustomerFallback')}</strong>
                               </p>
                               {item.rodKg ? (
                                 <p className="text-slate-300">
-                                  রড ও রিং ওজন: <strong className="text-sky-300 font-mono">{toBnDigits(item.rodKg)} কেজি</strong> {item.rodRate ? `(@ ৳${toBnDigits(item.rodRate)}/কেজি)` : ''}
+                                  {t('shell.rodWeightColon')} <strong className="text-sky-300 font-mono">{formatDigits(item.rodKg)} {t('shell.kgUnit')}</strong> {item.rodRate ? t('shell.perKgRate', { rate: formatDigits(item.rodRate) }) : ''}
                                 </p>
                               ) : null}
                               {item.unloadingSite && (
-                                <p className="text-slate-400 text-[11px]">ডেলিভারি ঠিকানা: {item.unloadingSite}</p>
+                                <p className="text-slate-400 text-[11px]">{t('shell.deliveryAddressColon')} {item.unloadingSite}</p>
                               )}
                             </div>
                           ) : item.type === 'rod_unloading' ? (
                             <div className="text-xs space-y-0.5 mt-1.5">
                               <p className="text-slate-300">
-                                গ্রাহক: <strong className="text-white">{item.partyName || 'খুচরা গ্রাহক'}</strong>
+                                {t('shell.customerColon')} <strong className="text-white">{item.partyName || t('shell.retailCustomerFallback')}</strong>
                               </p>
                               {item.rodKg ? (
                                 <p className="text-slate-300">
-                                  রড আনলোডিং ওজন: <strong className="text-teal-300 font-mono">{toBnDigits(item.rodKg)} কেজি</strong> {item.rodRate ? `(@ ৳${toBnDigits(item.rodRate)}/কেজি)` : ''}
+                                  {t('shell.rodUnloadWeightColon')} <strong className="text-teal-300 font-mono">{formatDigits(item.rodKg)} {t('shell.kgUnit')}</strong> {item.rodRate ? t('shell.perKgRate', { rate: formatDigits(item.rodRate) }) : ''}
                                 </p>
                               ) : null}
                               {item.unloadingSite && (
-                                <p className="text-slate-400 text-[11px]">ডেলিভারি ঠিকানা: {item.unloadingSite}</p>
+                                <p className="text-slate-400 text-[11px]">{t('shell.deliveryAddressColon')} {item.unloadingSite}</p>
                               )}
                             </div>
                           ) : item.type === 'cement_unloading' ? (
                             <div className="text-xs space-y-0.5 mt-1.5">
                               <p className="text-slate-300">
-                                গ্রাহক: <strong className="text-white">{item.partyName || 'খুচরা গ্রাহক'}</strong>
+                                {t('shell.customerColon')} <strong className="text-white">{item.partyName || t('shell.retailCustomerFallback')}</strong>
                               </p>
                               {item.cementBags ? (
                                 <p className="text-slate-300">
-                                  সিমেন্ট পরিমাণ: <strong className="text-emerald-300 font-mono">{toBnDigits(item.cementBags)} বস্তা</strong> {item.loadingRate ? `(@ ৳${toBnDigits(item.loadingRate)}/বস্তা)` : ''}
+                                  {t('shell.cementQtyColon')} <strong className="text-emerald-300 font-mono">{formatDigits(item.cementBags)} {t('shell.bagsUnit')}</strong> {item.loadingRate ? t('shell.perBagRate', { rate: formatDigits(item.loadingRate) }) : ''}
                                 </p>
                               ) : null}
                               {item.unloadingSite && (
-                                <p className="text-slate-400 text-[11px]">ডেলিভারি ঠিকানা: {item.unloadingSite}</p>
+                                <p className="text-slate-400 text-[11px]">{t('shell.deliveryAddressColon')} {item.unloadingSite}</p>
                               )}
                             </div>
                           ) : (
                             <div className="text-xs space-y-0.5 mt-1.5">
                               {item.partyName && (
-                                <p className="text-slate-300">সাপ্লায়ার: <strong className="text-white">{item.partyName}</strong></p>
+                                <p className="text-slate-300">{t('shell.supplierColon')} <strong className="text-white">{item.partyName}</strong></p>
                               )}
                               <p className="font-bold text-slate-200">
-                                আনলোডিং স্থান: <span className="text-white">{item.unloadingSite || 'প্রধান গুদাম'}</span>
+                                {t('shell.unloadingSiteColon')} <span className="text-white">{item.unloadingSite || t('shell.mainWarehouseFallback')}</span>
                               </p>
                             </div>
                           )}
                         </div>
                         <div className="text-right">
                           <p className="text-base font-black text-amber-400 font-mono">
-                            ৳ {item.amount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                            ৳ {fmtNum(item.amount, { minimumFractionDigits: 2 })}
                           </p>
                           {(item.dueAmount || 0) > 0 ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md mt-0.5 font-mono">
-                              বকেয়া: ৳ {(item.dueAmount || 0).toLocaleString('bn-BD')}
+                              {t('shell.dueColonAmount', { amount: fmtNum(item.dueAmount || 0) })}
                             </span>
                           ) : (item.overpaidAmount || 0) > 0 ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-md mt-0.5 font-mono">
-                              অতিরিক্ত: ৳ {(item.overpaidAmount || 0).toLocaleString('bn-BD')}
+                              {t('shell.overpaidColonAmount', { amount: fmtNum(item.overpaidAmount || 0) })}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md mt-0.5">
-                              <CheckCircle2 className="w-3 h-3" /> পরিশোধিত
+                              <CheckCircle2 className="w-3 h-3" /> {t('shell.paidTab')}
                             </span>
                           )}
                         </div>
@@ -2612,8 +2628,8 @@ function ShellInner({ children }: { children: ReactNode }) {
 
                       {item.paidAmount !== undefined && item.paidAmount > 0 && (
                         <div className="text-xs text-slate-400 bg-slate-900/40 px-2.5 py-1.5 rounded-lg flex justify-between font-mono">
-                          <span>পূর্বে পরিশোধিত: <strong className="text-slate-200">৳ {item.paidAmount.toLocaleString('bn-BD')}</strong></span>
-                          <span>মোট খরচ: <strong className="text-slate-200">৳ {item.amount.toLocaleString('bn-BD')}</strong></span>
+                          <span>{t('shell.previouslyPaidColon')} <strong className="text-slate-200">৳ {fmtNum(item.paidAmount)}</strong></span>
+                          <span>{t('shell.totalCostColon')} <strong className="text-slate-200">৳ {fmtNum(item.amount)}</strong></span>
                         </div>
                       )}
 
@@ -2624,7 +2640,10 @@ function ShellInner({ children }: { children: ReactNode }) {
                             onClick={() => setSettlingLabor(item)}
                             className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs px-4 rounded-xl shadow-md cursor-pointer"
                           >
-                            বাকি ৳ {(item.dueAmount || 0).toLocaleString('bn-BD')} {item.type === 'loading' ? 'লোডিং' : item.type === 'rod_loading' ? 'রড লেবার' : 'লেবার'} খরচ পরিশোধ করুন
+                            {t('shell.payDueLaborBtn', {
+                              amount: fmtNum(item.dueAmount || 0),
+                              type: item.type === 'loading' ? t('shell.laborTypeLoading') : item.type === 'rod_loading' ? t('shell.laborTypeRod') : t('shell.laborTypeGeneric'),
+                            })}
                           </Button>
                         </div>
                       )}
@@ -2636,7 +2655,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                             onClick={() => setSettlingLabor(item)}
                             className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 rounded-xl shadow-md cursor-pointer"
                           >
-                            অতিরিক্ত ৳ {(item.overpaidAmount || 0).toLocaleString('bn-BD')} ERP-তে সমন্বয় করুন
+                            {t('shell.adjustOverpaidBtn', { amount: fmtNum(item.overpaidAmount || 0) })}
                           </Button>
                         </div>
                       )}
@@ -2652,7 +2671,7 @@ function ShellInner({ children }: { children: ReactNode }) {
       {/* Shipping Settlement / Adjustment Confirmation Modal */}
       <AnimatePresence>
         {settlingShipping && (
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 font-bengali">
+          <div className={cn("fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4", fontClass)}>
             <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-6 max-w-sm w-full text-slate-100 shadow-2xl space-y-4">
               <div className="flex items-center gap-3">
                 <div className={cn(
@@ -2663,53 +2682,53 @@ function ShellInner({ children }: { children: ReactNode }) {
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-white">
-                    {(settlingShipping.overpaidAmount || 0) > 0 
-                      ? 'অতিরিক্ত গাড়ি ভাড়া সমন্বয়' 
+                    {(settlingShipping.overpaidAmount || 0) > 0
+                      ? t('shell.modalOverpaidShippingTitle')
                       : settlingShipping.type === 'sale'
-                      ? 'বিক্রয় গাড়ি ভাড়া পরিশোধ নিশ্চিতকরণ'
-                      : 'গাড়ি ভাড়া পরিশোধ নিশ্চিতকরণ'}
+                      ? t('shell.modalSaleShippingTitle')
+                      : t('shell.modalPurchaseShippingTitle')}
                   </h3>
                   <p className="text-xs text-slate-400">
-                    {(settlingShipping.overpaidAmount || 0) > 0 
-                      ? 'খরচ কমানোর ফলে অতিরিক্ত টাকা ERP-তে সমন্বয় করুন' 
+                    {(settlingShipping.overpaidAmount || 0) > 0
+                      ? t('shell.modalOverpaidDesc')
                       : settlingShipping.type === 'sale'
-                      ? 'বিক্রয় চালানের ড্রাইভার ও গাড়ি ভাড়া ক্যাশ থেকে পরিশোধ সম্পন্ন করুন'
-                      : 'বকেয়া গাড়ি ভাড়া পরিশোধ সম্পন্ন করুন'}
+                      ? t('shell.modalSaleShippingDesc')
+                      : t('shell.modalPurchaseShippingDesc')}
                   </p>
                 </div>
               </div>
 
               <div className="p-3 bg-slate-800/80 border border-slate-700/60 rounded-xl space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">ইনভয়েস নং:</span>
+                  <span className="text-slate-400">{t('shell.invoiceNoColon')}</span>
                   <span className="font-bold text-white">#{settlingShipping.invoiceId}</span>
                 </div>
                 {settlingShipping.type === 'sale' && settlingShipping.partyName && (
                   <div className="flex justify-between">
-                    <span className="text-slate-400">গ্রাহক:</span>
+                    <span className="text-slate-400">{t('shell.customerColon')}</span>
                     <span className="font-bold text-slate-200">{settlingShipping.partyName}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span className="text-slate-400">গাড়ি / ড্রাইভার:</span>
+                  <span className="text-slate-400">{t('shell.vehicleDriverColon')}</span>
                   <span className="font-bold text-slate-200">{settlingShipping.vehicleNo || settlingShipping.driverName || '—'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">সংশোধিত মোট খরচ:</span>
-                  <span className="font-bold text-slate-200">৳ {settlingShipping.amount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                  <span className="text-slate-400">{t('shell.revisedTotalCostColon')}</span>
+                  <span className="font-bold text-slate-200">৳ {fmtNum(settlingShipping.amount, { minimumFractionDigits: 2 })}</span>
                 </div>
                 {settlingShipping.paidAmount !== undefined && settlingShipping.paidAmount > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-slate-400">পূর্বে পরিশোধিত:</span>
-                    <span className="font-bold text-slate-200">৳ {settlingShipping.paidAmount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                    <span className="text-slate-400">{t('shell.previouslyPaidColon')}</span>
+                    <span className="font-bold text-slate-200">৳ {fmtNum(settlingShipping.paidAmount, { minimumFractionDigits: 2 })}</span>
                   </div>
                 )}
                 <div className="flex justify-between border-t border-slate-700/80 pt-1.5">
                   <span className="font-bold text-slate-300">
-                    {(settlingShipping.overpaidAmount || 0) > 0 ? 'সমন্বয়যোগ্য অতিরিক্ত টাকা:' : 'বাকি প্রদেয় টাকা:'}
+                    {(settlingShipping.overpaidAmount || 0) > 0 ? t('shell.adjustableOverpaidColon') : t('shell.payableDueColon')}
                   </span>
                   <span className={cn("font-black text-sm", (settlingShipping.overpaidAmount || 0) > 0 ? "text-rose-400" : "text-amber-400")}>
-                    ৳ {((settlingShipping.overpaidAmount || 0) > 0 ? settlingShipping.overpaidAmount! : (settlingShipping.dueAmount !== undefined ? settlingShipping.dueAmount : settlingShipping.amount)).toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                    ৳ {fmtNum((settlingShipping.overpaidAmount || 0) > 0 ? settlingShipping.overpaidAmount! : (settlingShipping.dueAmount !== undefined ? settlingShipping.dueAmount : settlingShipping.amount), { minimumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
@@ -2721,7 +2740,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                   onClick={() => setSettlingShipping(null)}
                   className="text-xs text-slate-400 hover:text-white"
                 >
-                  বাতিল
+                  {t('shell.cancel')}
                 </Button>
                 {(settlingShipping.overpaidAmount || 0) > 0 ? (
                   <Button
@@ -2730,7 +2749,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                     onClick={() => handleAdjustOverpaidShipping(settlingShipping)}
                     className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 rounded-xl disabled:opacity-50"
                   >
-                    {isSettlingPayment ? 'সমন্বয় হচ্ছে...' : `হ্যাঁ, অতিরিক্ত ৳ ${settlingShipping.overpaidAmount!.toLocaleString('bn-BD')} সমন্বয় করুন`}
+                    {isSettlingPayment ? t('shell.adjusting') : t('shell.confirmAdjustBtn', { amount: fmtNum(settlingShipping.overpaidAmount!) })}
                   </Button>
                 ) : (
                   <Button
@@ -2739,7 +2758,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                     onClick={() => handleSettleShipping(settlingShipping)}
                     className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 rounded-xl disabled:opacity-50"
                   >
-                    {isSettlingPayment ? 'পরিশোধ হচ্ছে...' : `হ্যাঁ, বাকি ৳ ${(settlingShipping.dueAmount !== undefined ? settlingShipping.dueAmount : settlingShipping.amount).toLocaleString('bn-BD')} পরিশোধ করুন`}
+                    {isSettlingPayment ? t('shell.paying') : t('shell.confirmPayDueBtn', { amount: fmtNum(settlingShipping.dueAmount !== undefined ? settlingShipping.dueAmount : settlingShipping.amount) })}
                   </Button>
                 )}
               </div>
@@ -2751,7 +2770,7 @@ function ShellInner({ children }: { children: ReactNode }) {
       {/* Labor Settlement / Adjustment Confirmation Modal */}
       <AnimatePresence>
         {settlingLabor && (
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 font-bengali">
+          <div className={cn("fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4", fontClass)}>
             <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-6 max-w-sm w-full text-slate-100 shadow-2xl space-y-4">
               <div className="flex items-center gap-3">
                 <div className={cn(
@@ -2762,50 +2781,50 @@ function ShellInner({ children }: { children: ReactNode }) {
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-white">
-                    {(settlingLabor.overpaidAmount || 0) > 0 
-                      ? 'অতিরিক্ত খরচ সমন্বয়' 
+                    {(settlingLabor.overpaidAmount || 0) > 0
+                      ? t('shell.modalOverpaidLaborTitle')
                       : settlingLabor.type === 'rod_loading'
-                      ? 'বিক্রয় রড লোডিং খরচ পরিশোধ'
-                      : (settlingLabor.type === 'loading' ? 'বিক্রয় লোডিং খরচ পরিশোধ' : 'ক্রয় লেবার খরচ পরিশোধ')}
+                      ? t('shell.modalRodLoadingTitle')
+                      : (settlingLabor.type === 'loading' ? t('shell.modalCementLoadingTitle') : t('shell.modalPurchaseLaborTitle'))}
                   </h3>
                   <p className="text-xs text-slate-400">
-                    {(settlingLabor.overpaidAmount || 0) > 0 
-                      ? 'খরচ কমানোর ফলে অতিরিক্ত টাকা ERP-তে সমন্বয় করুন' 
+                    {(settlingLabor.overpaidAmount || 0) > 0
+                      ? t('shell.modalOverpaidDesc')
                       : settlingLabor.type === 'rod_loading'
-                      ? 'বিক্রয় চালানের রড ও রিং লোডিং লেবার মজুরি ক্যাশ থেকে পরিশোধ করুন'
-                      : (settlingLabor.type === 'loading' ? 'বিক্রয় চালানের সিমেন্ট লোডিং খরচ পরিশোধ করুন' : 'বকেয়া আনলোডিং লেবার মজুরি পরিশোধ করুন')}
+                      ? t('shell.modalRodLoadingDesc')
+                      : (settlingLabor.type === 'loading' ? t('shell.modalCementLoadingDesc') : t('shell.modalPurchaseLaborDesc'))}
                   </p>
                 </div>
               </div>
 
               <div className="p-3 bg-slate-800/80 border border-slate-700/60 rounded-xl space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">ইনভয়েস নং:</span>
+                  <span className="text-slate-400">{t('shell.invoiceNoColon')}</span>
                   <span className="font-bold text-white">#{settlingLabor.invoiceId}</span>
                 </div>
                 {settlingLabor.type === 'loading' ? (
                   <>
                     <div className="flex justify-between">
-                      <span className="text-slate-400">গ্রাহকের নাম:</span>
-                      <span className="font-bold text-slate-200">{settlingLabor.partyName || 'খুচরা গ্রাহক'}</span>
+                      <span className="text-slate-400">{t('shell.customerNameColon')}</span>
+                      <span className="font-bold text-slate-200">{settlingLabor.partyName || t('shell.retailCustomerFallback')}</span>
                     </div>
                     {settlingLabor.cementBags && (
                       <div className="flex justify-between">
-                        <span className="text-slate-400">সিমেন্ট পরিমাণ:</span>
-                        <span className="font-bold text-amber-300 font-mono">{toBnDigits(settlingLabor.cementBags)} বস্তা</span>
+                        <span className="text-slate-400">{t('shell.cementQtyColon')}</span>
+                        <span className="font-bold text-amber-300 font-mono">{formatDigits(settlingLabor.cementBags)} {t('shell.bagsUnit')}</span>
                       </div>
                     )}
                   </>
                 ) : settlingLabor.type === 'rod_loading' ? (
                   <>
                     <div className="flex justify-between">
-                      <span className="text-slate-400">গ্রাহকের নাম:</span>
-                      <span className="font-bold text-slate-200">{settlingLabor.partyName || 'খুচরা গ্রাহক'}</span>
+                      <span className="text-slate-400">{t('shell.customerNameColon')}</span>
+                      <span className="font-bold text-slate-200">{settlingLabor.partyName || t('shell.retailCustomerFallback')}</span>
                     </div>
                     {settlingLabor.rodKg && (
                       <div className="flex justify-between">
-                        <span className="text-slate-400">রড ও রিং ওজন:</span>
-                        <span className="font-bold text-sky-300 font-mono">{toBnDigits(settlingLabor.rodKg)} কেজি {settlingLabor.rodRate ? `(@ ৳${toBnDigits(settlingLabor.rodRate)}/কেজি)` : ''}</span>
+                        <span className="text-slate-400">{t('shell.rodWeightColon')}</span>
+                        <span className="font-bold text-sky-300 font-mono">{formatDigits(settlingLabor.rodKg)} {t('shell.kgUnit')} {settlingLabor.rodRate ? t('shell.perKgRate', { rate: formatDigits(settlingLabor.rodRate) }) : ''}</span>
                       </div>
                     )}
                   </>
@@ -2813,32 +2832,32 @@ function ShellInner({ children }: { children: ReactNode }) {
                   <>
                     {settlingLabor.partyName && (
                       <div className="flex justify-between">
-                        <span className="text-slate-400">সাপ্লায়ার:</span>
+                        <span className="text-slate-400">{t('shell.supplierColon')}</span>
                         <span className="font-bold text-slate-200">{settlingLabor.partyName}</span>
                       </div>
                     )}
                     <div className="flex justify-between">
-                      <span className="text-slate-400">আনলোডিং স্থান:</span>
-                      <span className="font-bold text-slate-200">{settlingLabor.unloadingSite || 'প্রধান গুদাম'}</span>
+                      <span className="text-slate-400">{t('shell.unloadingSiteColon')}</span>
+                      <span className="font-bold text-slate-200">{settlingLabor.unloadingSite || t('shell.mainWarehouseFallback')}</span>
                     </div>
                   </>
                 )}
                 <div className="flex justify-between">
-                  <span className="text-slate-400">মোট খরচ:</span>
-                  <span className="font-bold text-slate-200 font-mono">৳ {settlingLabor.amount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                  <span className="text-slate-400">{t('shell.totalCostColon')}</span>
+                  <span className="font-bold text-slate-200 font-mono">৳ {fmtNum(settlingLabor.amount, { minimumFractionDigits: 2 })}</span>
                 </div>
                 {settlingLabor.paidAmount !== undefined && settlingLabor.paidAmount > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-slate-400">পূর্বে পরিশোধিত:</span>
-                    <span className="font-bold text-slate-200 font-mono">৳ {settlingLabor.paidAmount.toLocaleString('bn-BD', { minimumFractionDigits: 2 })}</span>
+                    <span className="text-slate-400">{t('shell.previouslyPaidColon')}</span>
+                    <span className="font-bold text-slate-200 font-mono">৳ {fmtNum(settlingLabor.paidAmount, { minimumFractionDigits: 2 })}</span>
                   </div>
                 )}
                 <div className="flex justify-between border-t border-slate-700/80 pt-1.5">
                   <span className="font-bold text-slate-300">
-                    {(settlingLabor.overpaidAmount || 0) > 0 ? 'সমন্বয়যোগ্য অতিরিক্ত টাকা:' : 'বাকি প্রদেয় টাকা:'}
+                    {(settlingLabor.overpaidAmount || 0) > 0 ? t('shell.adjustableOverpaidColon') : t('shell.payableDueColon')}
                   </span>
                   <span className={cn("font-black text-sm", (settlingLabor.overpaidAmount || 0) > 0 ? "text-rose-400" : "text-amber-400")}>
-                    ৳ {((settlingLabor.overpaidAmount || 0) > 0 ? settlingLabor.overpaidAmount! : (settlingLabor.dueAmount !== undefined ? settlingLabor.dueAmount : settlingLabor.amount)).toLocaleString('bn-BD', { minimumFractionDigits: 2 })}
+                    ৳ {fmtNum((settlingLabor.overpaidAmount || 0) > 0 ? settlingLabor.overpaidAmount! : (settlingLabor.dueAmount !== undefined ? settlingLabor.dueAmount : settlingLabor.amount), { minimumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
@@ -2850,7 +2869,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                   onClick={() => setSettlingLabor(null)}
                   className="text-xs text-slate-400 hover:text-white"
                 >
-                  বাতিল
+                  {t('shell.cancel')}
                 </Button>
                 {(settlingLabor.overpaidAmount || 0) > 0 ? (
                   <Button
@@ -2859,7 +2878,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                     onClick={() => handleAdjustOverpaidLabor(settlingLabor)}
                     className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 rounded-xl disabled:opacity-50"
                   >
-                    {isSettlingPayment ? 'সমন্বয় হচ্ছে...' : `হ্যাঁ, অতিরিক্ত ৳ ${settlingLabor.overpaidAmount!.toLocaleString('bn-BD')} সমন্বয় করুন`}
+                    {isSettlingPayment ? t('shell.adjusting') : t('shell.confirmAdjustBtn', { amount: fmtNum(settlingLabor.overpaidAmount!) })}
                   </Button>
                 ) : (
                   <Button
@@ -2868,7 +2887,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                     onClick={() => handleSettleLabor(settlingLabor)}
                     className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs px-4 rounded-xl disabled:opacity-50"
                   >
-                    {isSettlingPayment ? 'পরিশোধ হচ্ছে...' : `হ্যাঁ, বাকি ৳ ${(settlingLabor.dueAmount !== undefined ? settlingLabor.dueAmount : settlingLabor.amount).toLocaleString('bn-BD')} পরিশোধ করুন`}
+                    {isSettlingPayment ? t('shell.paying') : t('shell.confirmPayDueBtn', { amount: fmtNum(settlingLabor.dueAmount !== undefined ? settlingLabor.dueAmount : settlingLabor.amount) })}
                   </Button>
                 )}
               </div>

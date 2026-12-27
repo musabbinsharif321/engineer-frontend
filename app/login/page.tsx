@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { useShopSettings } from '@/lib/shopSettingsContext';
+import { useLanguage } from '@/lib/languageContext';
 import { api } from '@/lib/api';
 import { ensureHasanahPaySession } from '@/lib/hasanahPayFirebase';
 import { Button } from '@/components/ui/button';
@@ -84,6 +85,7 @@ export default function LoginPage() {
   const router = useRouter();
   const { login } = useAuth();
   const { shopName } = useShopSettings();
+  const { lang, setLang, t } = useLanguage();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -222,23 +224,23 @@ export default function LoginPage() {
       });
 
       if (!assertion) {
-        toast.error('ফিঙ্গারপ্রিন্ট যাচাই সম্পন্ন হয়নি।');
+        toast.error(t('login.bioFailed'));
         return;
       }
 
       const decodedPass = decodeSecret(savedBiometric.secret);
       const success = await login(savedBiometric.identifier, decodedPass);
       if (success) {
-        toast.success('ফিঙ্গারপ্রিন্ট যাচাই সফল! স্বাগতম।');
+        toast.success(t('login.bioSuccess'));
         navigateAfterLogin();
       }
     } catch (err: any) {
       const msg =
         err?.name === 'NotAllowedError'
-          ? 'ফিঙ্গারপ্রিন্ট যাচাই বাতিল করা হয়েছে।'
+          ? t('login.bioCancelled')
           : err?.name === 'SecurityError'
-            ? 'ফিঙ্গারপ্রিন্ট ব্যবহারের জন্য নিরাপদ HTTPS সংযোগ প্রয়োজন।'
-            : err?.message || 'ফিঙ্গারপ্রিন্ট দিয়ে লগইন করা যায়নি। পাসওয়ার্ড দিয়ে চেষ্টা করুন।';
+            ? t('login.bioHttpsReq')
+            : err?.message || t('login.bioGenericErr');
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -250,12 +252,12 @@ export default function LoginPage() {
     if (savedBiometric) {
       void handleBiometricUnlock();
     } else if (!biometricSupported) {
-      toast.info('ফিঙ্গারপ্রিন্ট ব্যবহারের জন্য মোবাইলে HTTPS সংযোগ ও বায়োমেট্রিক সাপোর্ট প্রয়োজন।');
+      toast.info(t('login.bioUnsupported'));
     } else {
       setEnableBiometricOnLogin((prev) => {
         const next = !prev;
         if (next) {
-          toast.success('ফিঙ্গারপ্রিন্ট নির্বাচন করা হয়েছে — এখন লগইন করলে সেভ হয়ে যাবে!');
+          toast.success(t('login.bioSelected'));
         }
         return next;
       });
@@ -267,7 +269,7 @@ export default function LoginPage() {
       localStorage.removeItem(BIOMETRIC_AUTH_KEY);
     } catch {}
     setSavedBiometric(null);
-    toast.info('এই ডিভাইস থেকে ফিঙ্গারপ্রিন্ট লগইন সরানো হয়েছে।');
+    toast.info(t('login.bioRemoved'));
   };
 
   const handleBackToRegisterForm = () => {
@@ -280,7 +282,7 @@ export default function LoginPage() {
     setErrorMessage(null);
     const cleanEmail = regEmail.trim().toLowerCase();
     if (!cleanEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
-      const msg = 'OTP পেতে অনুগ্রহ করে একটি সঠিক ইমেইল/জিমেইল ঠিকানা দিন।';
+      const msg = t('login.invalidOtpEmail');
       setErrorMessage(msg);
       toast.error(msg);
       return false;
@@ -293,10 +295,10 @@ export default function LoginPage() {
       });
       setOtpSent(true);
       setOtpCooldown(res.cooldown || 60);
-      toast.success(res.message || 'আপনার জিমেইলে ৬ সংখ্যার OTP কোড পাঠানো হয়েছে!');
+      toast.success(res.message || t('login.otpSentSuccess'));
       return true;
     } catch (err: any) {
-      const msg = err?.message || 'OTP পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।';
+      const msg = err?.message || t('login.otpSendErr');
       setErrorMessage(msg);
       toast.error(msg);
       return false;
@@ -309,7 +311,7 @@ export default function LoginPage() {
     e.preventDefault();
     setErrorMessage(null);
     if (!regBusinessName.trim() || !regOwnerName.trim() || !regEmail.trim() || regPassword.length < 6) {
-      setErrorMessage('দোকানের নাম, আপনার নাম, ইমেইল এবং কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।');
+      setErrorMessage(t('login.regRequiredFields'));
       return;
     }
 
@@ -322,7 +324,7 @@ export default function LoginPage() {
     // Step 2: Verify OTP & create shop with 7-day free trial
     const cleanOtp = toEnglishDigits(regOtp).trim();
     if (!/^\d{6}$/.test(cleanOtp)) {
-      setErrorMessage('অনুগ্রহ করে জিমেইলে পাওয়া ৬ সংখ্যার সঠিক OTP কোডটি লিখুন।');
+      setErrorMessage(t('login.invalidOtpCode'));
       return;
     }
     try {
@@ -340,11 +342,11 @@ export default function LoginPage() {
         sessionStorage.setItem('dokan_auth_user', JSON.stringify(res.user));
         sessionStorage.setItem('dokan_last_activity', String(Date.now()));
         await ensureHasanahPaySession(res.user);
-        toast.success(res.message || 'আপনার দোকান তৈরি হয়েছে (৭ দিনের ফ্রি ট্রায়াল চালু)!');
+        toast.success(res.message || t('login.shopCreatedToast'));
         window.location.href = '/';
       }
     } catch (err: any) {
-      const msg = err?.message || 'দোকান রেজিস্ট্রেশন করা যায়নি।';
+      const msg = err?.message || t('login.shopCreateErr');
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -364,12 +366,12 @@ export default function LoginPage() {
     const cleanPass = password;
 
     if (!cleanId) {
-      setErrorMessage('অনুগ্রহ করে আপনার ইমেইল, ইউজারনেম অথবা মোবাইল নম্বর দিন।');
+      setErrorMessage(t('login.identifierRequired'));
       return;
     }
 
     if (!cleanPass) {
-      setErrorMessage('অনুগ্রহ করে পাসওয়ার্ড দিন।');
+      setErrorMessage(t('login.passwordRequired'));
       return;
     }
 
@@ -391,18 +393,18 @@ export default function LoginPage() {
           try {
             const bioOk = await registerDeviceBiometric(cleanId, cleanPass);
             if (bioOk) {
-              toast.success('ফিঙ্গারপ্রিন্ট লগইন সফলভাবে সেটআপ হয়েছে!');
+              toast.success(t('login.bioSetupOk'));
             }
           } catch {
-            toast.info('লগইন হয়েছে, তবে এই ব্রাউজারে ফিঙ্গারপ্রিন্ট সেভ করা যায়নি (HTTPS প্রয়োজন)।');
+            toast.info(t('login.bioSetupHttpsInfo'));
           }
         }
 
-        toast.success('স্বাগতম! সফলভাবে লগইন হয়েছে।');
+        toast.success(t('login.loginSuccessToast'));
         navigateAfterLogin();
       }
     } catch (err: any) {
-      const msg = err.message || 'ভুল ইমেইল/ইউজারনেম অথবা পাসওয়ার্ড! সঠিক তথ্য দিন।';
+      const msg = err.message || t('login.invalidCredentials');
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -458,7 +460,7 @@ export default function LoginPage() {
           setForgotModalOpen(true);
         }}
       />
-      <div className="hidden lg:flex relative min-h-screen bg-[#faf6ee] text-[#1e293b] flex-col justify-between overflow-hidden font-bengali">
+      <div className={`hidden lg:flex relative min-h-screen bg-[#faf6ee] text-[#1e293b] flex-col justify-between overflow-hidden ${lang === 'en' ? 'font-sans' : 'font-bengali'}`}>
       {/* Desktop Full-Bleed Construction Hero Background */}
       <div
         aria-hidden="true"
@@ -525,12 +527,19 @@ export default function LoginPage() {
         </defs>
       </svg>
 
-      {/* Top-Right Language Pill */}
+      {/* Top-Right Language Switcher Pill */}
       <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-4 sm:pt-5 flex justify-end">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-[#e6dcc8] shadow-xs text-xs font-bold text-slate-700">
+        <button
+          type="button"
+          onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
+          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 hover:bg-white backdrop-blur-md border border-[#e6dcc8] hover:border-[#b88e2d] shadow-xs text-xs font-bold text-slate-700 transition-all cursor-pointer"
+        >
           <Globe className="w-3.5 h-3.5 text-[#8c6b1c]" />
-          <span>বাংলা</span>
-        </div>
+          <span>{lang === 'bn' ? 'বাংলা' : 'English'}</span>
+          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-[#8c6b1c] font-black">
+            {lang === 'bn' ? 'EN' : 'বাং'}
+          </span>
+        </button>
       </div>
 
       {/* Main Split-Screen Container */}
@@ -556,7 +565,7 @@ export default function LoginPage() {
               {shopName}
             </h2>
             <p className="text-xs xl:text-sm font-semibold text-slate-700 mt-1">
-              অনুমোদিত জিমেইল ও পাসওয়ার্ড দিয়ে স্মার্ট ইআরপিতে প্রবেশ করুন
+              {t('login.heroSub')}
             </p>
 
             {/* Headline */}
@@ -630,7 +639,7 @@ export default function LoginPage() {
                 </motion.div>
                 <h2 className="text-xl font-black text-slate-900 tracking-tight">{shopName}</h2>
                 <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                  স্মার্ট বিজনেস ও হিসাব ব্যবস্থাপনা
+                  {t('login.cardSub')}
                 </p>
                 <div className="flex items-center justify-center gap-2 mt-2.5">
                   <span className="h-px w-12 bg-gradient-to-r from-transparent to-[#d4af37]/60" />
@@ -660,7 +669,7 @@ export default function LoginPage() {
                     />
                   )}
                   <UserIcon className="w-3.5 h-3.5" />
-                  <span>লগইন করুন</span>
+                  <span>{t('login.tabLogin')}</span>
                 </button>
                 <button
                   type="button"
@@ -681,7 +690,7 @@ export default function LoginPage() {
                     />
                   )}
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>নতুন অ্যাকাউন্ট খুলুন</span>
+                  <span>{t('login.tabRegister')}</span>
                 </button>
               </div>
 
@@ -718,7 +727,7 @@ export default function LoginPage() {
                           type="text"
                           required
                           autoFocus
-                          placeholder="ইমেইল ঠিকানা (Email Address)"
+                          placeholder={t('login.emailPlaceholder')}
                           value={identifier}
                           onChange={(e) => setIdentifier(e.target.value)}
                           data-no-bangla="true"
@@ -741,7 +750,7 @@ export default function LoginPage() {
                             <Input
                               type={showPassword ? 'text' : 'password'}
                               required
-                              placeholder="পাসওয়ার্ড"
+                              placeholder={t('login.passwordPlaceholder')}
                               value={password}
                               onChange={(e) => setPassword(e.target.value)}
                               onKeyUp={handleKeyUp}
@@ -759,7 +768,7 @@ export default function LoginPage() {
                               tabIndex={-1}
                               onClick={() => setShowPassword(!showPassword)}
                               className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
-                              title={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                              title={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                             >
                               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                             </button>
@@ -773,10 +782,10 @@ export default function LoginPage() {
                             onClick={handleFingerprintTrigger}
                             title={
                               savedBiometric
-                                ? `ফিঙ্গারপ্রিন্ট দিয়ে লগইন (${savedBiometric.identifier})`
-                                : 'ফিঙ্গারপ্রিন্ট লগইন চালু করুন'
+                                ? t('login.fingerprintWithId', { id: savedBiometric.identifier })
+                                : t('login.fingerprintEnable')
                             }
-                            aria-label="ফিঙ্গারপ্রিন্ট লগইন"
+                            aria-label={t('login.fingerprintAria')}
                             className={cn(
                               'relative w-11 h-11 rounded-full flex items-center justify-center shrink-0 border transition-all cursor-pointer shadow-xs',
                               savedBiometric
@@ -797,7 +806,7 @@ export default function LoginPage() {
                         {capsLockOn && (
                           <div className="p-2 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-[11px] font-bold flex items-center gap-1.5">
                             <ShieldAlert className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
-                            <span>কিবোর্ডে Caps Lock অন রয়েছে</span>
+                            <span>{t('login.capsLockOn')}</span>
                           </div>
                         )}
                       </div>
@@ -812,19 +821,19 @@ export default function LoginPage() {
                             className="w-4 h-4 rounded border-slate-300 text-[#b88e2d] focus:ring-[#b88e2d] cursor-pointer accent-[#b88e2d]"
                           />
                           <span className="text-xs font-semibold text-slate-600">
-                            Remember Me
+                            {t('login.rememberMe')}
                           </span>
                         </label>
 
                         <button
                           type="button"
                           onClick={() => {
-                            setForgotModalLang('bn');
+                            setForgotModalLang(lang);
                             setForgotModalOpen(true);
                           }}
                           className="text-xs font-bold text-[#9a741c] hover:underline cursor-pointer"
                         >
-                          পাসওয়ার্ড ভুলে গেছেন?
+                          {t('login.forgotPassword')}
                         </button>
                       </div>
 
@@ -838,11 +847,11 @@ export default function LoginPage() {
                           {isSubmitting ? (
                             <span className="flex items-center gap-2">
                               <Loader2 className="w-4 h-4 animate-spin text-white" />
-                              <span>লগইন করা হচ্ছে...</span>
+                              <span>{t('login.loggingIn')}</span>
                             </span>
                           ) : (
                             <>
-                              <span>লগইন করুন</span>
+                              <span>{t('login.loginBtn')}</span>
                               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                             </>
                           )}
@@ -853,13 +862,13 @@ export default function LoginPage() {
                       {savedBiometric && (
                         <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-bold text-emerald-700">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>ফিঙ্গারপ্রিন্ট সক্রিয়</span>
+                          <span>{t('login.fingerprintActive')}</span>
                           <button
                             type="button"
                             onClick={handleRemoveBiometric}
                             className="text-rose-500 hover:text-rose-700 underline ml-1 cursor-pointer"
                           >
-                            সরান
+                            {t('login.remove')}
                           </button>
                         </div>
                       )}
@@ -882,28 +891,28 @@ export default function LoginPage() {
                     {!otpSent ? (
                       <form onSubmit={handleRegisterShop} className="space-y-3">
                         <div className="space-y-1">
-                          <label className="text-xs font-bold text-slate-700 block">দোকান / প্রতিষ্ঠানের নাম</label>
+                          <label className="text-xs font-bold text-slate-700 block">{t('login.shopNameLabel')}</label>
                           <Input
                             value={regBusinessName}
                             onChange={(e) => setRegBusinessName(e.target.value)}
-                            placeholder="যেমন: মেসার্স করিম এন্টারপ্রাইজ"
+                            placeholder={t('login.shopNamePlaceholder')}
                             className="h-10 rounded-xl text-xs bg-[#faf8f4] border-[#e2d7c2]"
                             required
                           />
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div className="space-y-1">
-                            <label className="text-xs font-bold text-slate-700 block">আপনার নাম</label>
+                            <label className="text-xs font-bold text-slate-700 block">{t('login.ownerNameLabel')}</label>
                             <Input
                               value={regOwnerName}
                               onChange={(e) => setRegOwnerName(e.target.value)}
-                              placeholder="মালিকের নাম"
+                              placeholder={t('login.ownerNamePlaceholder')}
                               className="h-10 rounded-xl text-xs bg-[#faf8f4] border-[#e2d7c2]"
                               required
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-xs font-bold text-slate-700 block">মোবাইল নম্বর</label>
+                            <label className="text-xs font-bold text-slate-700 block">{t('login.phoneLabel')}</label>
                             <Input
                               value={regPhone}
                               onChange={(e) => setRegPhone(e.target.value)}
@@ -913,7 +922,7 @@ export default function LoginPage() {
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <label className="text-xs font-bold text-slate-700 block">ইমেইল / জিমেইল (লগইনের জন্য)</label>
+                          <label className="text-xs font-bold text-slate-700 block">{t('login.regEmailLabel')}</label>
                           <Input
                             type="email"
                             value={regEmail}
@@ -924,7 +933,7 @@ export default function LoginPage() {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-xs font-bold text-slate-700 block">পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
+                          <label className="text-xs font-bold text-slate-700 block">{t('login.regPasswordLabel')}</label>
                           <Input
                             type="password"
                             value={regPassword}
@@ -943,11 +952,11 @@ export default function LoginPage() {
                             {otpSending ? (
                               <span className="flex items-center gap-2">
                                 <Loader2 className="w-4 h-4 animate-spin text-white" />
-                                <span>জিমেইলে OTP পাঠানো হচ্ছে...</span>
+                                <span>{t('login.sendingOtp')}</span>
                               </span>
                             ) : (
                               <>
-                                <span>ফ্রি দোকান চালু করুন</span>
+                                <span>{t('login.startFreeShop')}</span>
                                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                               </>
                             )}
@@ -967,9 +976,9 @@ export default function LoginPage() {
                           <div className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-br from-[#b88e2d] to-[#d4af37] text-white flex items-center justify-center shadow-md shadow-[#b88e2d]/25">
                             <Mail className="w-6 h-6" />
                           </div>
-                          <h3 className="text-sm font-black text-slate-900">জিমেইল ভেরিফিকেশন (OTP)</h3>
+                          <h3 className="text-sm font-black text-slate-900">{t('login.otpVerifyTitle')}</h3>
                           <p className="text-xs text-slate-600 leading-relaxed">
-                            <span className="font-bold text-[#8c6b1c]">{regEmail}</span> ঠিকানায় ৬ সংখ্যার OTP কোড পাঠানো হয়েছে। কোডটি নিচে দিন:
+                            <span className="font-bold text-[#8c6b1c]">{regEmail}</span> {t('login.otpSentDesc')}
                           </p>
                           <div className="pt-1">
                             <Input
@@ -990,7 +999,7 @@ export default function LoginPage() {
                               onClick={handleBackToRegisterForm}
                               className="font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
                             >
-                              ← তথ্য পরিবর্তন করুন
+                              {t('login.editInfoBack')}
                             </button>
                             <button
                               type="button"
@@ -999,10 +1008,10 @@ export default function LoginPage() {
                               className="font-bold text-[#9a741c] hover:underline disabled:opacity-50 cursor-pointer"
                             >
                               {otpSending
-                                ? 'পাঠানো হচ্ছে...'
+                                ? t('login.sending')
                                 : otpCooldown > 0
-                                  ? `আবার পাঠান (${otpCooldown}s)`
-                                  : 'আবার OTP পাঠান'}
+                                  ? t('login.resendWithCooldown', { sec: otpCooldown })
+                                  : t('login.resendOtp')}
                             </button>
                           </div>
                         </div>
@@ -1016,11 +1025,11 @@ export default function LoginPage() {
                             {isSubmitting ? (
                               <span className="flex items-center gap-2">
                                 <Loader2 className="w-4 h-4 animate-spin text-white" />
-                                <span>যাচাই করে দোকান খোলা হচ্ছে...</span>
+                                <span>{t('login.verifyingShop')}</span>
                               </span>
                             ) : (
                               <>
-                                <span>OTP ভেরিফাই করে দোকান খুলুন</span>
+                                <span>{t('login.verifyAndOpenShop')}</span>
                                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                               </>
                             )}
@@ -1044,7 +1053,7 @@ export default function LoginPage() {
                   className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 hover:text-[#8c6b1c] transition-colors cursor-pointer"
                 >
                   <Smartphone className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Android / iPhone সাপোর্টেড • অ্যাপ ইনস্টল</span>
+                  <span>{t('login.installTrigger')}</span>
                 </button>
               </div>
             </div>
@@ -1054,7 +1063,7 @@ export default function LoginPage() {
 
       {/* Bottom Footer */}
       <footer className="relative z-10 w-full py-3 px-4 text-center text-[11px] font-semibold text-slate-600 bg-white/60 backdrop-blur-xs border-t border-[#e8dfd0]/70">
-        © ২০২৬ {shopName}. All rights reserved. &nbsp;|&nbsp; Privacy Policy &nbsp;|&nbsp; Terms of Service &nbsp;|&nbsp; Help
+        © {t('login.copyrightYear')} {shopName}. All rights reserved. &nbsp;|&nbsp; Privacy Policy &nbsp;|&nbsp; Terms of Service &nbsp;|&nbsp; Help
       </footer>
     </div>
     <ForgotPasswordModal

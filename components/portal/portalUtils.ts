@@ -3,6 +3,7 @@ import type {
   PortalCustomerTransaction,
   PortalEngineerProfile,
 } from '@/lib/api';
+import { translate, translateDomainValue, type AppLanguage } from '@/lib/i18n';
 
 export function fmtTaka(val: number | undefined | null, currency = '৳'): string {
   const num = Number(val || 0);
@@ -22,29 +23,32 @@ export function fmtQty(val: number | undefined | null): string {
   });
 }
 
-export function fmtRodWeight(kg: number | undefined | null): string {
+export function fmtRodWeight(kg: number | undefined | null, lang: AppLanguage = 'bn'): string {
   const num = Number(kg || 0);
   if (num >= 1000) {
-    return `${fmtQty(num)} কেজি (${(num / 1000).toFixed(2)} টন)`;
+    return translate(lang, 'portal.rodWeightWithTon', {
+      kg: fmtQty(num),
+      ton: (num / 1000).toFixed(2),
+    });
   }
-  return `${fmtQty(num)} কেজি`;
+  return translate(lang, 'portal.rodWeightKgOnly', { kg: fmtQty(num) });
 }
 
-export function txTypeLabel(type: string): string {
-  if (type === 'sale') return 'বিক্রয় চালান';
-  if (type === 'sale_return') return 'পণ্য রিটার্ন';
-  if (type === 'payment_in') return 'পেমেন্ট জমা';
+export function txTypeLabel(type: string, lang: AppLanguage = 'bn'): string {
+  if (type === 'sale') return translate(lang, 'portal.txTypeSale');
+  if (type === 'sale_return') return translate(lang, 'portal.txTypeReturn');
+  if (type === 'payment_in') return translate(lang, 'portal.txTypePaymentIn');
   return type;
 }
 
-export function paymentMethodLabel(method: string): string {
+export function paymentMethodLabel(method: string, lang: AppLanguage = 'bn'): string {
   const m = (method || '').toLowerCase();
-  if (m === 'cash') return 'ক্যাশ';
-  if (m === 'bank') return 'ব্যাংক';
-  if (m === 'cheque') return 'চেক';
-  if (m === 'mobile_banking') return 'মোবাইল ব্যাংকিং';
-  if (m === 'split') return 'মিশ্র';
-  return method || 'ক্যাশ';
+  if (m === 'cash') return translate(lang, 'portal.pmCash');
+  if (m === 'bank') return translate(lang, 'portal.pmBank');
+  if (m === 'cheque') return translate(lang, 'portal.pmCheque');
+  if (m === 'mobile_banking') return translate(lang, 'portal.pmMobileBanking');
+  if (m === 'split') return translate(lang, 'portal.pmSplit');
+  return method ? translateDomainValue(method, lang) : translate(lang, 'portal.pmCash');
 }
 
 export function normalizeBdPhoneForWa(phone: string | undefined | null): string | null {
@@ -70,12 +74,15 @@ export function buildTelUrl(phone: string | undefined | null): string | null {
   return cleaned ? `tel:${cleaned}` : null;
 }
 
-export function getChequeCountdown(dueDate: string | null | undefined): {
+export function getChequeCountdown(
+  dueDate: string | null | undefined,
+  lang: AppLanguage = 'bn'
+): {
   label: string;
   tone: 'rose' | 'amber' | 'emerald' | 'slate';
 } {
   if (!dueDate) {
-    return { label: 'তারিখ নির্ধারিত নয়', tone: 'slate' };
+    return { label: translate(lang, 'portal.chequeDateUnset'), tone: 'slate' };
   }
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -85,15 +92,15 @@ export function getChequeCountdown(dueDate: string | null | undefined): {
   }
   const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
   if (diffDays < 0) {
-    return { label: `${Math.abs(diffDays)} দিন অতিক্রান্ত`, tone: 'rose' };
+    return { label: translate(lang, 'portal.chequeOverdueDays', { days: Math.abs(diffDays) }), tone: 'rose' };
   }
   if (diffDays === 0) {
-    return { label: 'আজকের তারিখ', tone: 'rose' };
+    return { label: translate(lang, 'portal.chequeToday'), tone: 'rose' };
   }
   if (diffDays <= 3) {
-    return { label: `${diffDays} দিন বাকি`, tone: 'amber' };
+    return { label: translate(lang, 'portal.chequeDaysLeft', { days: diffDays }), tone: 'amber' };
   }
-  return { label: `${diffDays} দিন বাকি`, tone: 'emerald' };
+  return { label: translate(lang, 'portal.chequeDaysLeft', { days: diffDays }), tone: 'emerald' };
 }
 
 function escapeHtml(val: string | number | null | undefined): string {
@@ -104,7 +111,7 @@ function escapeHtml(val: string | number | null | undefined): string {
     .replace(/"/g, '&quot;');
 }
 
-function openPrintHtml(title: string, bodyHtml: string) {
+function openPrintHtml(title: string, bodyHtml: string, lang: AppLanguage = 'bn') {
   if (typeof window === 'undefined') return;
   const win = window.open('', '_blank', 'width=900,height=720');
   if (!win) {
@@ -112,7 +119,7 @@ function openPrintHtml(title: string, bodyHtml: string) {
     return;
   }
   win.document.write(`<!DOCTYPE html>
-<html lang="bn">
+<html lang="${lang}">
 <head>
   <meta charset="UTF-8" />
   <title>${escapeHtml(title)}</title>
@@ -242,16 +249,20 @@ function openPrintHtml(title: string, bodyHtml: string) {
 
 export function printCustomerInvoice(
   profile: PortalCustomerProfile,
-  tx: PortalCustomerTransaction
+  tx: PortalCustomerTransaction,
+  lang: AppLanguage = 'bn'
 ) {
   const c = profile.shop.currency || '৳';
+  const pt = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
+    translate(lang, key, params);
+
   const itemsRows = (tx.items || [])
     .map(
       (it, idx) => `
       <tr>
         <td>${idx + 1}</td>
         <td class="bold">${escapeHtml(it.product_name)}</td>
-        <td class="right">${fmtQty(it.quantity)} ${escapeHtml(it.unit)}</td>
+        <td class="right">${fmtQty(it.quantity)} ${escapeHtml(translateDomainValue(it.unit, lang))}</td>
         <td class="right">${fmtTaka(it.price, c)}</td>
         <td class="right bold">${fmtTaka(it.total, c)}</td>
       </tr>`
@@ -263,28 +274,28 @@ export function printCustomerInvoice(
       <div>
         <h1 class="shop-name">${escapeHtml(profile.shop.business_name)}</h1>
         <p class="muted">${escapeHtml(profile.shop.address)}</p>
-        ${profile.shop.phone ? `<p class="muted">ফোন: ${escapeHtml(profile.shop.phone)}</p>` : ''}
+        ${profile.shop.phone ? `<p class="muted">${escapeHtml(pt('portal.phonePrefix', { phone: profile.shop.phone }))}</p>` : ''}
       </div>
       <div class="right">
-        <span class="doc-badge">${escapeHtml(txTypeLabel(tx.transaction_type))}</span>
-        <p class="muted" style="margin-top:6px;">চালান নং: <strong>${escapeHtml(tx.invoice_no)}</strong></p>
-        <p class="muted">তারিখ: ${escapeHtml(tx.date)}</p>
+        <span class="doc-badge">${escapeHtml(txTypeLabel(tx.transaction_type, lang))}</span>
+        <p class="muted" style="margin-top:6px;">${escapeHtml(pt('portal.invoiceNoLabel'))} <strong>${escapeHtml(tx.invoice_no)}</strong></p>
+        <p class="muted">${escapeHtml(pt('portal.datePrefix', { date: tx.date }))}</p>
       </div>
     </div>
 
     <div class="meta-grid">
       <div>
-        <div class="kpi-label">গ্রাহকের তথ্য</div>
+        <div class="kpi-label">${escapeHtml(pt('portal.customerInfoHeading'))}</div>
         <div class="bold">${escapeHtml(profile.name)}${profile.business_name ? ` (${escapeHtml(profile.business_name)})` : ''}</div>
-        <div class="muted">ফোন: ${escapeHtml(profile.phone)}</div>
+        <div class="muted">${escapeHtml(pt('portal.phonePrefix', { phone: profile.phone }))}</div>
         ${profile.address ? `<div class="muted">${escapeHtml(profile.address)}</div>` : ''}
       </div>
       <div>
-        <div class="kpi-label">ডেলিভারি / পেমেন্ট তথ্য</div>
-        ${tx.site_name ? `<div>সাইট: <strong>${escapeHtml(tx.site_name)}</strong></div>` : ''}
+        <div class="kpi-label">${escapeHtml(pt('portal.deliveryPaymentHeading'))}</div>
+        ${tx.site_name ? `<div>${escapeHtml(pt('portal.siteLabel'))} <strong>${escapeHtml(tx.site_name)}</strong></div>` : ''}
         ${tx.site_address ? `<div class="muted">${escapeHtml(tx.site_address)}</div>` : ''}
-        <div>মাধ্যম: <strong>${escapeHtml(paymentMethodLabel(tx.payment_method))}</strong></div>
-        ${tx.cheque_number ? `<div class="muted">চেক নং: ${escapeHtml(tx.cheque_number)} ${tx.cheque_bank ? `(${escapeHtml(tx.cheque_bank)})` : ''}</div>` : ''}
+        <div>${escapeHtml(pt('portal.methodLabel'))} <strong>${escapeHtml(paymentMethodLabel(tx.payment_method, lang))}</strong></div>
+        ${tx.cheque_number ? `<div class="muted">${escapeHtml(pt('portal.chequeNoPrefix'))} ${escapeHtml(tx.cheque_number)} ${tx.cheque_bank ? `(${escapeHtml(tx.cheque_bank)})` : ''}</div>` : ''}
       </div>
     </div>
 
@@ -294,46 +305,50 @@ export function printCustomerInvoice(
             <thead>
               <tr>
                 <th style="width:40px;">#</th>
-                <th>পণ্যের বিবরণ</th>
-                <th class="right">পরিমাণ</th>
-                <th class="right">দর</th>
-                <th class="right">মোট</th>
+                <th>${escapeHtml(pt('portal.colProductDesc'))}</th>
+                <th class="right">${escapeHtml(pt('portal.colQty'))}</th>
+                <th class="right">${escapeHtml(pt('portal.colRate'))}</th>
+                <th class="right">${escapeHtml(pt('portal.colTotal'))}</th>
               </tr>
             </thead>
             <tbody>${itemsRows}</tbody>
           </table>`
-        : `<p class="muted" style="margin:12px 0;">${tx.note ? `নোট: ${escapeHtml(tx.note)}` : 'সরাসরি পেমেন্ট রিসিপ্ট'}</p>`
+        : `<p class="muted" style="margin:12px 0;">${tx.note ? escapeHtml(pt('portal.notePrefix', { note: tx.note })) : escapeHtml(pt('portal.directPaymentReceipt'))}</p>`
     }
 
     <div class="totals">
-      ${tx.transaction_type !== 'payment_in' ? `<div class="totals-row"><span>সাবটোটাল</span><span>${fmtTaka(tx.subtotal || tx.total_amount, c)}</span></div>` : ''}
-      ${tx.discount > 0 ? `<div class="totals-row"><span>ডিসকাউন্ট</span><span>- ${fmtTaka(tx.discount, c)}</span></div>` : ''}
-      ${tx.transaction_type !== 'payment_in' ? `<div class="totals-row grand"><span>মোট বিল</span><span>${fmtTaka(tx.total_amount, c)}</span></div>` : ''}
-      <div class="totals-row emerald bold"><span>পরিশোধিত</span><span>${fmtTaka(tx.paid_amount, c)}</span></div>
-      ${tx.due_amount > 0 ? `<div class="totals-row rose bold"><span>এই চালানে বাকি</span><span>${fmtTaka(tx.due_amount, c)}</span></div>` : ''}
-      ${typeof tx.running_balance === 'number' ? `<div class="totals-row" style="border-top:1px dashed #cbd5e1;margin-top:4px;padding-top:4px;"><span>চালান শেষে মোট বাকি</span><span class="bold">${fmtTaka(tx.running_balance, c)}</span></div>` : ''}
+      ${tx.transaction_type !== 'payment_in' ? `<div class="totals-row"><span>${escapeHtml(pt('portal.subtotalLabel'))}</span><span>${fmtTaka(tx.subtotal || tx.total_amount, c)}</span></div>` : ''}
+      ${tx.discount > 0 ? `<div class="totals-row"><span>${escapeHtml(pt('portal.discountLabel'))}</span><span>- ${fmtTaka(tx.discount, c)}</span></div>` : ''}
+      ${tx.transaction_type !== 'payment_in' ? `<div class="totals-row grand"><span>${escapeHtml(pt('portal.totalBillLabel'))}</span><span>${fmtTaka(tx.total_amount, c)}</span></div>` : ''}
+      <div class="totals-row emerald bold"><span>${escapeHtml(pt('portal.paidLabel'))}</span><span>${fmtTaka(tx.paid_amount, c)}</span></div>
+      ${tx.due_amount > 0 ? `<div class="totals-row rose bold"><span>${escapeHtml(pt('portal.dueOnInvoiceLabel'))}</span><span>${fmtTaka(tx.due_amount, c)}</span></div>` : ''}
+      ${typeof tx.running_balance === 'number' ? `<div class="totals-row" style="border-top:1px dashed #cbd5e1;margin-top:4px;padding-top:4px;"><span>${escapeHtml(pt('portal.balanceAfterInvoiceLabel'))}</span><span class="bold">${fmtTaka(tx.running_balance, c)}</span></div>` : ''}
     </div>
 
     <div class="footer">
-      ${escapeHtml(profile.shop.receipt_footer || 'ধন্যবাদ, আবার আসবেন!')} • HTS GHOR ডিজিটাল পোর্টাল
+      ${escapeHtml(profile.shop.receipt_footer || pt('portal.defaultReceiptFooter'))} • ${escapeHtml(pt('portal.digitalPortalBrand'))}
     </div>
   `;
-  openPrintHtml(`চালান - ${tx.invoice_no}`, html);
+  openPrintHtml(pt('portal.printTitleInvoice', { no: tx.invoice_no }), html, lang);
 }
 
 export function printCustomerStatement(
   profile: PortalCustomerProfile,
   txs: PortalCustomerTransaction[],
-  filterNote?: string
+  filterNote?: string,
+  lang: AppLanguage = 'bn'
 ) {
   const c = profile.shop.currency || '৳';
+  const pt = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
+    translate(lang, key, params);
+
   const rows = txs
     .map(
       (tx) => `
       <tr>
         <td><div class="bold">${escapeHtml(tx.invoice_no)}</div><div class="muted">${escapeHtml(tx.date)}</div></td>
-        <td>${escapeHtml(txTypeLabel(tx.transaction_type))}${tx.site_name ? `<div class="muted">${escapeHtml(tx.site_name)}</div>` : ''}</td>
-        <td>${escapeHtml(paymentMethodLabel(tx.payment_method))}</td>
+        <td>${escapeHtml(txTypeLabel(tx.transaction_type, lang))}${tx.site_name ? `<div class="muted">${escapeHtml(tx.site_name)}</div>` : ''}</td>
+        <td>${escapeHtml(paymentMethodLabel(tx.payment_method, lang))}</td>
         <td class="right">${tx.transaction_type === 'payment_in' ? '-' : fmtTaka(tx.total_amount, c)}</td>
         <td class="right emerald bold">${fmtTaka(tx.paid_amount, c)}</td>
         <td class="right rose">${tx.due_amount > 0 ? fmtTaka(tx.due_amount, c) : '-'}</td>
@@ -342,6 +357,8 @@ export function printCustomerStatement(
     )
     .join('');
 
+  const printDate = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'bn-BD');
+
   const html = `
     <div class="header">
       <div>
@@ -349,68 +366,75 @@ export function printCustomerStatement(
         <p class="muted">${escapeHtml(profile.shop.address)} ${profile.shop.phone ? `• ${escapeHtml(profile.shop.phone)}` : ''}</p>
       </div>
       <div class="right">
-        <span class="doc-badge">গ্রাহক হিসাব বিবরণী</span>
-        <p class="muted" style="margin-top:6px;">প্রিন্ট তারিখ: ${new Date().toLocaleDateString('bn-BD')}</p>
+        <span class="doc-badge">${escapeHtml(pt('portal.customerStatementBadge'))}</span>
+        <p class="muted" style="margin-top:6px;">${escapeHtml(pt('portal.printDatePrefix', { date: printDate }))}</p>
       </div>
     </div>
 
     <div class="meta-grid">
       <div>
-        <div class="kpi-label">গ্রাহক</div>
+        <div class="kpi-label">${escapeHtml(pt('portal.customerLabel'))}</div>
         <div class="bold">${escapeHtml(profile.name)}${profile.business_name ? ` (${escapeHtml(profile.business_name)})` : ''}</div>
-        <div class="muted">ফোন: ${escapeHtml(profile.phone)}</div>
+        <div class="muted">${escapeHtml(pt('portal.phonePrefix', { phone: profile.phone }))}</div>
       </div>
       <div>
-        <div class="kpi-label">ফিল্টার তথ্য</div>
-        <div>${escapeHtml(filterNote || 'সকল লেনদেন')}</div>
-        <div class="muted">মোট লেনদেন: ${txs.length}টি</div>
+        <div class="kpi-label">${escapeHtml(pt('portal.filterInfoLabel'))}</div>
+        <div>${escapeHtml(filterNote || pt('portal.allTransactionsLabel'))}</div>
+        <div class="muted">${escapeHtml(pt('portal.totalTransactionsCount', { count: txs.length }))}</div>
       </div>
     </div>
 
     <div class="kpi-grid">
-      <div class="kpi"><div class="kpi-label">মোট কেনাকাটা</div><div class="kpi-val">${fmtTaka(profile.summary.total_sales, c)}</div></div>
-      <div class="kpi"><div class="kpi-label">মোট পরিশোধ</div><div class="kpi-val emerald">${fmtTaka(profile.summary.total_paid, c)}</div></div>
-      <div class="kpi"><div class="kpi-label">বর্তমান বাকি</div><div class="kpi-val rose">${fmtTaka(profile.summary.total_due, c)}</div></div>
-      <div class="kpi"><div class="kpi-label">অগ্রিম ব্যালেন্স</div><div class="kpi-val">${fmtTaka(profile.summary.advance_balance, c)}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(pt('portal.totalPurchasesLabel'))}</div><div class="kpi-val">${fmtTaka(profile.summary.total_sales, c)}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(pt('portal.totalPaidLabel'))}</div><div class="kpi-val emerald">${fmtTaka(profile.summary.total_paid, c)}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(pt('portal.currentDueLabel'))}</div><div class="kpi-val rose">${fmtTaka(profile.summary.total_due, c)}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(pt('portal.advanceBalanceLabel'))}</div><div class="kpi-val">${fmtTaka(profile.summary.advance_balance, c)}</div></div>
     </div>
 
     <table>
       <thead>
         <tr>
-          <th>চালান ও তারিখ</th>
-          <th>ধরন / সাইট</th>
-          <th>মাধ্যম</th>
-          <th class="right">বিল</th>
-          <th class="right">জমা</th>
-          <th class="right">বাকি</th>
-          <th class="right">ব্যালেন্স</th>
+          <th>${escapeHtml(pt('portal.colInvoiceDate'))}</th>
+          <th>${escapeHtml(pt('portal.colTypeSite'))}</th>
+          <th>${escapeHtml(pt('portal.colMethod'))}</th>
+          <th class="right">${escapeHtml(pt('portal.colBill'))}</th>
+          <th class="right">${escapeHtml(pt('portal.colDeposit'))}</th>
+          <th class="right">${escapeHtml(pt('portal.colDue'))}</th>
+          <th class="right">${escapeHtml(pt('portal.colBalance'))}</th>
         </tr>
       </thead>
-      <tbody>${rows || '<tr><td colspan="7" style="text-align:center;padding:16px;">কোনো লেনদেন পাওয়া যায়নি</td></tr>'}</tbody>
+      <tbody>${rows || `<tr><td colspan="7" style="text-align:center;padding:16px;">${escapeHtml(pt('portal.noTransactionsFound'))}</td></tr>`}</tbody>
     </table>
 
     <div class="footer">
-      ${escapeHtml(profile.shop.receipt_footer || 'ধন্যবাদ, আবার আসবেন!')} • HTS GHOR গ্রাহক পোর্টাল
+      ${escapeHtml(profile.shop.receipt_footer || pt('portal.defaultReceiptFooter'))} • ${escapeHtml(pt('portal.customerPortalBrand'))}
     </div>
   `;
-  openPrintHtml(`গ্রাহক স্টেটমেন্ট - ${profile.name}`, html);
+  openPrintHtml(pt('portal.printTitleCustomerStatement', { name: profile.name }), html, lang);
 }
 
 export function printEngineerStatement(
   profile: PortalEngineerProfile,
   entries: PortalEngineerProfile['commission_entries'],
   payouts: PortalEngineerProfile['payouts'],
-  filterNote?: string
+  filterNote?: string,
+  lang: AppLanguage = 'bn'
 ) {
   const c = profile.shop.currency || '৳';
+  const pt = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
+    translate(lang, key, params);
+
+  const kgUnit = escapeHtml(pt('portal.kgUnit'));
+  const bagUnit = escapeHtml(pt('portal.bagUnit'));
+
   const commRows = entries
     .map(
       (e) => `
       <tr>
         <td><div class="bold">${escapeHtml(e.invoice_no)}</div><div class="muted">${escapeHtml(e.date)}</div></td>
         <td><div class="bold">${escapeHtml(e.customer_name || '-')}</div>${e.site_name ? `<div class="muted">${escapeHtml(e.site_name)}</div>` : ''}</td>
-        <td class="right">${fmtQty(e.rod_kg)} কেজি</td>
-        <td class="right">${fmtQty(e.cement_bags)} বস্তা</td>
+        <td class="right">${fmtQty(e.rod_kg)} ${kgUnit}</td>
+        <td class="right">${fmtQty(e.cement_bags)} ${bagUnit}</td>
         <td class="right emerald bold">${fmtTaka(e.commission, c)}</td>
       </tr>`
     )
@@ -421,12 +445,14 @@ export function printEngineerStatement(
       (p) => `
       <tr>
         <td><div class="bold">${escapeHtml(p.invoice_no)}</div><div class="muted">${escapeHtml(p.date)}</div></td>
-        <td>${escapeHtml(paymentMethodLabel(p.payment_method))}</td>
+        <td>${escapeHtml(paymentMethodLabel(p.payment_method, lang))}</td>
         <td>${escapeHtml(p.note || '-')}</td>
         <td class="right emerald bold">${fmtTaka(p.amount, c)}</td>
       </tr>`
     )
     .join('');
+
+  const printDate = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'bn-BD');
 
   const html = `
     <div class="header">
@@ -435,61 +461,61 @@ export function printEngineerStatement(
         <p class="muted">${escapeHtml(profile.shop.address)} ${profile.shop.phone ? `• ${escapeHtml(profile.shop.phone)}` : ''}</p>
       </div>
       <div class="right">
-        <span class="doc-badge">ইঞ্জিনিয়ার কমিশন বিবরণী</span>
-        <p class="muted" style="margin-top:6px;">প্রিন্ট তারিখ: ${new Date().toLocaleDateString('bn-BD')}</p>
+        <span class="doc-badge">${escapeHtml(pt('portal.engineerStatementBadge'))}</span>
+        <p class="muted" style="margin-top:6px;">${escapeHtml(pt('portal.printDatePrefix', { date: printDate }))}</p>
       </div>
     </div>
 
     <div class="meta-grid">
       <div>
-        <div class="kpi-label">ইঞ্জিনিয়ার</div>
+        <div class="kpi-label">${escapeHtml(pt('portal.engineerLabel'))}</div>
         <div class="bold">${escapeHtml(profile.name)}</div>
-        <div class="muted">ফোন: ${escapeHtml(profile.phone)}</div>
+        <div class="muted">${escapeHtml(pt('portal.phonePrefix', { phone: profile.phone }))}</div>
       </div>
       <div>
-        <div class="kpi-label">কমিশন রেট ও ফিল্টার</div>
-        <div>রড: <strong>${fmtTaka(profile.summary.rod_commission_rate, c)}/কেজি</strong> • সিমেন্ট: <strong>${fmtTaka(profile.summary.cement_commission_rate, c)}/বস্তা</strong></div>
-        <div class="muted">${escapeHtml(filterNote || 'সকল রেকর্ড')}</div>
+        <div class="kpi-label">${escapeHtml(pt('portal.commissionRatesFilterLabel'))}</div>
+        <div><strong>${escapeHtml(pt('portal.rodRateShort', { rate: fmtTaka(profile.summary.rod_commission_rate, c) }))}</strong> • <strong>${escapeHtml(pt('portal.cementRateShort', { rate: fmtTaka(profile.summary.cement_commission_rate, c) }))}</strong></div>
+        <div class="muted">${escapeHtml(filterNote || pt('portal.allRecordsLabel'))}</div>
       </div>
     </div>
 
     <div class="kpi-grid">
-      <div class="kpi"><div class="kpi-label">মোট অর্জিত কমিশন</div><div class="kpi-val">${fmtTaka(profile.summary.total_commission_earned, c)}</div></div>
-      <div class="kpi"><div class="kpi-label">মোট উত্তোলন</div><div class="kpi-val emerald">${fmtTaka(profile.summary.total_commission_paid, c)}</div></div>
-      <div class="kpi"><div class="kpi-label">বর্তমান পাওনা</div><div class="kpi-val rose">${fmtTaka(profile.summary.commission_due, c)}</div></div>
-      <div class="kpi"><div class="kpi-label">রেফার্ড ভলিউম</div><div class="kpi-val" style="font-size:12px;">রড ${fmtQty(profile.summary.total_rod_kg)} কেজি<br/>সিমেন্ট ${fmtQty(profile.summary.total_cement_bags)} বস্তা</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(pt('portal.totalCommissionEarned'))}</div><div class="kpi-val">${fmtTaka(profile.summary.total_commission_earned, c)}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(pt('portal.totalWithdrawn'))}</div><div class="kpi-val emerald">${fmtTaka(profile.summary.total_commission_paid, c)}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(pt('portal.currentPayable'))}</div><div class="kpi-val rose">${fmtTaka(profile.summary.commission_due, c)}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(pt('portal.referredVolume'))}</div><div class="kpi-val" style="font-size:12px;">${escapeHtml(pt('portal.rodVolumeLine', { qty: fmtQty(profile.summary.total_rod_kg) }))}<br/>${escapeHtml(pt('portal.cementVolumeLine', { qty: fmtQty(profile.summary.total_cement_bags) }))}</div></div>
     </div>
 
-    <h3 style="margin:14px 0 6px;color:#0f293a;">রেফার্ড সেলস ও কমিশন (${entries.length}টি)</h3>
+    <h3 style="margin:14px 0 6px;color:#0f293a;">${escapeHtml(pt('portal.referredSalesCommHeading', { count: entries.length }))}</h3>
     <table>
       <thead>
         <tr>
-          <th>চালান ও তারিখ</th>
-          <th>গ্রাহক / সাইট</th>
-          <th class="right">রড</th>
-          <th class="right">সিমেন্ট</th>
-          <th class="right">কমিশন</th>
+          <th>${escapeHtml(pt('portal.colInvoiceDate'))}</th>
+          <th>${escapeHtml(pt('portal.colCustomerSite'))}</th>
+          <th class="right">${escapeHtml(pt('portal.colRod'))}</th>
+          <th class="right">${escapeHtml(pt('portal.colCement'))}</th>
+          <th class="right">${escapeHtml(pt('portal.colCommission'))}</th>
         </tr>
       </thead>
-      <tbody>${commRows || '<tr><td colspan="5" style="text-align:center;padding:12px;">কোনো কমিশন রেকর্ড নেই</td></tr>'}</tbody>
+      <tbody>${commRows || `<tr><td colspan="5" style="text-align:center;padding:12px;">${escapeHtml(pt('portal.noCommissionRecords'))}</td></tr>`}</tbody>
     </table>
 
-    <h3 style="margin:18px 0 6px;color:#0f293a;">কমিশন উত্তোলন হিস্ট্রি (${payouts.length}টি)</h3>
+    <h3 style="margin:18px 0 6px;color:#0f293a;">${escapeHtml(pt('portal.payoutHistoryHeading', { count: payouts.length }))}</h3>
     <table>
       <thead>
         <tr>
-          <th>ভাউচার ও তারিখ</th>
-          <th>মাধ্যম</th>
-          <th>নোট</th>
-          <th class="right">পরিমাণ</th>
+          <th>${escapeHtml(pt('portal.colVoucherDate'))}</th>
+          <th>${escapeHtml(pt('portal.colMethod'))}</th>
+          <th>${escapeHtml(pt('portal.colNote'))}</th>
+          <th class="right">${escapeHtml(pt('portal.colAmount'))}</th>
         </tr>
       </thead>
-      <tbody>${payoutRows || '<tr><td colspan="4" style="text-align:center;padding:12px;">কোনো উত্তোলন রেকর্ড নেই</td></tr>'}</tbody>
+      <tbody>${payoutRows || `<tr><td colspan="4" style="text-align:center;padding:12px;">${escapeHtml(pt('portal.noPayoutRecords'))}</td></tr>`}</tbody>
     </table>
 
     <div class="footer">
-      ${escapeHtml(profile.shop.receipt_footer || 'ধন্যবাদ!')} • HTS GHOR ইঞ্জিনিয়ার পোর্টাল
+      ${escapeHtml(profile.shop.receipt_footer || pt('portal.defaultThankYou'))} • ${escapeHtml(pt('portal.engineerPortalBrand'))}
     </div>
   `;
-  openPrintHtml(`ইঞ্জিনিয়ার স্টেটমেন্ট - ${profile.name}`, html);
+  openPrintHtml(pt('portal.printTitleEngineerStatement', { name: profile.name }), html, lang);
 }

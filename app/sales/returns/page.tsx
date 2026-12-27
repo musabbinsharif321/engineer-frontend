@@ -13,14 +13,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
+import { bn, enUS } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { toBengaliDigits, formatProductName } from '@/lib/bengaliUtils';
+import { formatProductName } from '@/lib/bengaliUtils';
 import { CustomerSearchSelect } from '@/components/CustomerSearchSelect';
 import { ProductSearchSelect, ProductOption } from '@/components/ProductSearchSelect';
 import { CascadingProductSelector, SelectedProductDetails } from '@/components/CascadingProductSelector';
@@ -30,6 +30,7 @@ import { BengaliDateRangePicker } from '@/components/ui/BengaliDateRangePicker';
 import { printElement } from '@/lib/printUtils';
 import { TableRowActionMenu } from '@/components/TableRowActionMenu';
 import { useAuth } from '@/lib/authContext';
+import { useLanguage } from '@/lib/languageContext';
 
 interface ReturnEntry {
   id: string;
@@ -82,15 +83,15 @@ interface Customer {
   totalDue?: number;
 }
 
-const COMMON_REASONS = [
-  'অতিরিক্ত মাল বেঁচে গেছে',
-  'ভুল সাইজ/মিলি নেওয়া হয়েছিল',
-  'পণ্য ভাঙা / ত্রুটিপূর্ণ ছিল',
-  'কাস্টমারের কাজ সমাপ্ত/বাতিল',
-];
-
 export default function SalesReturnsPage() {
   const { canEditInvoice, canDeleteInvoice, canCreateInvoice, canApproveInvoice } = useAuth();
+  const { lang, isBn, t, td, formatDigits } = useLanguage();
+  const COMMON_REASONS = [
+    t('salesReturns.reasonExcess'),
+    t('salesReturns.reasonWrongSize'),
+    t('salesReturns.reasonDamaged'),
+    t('salesReturns.reasonProjectDone'),
+  ];
   const [returns, setReturns] = useState<ReturnEntry[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -98,7 +99,7 @@ export default function SalesReturnsPage() {
   const [search, setSearch] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [filterType, setFilterType] = useState('সব');
+  const [filterType, setFilterType] = useState<'all' | 'cash_refund' | 'due_adjust'>('all');
   const [filterApprovalStatus, setFilterApprovalStatus] = useState<'all' | 'approved' | 'pending'>('all');
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [minRefund, setMinRefund] = useState('');
@@ -108,7 +109,7 @@ export default function SalesReturnsPage() {
     setSearch('');
     setStartDate('');
     setEndDate('');
-    setFilterType('সব');
+    setFilterType('all');
     setFilterApprovalStatus('all');
     setMinRefund('');
     setMaxRefund('');
@@ -216,7 +217,7 @@ export default function SalesReturnsPage() {
   // Function to load all items of an invoice into the return cart
   const loadInvoiceItemsIntoReturnCart = useCallback((invoice: any) => {
     if (!invoice || !invoice.items || invoice.items.length === 0) {
-      toast.info('এই মেমোতে কোনো পণ্য পাওয়া যায়নি');
+      toast.info(t('salesReturns.toastNoItemsInMemo'));
       setReturnCart([]);
       return;
     }
@@ -249,14 +250,15 @@ export default function SalesReturnsPage() {
 
     setReturnCart(mapped);
 
+    const invLabel = String(invoice.invoice_no || invoice.id);
     if (mapped.length === 0) {
-      toast.warning(`⚠️ মেমো #${invoice.invoice_no || invoice.id}-এর সমস্ত পণ্য ইতিমধ্যে ফেরত নেওয়া হয়ে গেছে! কোনো পণ্য অবশিষ্ট নেই।`);
+      toast.warning(t('salesReturns.toastMemoFullyReturned', { invoiceNo: invLabel }));
     } else if (zeroRemainingCount > 0) {
-      toast.info(`মেমো #${invoice.invoice_no || invoice.id}-এর অবশিষ্ট (${toBengaliDigits(mapped.length)}টি) ফেরতযোগ্য পণ্য লোড হয়েছে (${toBengaliDigits(zeroRemainingCount)}টি পূর্বেই ফেরত সম্পন্ন)`);
+      toast.info(t('salesReturns.toastMemoPartialLoaded', { invoiceNo: invLabel, count: formatDigits(mapped.length), returned: formatDigits(zeroRemainingCount) }));
     } else {
-      toast.success(`মেমো #${invoice.invoice_no || invoice.id}-এর সকল (${toBengaliDigits(mapped.length)}টি) পণ্য ফেরত তালিকায় লোড হয়েছে`);
+      toast.success(t('salesReturns.toastMemoAllLoaded', { invoiceNo: invLabel, count: formatDigits(mapped.length) }));
     }
-  }, [getAlreadyReturnedQty, editingReturn?.id, itemCondition]);
+  }, [getAlreadyReturnedQty, editingReturn?.id, itemCondition, t, formatDigits]);
 
   // Fetch Customer Invoices when customer is selected
   useEffect(() => {
@@ -316,7 +318,7 @@ export default function SalesReturnsPage() {
     try {
       setIsDeleting(true);
       await api.transactions.delete(deletingReturn.id);
-      toast.success('বিক্রয় রিটার্ন চালানটি মুছে ফেলা হয়েছে!');
+      toast.success(t('salesReturns.toastDeleted'));
       setIsDeleteDialogOpen(false);
       setDeletingReturn(null);
       if (selectedReturn?.id === deletingReturn.id) {
@@ -325,7 +327,7 @@ export default function SalesReturnsPage() {
       await loadReturnsData();
     } catch (err: any) {
       console.error(err);
-      toast.error('রিটার্ন মুছে ফেলতে সমস্যা হয়েছে: ' + (err.message || err));
+      toast.error(t('salesReturns.toastDeleteError', { error: err.message || String(err) }));
     } finally {
       setIsDeleting(false);
     }
@@ -334,13 +336,13 @@ export default function SalesReturnsPage() {
   const handleApproveReturn = async (r: ReturnEntry) => {
     try {
       await api.transactions.approve(r.id);
-      toast.success(`বিক্রয় রিটার্ন চালানটি (${r.invoiceNo || r.id}) সফলভাবে অনুমোদন করা হয়েছে! স্টক ও কাস্টমার একাউন্টে সমন্বয় হয়েছে।`);
+      toast.success(t('salesReturns.toastApproved', { invoiceNo: r.invoiceNo || r.id }));
       loadReturnsData();
       if (selectedReturn && selectedReturn.id === r.id) {
         setSelectedReturn({ ...selectedReturn, status: 'approved' });
       }
     } catch (err: any) {
-      toast.error(err.message || 'অনুমোদন করতে সমস্যা হয়েছে');
+      toast.error(err.message || t('salesReturns.toastApproveError'));
     }
   };
 
@@ -357,7 +359,7 @@ export default function SalesReturnsPage() {
       const returnsList = await api.transactions.list({ transaction_type: 'sale_return' });
       const mappedReturns: ReturnEntry[] = returnsList.map(r => {
         let meta: any = {};
-        let cleanReason = r.notes || 'পণ্য ফেরত';
+        let cleanReason = r.notes || t('salesReturns.defaultReason');
         if (r.notes && r.notes.trim().startsWith('{')) {
           try {
             const idx = r.notes.indexOf('\n');
@@ -402,7 +404,7 @@ export default function SalesReturnsPage() {
         return {
           id: String(r.id),
           invoiceNo: invoiceNo,
-          customerName: r.party_name || 'সাধারণ গ্রাহক',
+          customerName: r.party_name || t('salesReturns.generalCustomer'),
           customerId: String(r.party || ''),
           totalReturnValue: totalRetVal,
           totalNewTakenValue: calcNewTakenVal,
@@ -467,7 +469,7 @@ export default function SalesReturnsPage() {
     try {
       const date = at?.toDate ? at.toDate() : new Date(at);
       if (isNaN(date.getTime())) return '';
-      return toBengaliDigits(format(date, 'dd MMMM yyyy, hh:mm a', { locale: bn }));
+      return formatDigits(format(date, 'dd MMMM yyyy, hh:mm a', { locale: lang === 'bn' ? bn : enUS }));
     } catch {
       return '';
     }
@@ -495,14 +497,14 @@ export default function SalesReturnsPage() {
         invoiceNo: invNo || ''
       }]);
     }
-    toast.success(`"${itemName}" ফেরত তালিকায় যুক্ত হয়েছে`);
+    toast.success(t('salesReturns.toastAddedToReturn', { name: itemName }));
   };
 
   // Add Item to New Taken Items Cart
   const handleAddNewItem = () => {
     const itemName = selectedExchangeProduct?.name || selectedCascadingNewProduct?.name || products.find(p => p.id === newProdId)?.name;
     if (!itemName) {
-      toast.error('নতুন নেওয়া পণ্য নির্বাচন করুন');
+      toast.error(t('salesReturns.toastSelectNewProduct'));
       return;
     }
 
@@ -512,7 +514,7 @@ export default function SalesReturnsPage() {
 
     const stockAvailable = Number(selectedExchangeProduct?.stock ?? selectedCascadingNewProduct?.stock ?? products.find(p => p.id === newProdId)?.stock ?? 99999);
     if (newQty > stockAvailable) {
-      toast.warning(`স্টকে পর্যাপ্ত পণ্য নেই (মজুদ: ${stockAvailable})। যুক্ত করা হয়েছে।`);
+      toast.warning(t('salesReturns.toastLowStockWarning', { stock: formatDigits(stockAvailable) }));
     }
 
     const existingIdx = newTakenCart.findIndex(i => i.name === itemName || String(i.id) === itemId);
@@ -535,7 +537,7 @@ export default function SalesReturnsPage() {
     setNewProdId('');
     setNewQty(1);
     setNewPrice(0);
-    toast.success('নতুন পণ্য যোগ করা হয়েছে');
+    toast.success(t('salesReturns.toastNewItemAdded'));
   };
 
   // Safe rounding helper to prevent float precision digit overflow
@@ -582,13 +584,14 @@ export default function SalesReturnsPage() {
   const handleSubmitReturnForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (returnCart.length === 0) {
-      toast.error('অন্তত একটি ফেরত পণ্য যুক্ত করুন');
+      toast.error(t('salesReturns.toastAddAtLeastOne'));
       return;
     }
 
     try {
+      const defaultReasonAdjust = t('salesReturns.defaultReasonAdjust');
       const metaObj = {
-        reason: reason || 'পণ্য ফেরত ও বকেয়া এডজাস্ট',
+        reason: reason || defaultReasonAdjust,
         invoiceNo: activeInvoice ? activeInvoice.invoice_no : undefined,
         newTakenItems: newTakenCart,
         totalNewTakenValue: totalNewTakenValue,
@@ -604,7 +607,7 @@ export default function SalesReturnsPage() {
       const payload: any = {
         invoice_no: retInvoiceNo,
         party: Number(selectedCustomerId),
-        party_name: selectedCust?.name || 'সাধারণ গ্রাহক',
+        party_name: selectedCust?.name || t('salesReturns.generalCustomer'),
         party_phone: selectedCust?.phone || '',
         transaction_type: 'sale_return',
         status: 'pending',
@@ -626,12 +629,12 @@ export default function SalesReturnsPage() {
             total: round2(p * q)
           };
         }),
-        notes: `${JSON.stringify(metaObj)}\n${reason || 'পণ্য ফেরত ও বকেয়া এডজাস্ট'}${activeInvoice ? ` [মেমো: ${activeInvoice.invoice_no}]` : ''}`
+        notes: `${JSON.stringify(metaObj)}\n${reason || defaultReasonAdjust}${activeInvoice ? ` [মেমো: ${activeInvoice.invoice_no}]` : ''}`
       };
 
       if (editingReturn) {
         await api.transactions.update(editingReturn.id, payload);
-        toast.success('বিক্রয় রিটার্ন চালানটি আপডেট করা হয়েছে!');
+        toast.success(t('salesReturns.toastUpdated'));
       } else {
         await api.transactions.create(payload);
 
@@ -657,10 +660,10 @@ export default function SalesReturnsPage() {
                 total: round2(p * q)
               };
             }),
-            notes: `রিটার্ন এক্সচেঞ্জ ক্রয় (রিটার্ন: ${reason || 'পণ্য ফেরত'})`
+            notes: t('salesReturns.exchangePurchaseNote', { reason: reason || t('salesReturns.defaultReason') })
           });
         }
-        toast.success('বিক্রয় রিটার্ন অপেক্ষমান (Pending) হিসেবে সংরক্ষিত হয়েছে! অনুমোদন করার পর স্টক ও হিসাবে যুক্ত হবে।');
+        toast.success(t('salesReturns.toastCreatedPending'));
       }
 
       setIsOpen(false);
@@ -676,7 +679,7 @@ export default function SalesReturnsPage() {
       loadReturnsData();
     } catch (err: any) {
       console.error(err);
-      toast.error('রিটার্ন সম্পন্ন করতে সমস্যা হয়েছে: ' + (err.message || err));
+      toast.error(t('salesReturns.toastSubmitError', { error: err.message || String(err) }));
     }
   };
 
@@ -698,9 +701,9 @@ export default function SalesReturnsPage() {
     }
 
     let matchesType = true;
-    if (filterType === 'ক্যাশ ফেরত') {
+    if (filterType === 'cash_refund') {
       matchesType = (r.cashRefundPaid || 0) > 0;
-    } else if (filterType === 'বকেয়া কাটা') {
+    } else if (filterType === 'due_adjust') {
       matchesType = (r.dueAdjusted || 0) > 0;
     }
 
@@ -766,9 +769,9 @@ export default function SalesReturnsPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
             <div>
               <h2 className="text-lg md:text-2xl font-black text-slate-900 flex items-center gap-2">
-                <RotateCcw className="w-6 h-6 md:w-7 md:h-7 text-blue-600 shrink-0" /> বিক্রয় ফেরত (Sales Return) ড্যাশবোর্ড
+                <RotateCcw className="w-6 h-6 md:w-7 md:h-7 text-blue-600 shrink-0" /> {t('salesReturns.pageTitle')}
               </h2>
-              <p className="text-slate-500 text-xs mt-0.5">পণ্য ফেরত, স্টক পুনঃসংযোজন ও কাস্টমার বকেয়া সামঞ্জস্যের হিসাব</p>
+              <p className="text-slate-500 text-xs mt-0.5">{t('salesReturns.pageSubtitle')}</p>
             </div>
             
             {canCreateInvoice && (
@@ -787,7 +790,7 @@ export default function SalesReturnsPage() {
                 }}
                 className="w-full md:w-auto justify-center bg-blue-600 hover:bg-blue-700 text-white font-bengali h-10 px-5 rounded-xl md:rounded-md font-bold shadow-md shadow-blue-600/20 active:scale-95 transition-all text-xs cursor-pointer"
               >
-                <Plus className="w-4 h-4 mr-1.5" />নতুন বিক্রয় রিটার্ন তৈরি করুন
+                <Plus className="w-4 h-4 mr-1.5" />{t('salesReturns.createNewBtn')}
               </Button>
             )}
           </div>
@@ -800,8 +803,8 @@ export default function SalesReturnsPage() {
                   <Package className="w-4.5 h-4.5 md:w-5 md:h-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 truncate">মোট সেলস রিটার্ন</p>
-                  <p className="text-base md:text-xl font-black mt-0.5 text-slate-900 truncate">{returns.length} টি</p>
+                  <p className="text-[10px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 truncate">{t('salesReturns.totalReturnsLabel')}</p>
+                  <p className="text-base md:text-xl font-black mt-0.5 text-slate-900 truncate">{t('salesReturns.countTi', { count: formatDigits(returns.length) })}</p>
                 </div>
               </CardContent>
             </Card>
@@ -812,8 +815,8 @@ export default function SalesReturnsPage() {
                   <DollarSign className="w-4.5 h-4.5 md:w-5 md:h-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 truncate">মোট ফেরত মূল্য</p>
-                  <p className="text-base md:text-xl font-black mt-0.5 text-rose-600 truncate">৳ {totalRefundAmountSum.toLocaleString()}</p>
+                  <p className="text-[10px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 truncate">{t('salesReturns.totalReturnValueLabel')}</p>
+                  <p className="text-base md:text-xl font-black mt-0.5 text-rose-600 truncate">৳ {formatDigits(totalRefundAmountSum.toLocaleString())}</p>
                 </div>
               </CardContent>
             </Card>
@@ -827,7 +830,7 @@ export default function SalesReturnsPage() {
               <div className="relative flex-1 min-w-[240px]">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <Input
-                  placeholder="কাস্টমার নাম, ফোন বা ফেরতকৃত পণ্যের নাম দিয়ে খুঁজুন..."
+                  placeholder={t('salesReturns.searchPlaceholder')}
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
@@ -850,31 +853,31 @@ export default function SalesReturnsPage() {
                   setStartDate(start);
                   setEndDate(end);
                 }}
-                placeholder="তারিখ ফিল্টার"
+                placeholder={t('salesReturns.dateFilterPlaceholder')}
                 compact={false}
               />
 
               {/* Approval Status Filter Dropdown */}
               <div className="w-full sm:w-[155px] shrink-0">
-                <Select value={filterApprovalStatus} onValueChange={(val) => setFilterApprovalStatus(val || 'all')}>
+                <Select value={filterApprovalStatus} onValueChange={(val) => setFilterApprovalStatus((val as any) || 'all')}>
                   <SelectTrigger className="rounded-md h-10 bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-700">
-                    <SelectValue placeholder="সব অনুমোদন" />
+                    <SelectValue placeholder={t('salesReturns.allApprovals')} />
                   </SelectTrigger>
                   <SelectContent className="font-bengali text-xs font-bold">
-                    <SelectItem value="all">সব অনুমোদন</SelectItem>
-                    <SelectItem value="approved">🟢 অনুমোদিত</SelectItem>
-                    <SelectItem value="pending">🟡 অপেক্ষমান</SelectItem>
+                    <SelectItem value="all">{t('salesReturns.allApprovals')}</SelectItem>
+                    <SelectItem value="approved">{t('salesReturns.statusApprovedOption')}</SelectItem>
+                    <SelectItem value="pending">{t('salesReturns.statusPendingOption')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               {/* Status Pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
-                {[
-                  { id: 'সব', label: 'সব রিটার্ন' },
-                  { id: 'ক্যাশ ফেরত', label: 'ক্যাশ ফেরত' },
-                  { id: 'বকেয়া কাটা', label: 'বকেয়া কাটা' },
-                ].map(p => (
+                {([
+                  { id: 'all', label: t('salesReturns.filterAllReturns') },
+                  { id: 'cash_refund', label: t('salesReturns.filterCashRefund') },
+                  { id: 'due_adjust', label: t('salesReturns.filterDueAdjust') },
+                ] as const).map(p => (
                   <button
                     key={p.id}
                     onClick={() => setFilterType(p.id)}
@@ -899,17 +902,17 @@ export default function SalesReturnsPage() {
                   className="h-10 px-3.5 rounded-md border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Filter className="w-3.5 h-3.5 text-blue-600" />
-                  <span>আরও ফিল্টার</span>
+                  <span>{t('salesReturns.moreFilters')}</span>
                   {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </Button>
 
-                {(search || startDate || endDate || filterType !== 'সব' || filterApprovalStatus !== 'all' || minRefund || maxRefund) && (
+                {(search || startDate || endDate || filterType !== 'all' || filterApprovalStatus !== 'all' || minRefund || maxRefund) && (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={handleResetFilters}
                     className="h-10 px-2.5 rounded-md text-rose-600 hover:bg-rose-50 font-bold text-xs flex items-center gap-1 cursor-pointer"
-                    title="ফিল্টার রিসেট করুন"
+                    title={t('salesReturns.resetFiltersTitle')}
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                   </Button>
@@ -921,17 +924,17 @@ export default function SalesReturnsPage() {
             {isFilterExpanded && (
               <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in duration-200">
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-600">ফেরত মূল্য রেঞ্জ (৳)</Label>
+                  <Label className="text-[11px] font-bold text-slate-600">{t('salesReturns.refundRangeLabel')}</Label>
                   <div className="flex items-center gap-1.5">
                     <Input
-                      placeholder="সর্বনিম্ন (৳)"
+                      placeholder={t('salesReturns.minRefundPlaceholder')}
                       value={minRefund}
                       onChange={e => setMinRefund(e.target.value)}
                       className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
                     />
                     <span className="text-slate-300 text-xs">-</span>
                     <Input
-                      placeholder="সর্বোচ্চ (৳)"
+                      placeholder={t('salesReturns.maxRefundPlaceholder')}
                       value={maxRefund}
                       onChange={e => setMaxRefund(e.target.value)}
                       className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold"
@@ -950,11 +953,11 @@ export default function SalesReturnsPage() {
                 {loading ? (
                   <div className="text-center py-12 text-slate-500 text-xs font-bold">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                    রিটার্ন তালিকা লোড হচ্ছে...
+                    {t('salesReturns.loadingList')}
                   </div>
                 ) : filteredReturns.length === 0 ? (
                   <div className="text-center py-12 text-slate-400 text-xs font-bold">
-                    কোনো বিক্রয় ফেরত রেকর্ড পাওয়া যায়নি।
+                    {t('salesReturns.noRecordsFound')}
                   </div>
                 ) : (
                   paginatedReturns.map((r) => (
@@ -977,11 +980,11 @@ export default function SalesReturnsPage() {
                         <div className="flex items-center gap-1.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                           {r.status === 'pending' || r.status === 'draft' || r.status === 'অপেক্ষমান' ? (
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                              অপেক্ষমান
+                              {t('salesReturns.statusPending')}
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              অনুমোদিত
+                              {t('salesReturns.statusApproved')}
                             </span>
                           )}
                           <TableRowActionMenu
@@ -1000,12 +1003,12 @@ export default function SalesReturnsPage() {
                       <div className="bg-slate-50/80 rounded-xl p-2.5 space-y-1 border border-slate-100">
                         {r.returnedItems.map((item, idx) => (
                           <div key={idx} className="text-xs font-bold text-rose-600">
-                            • ফেরত: {item.name} ({item.quantity} {item.unit})
+                            {t('salesReturns.mobileReturnPrefix')} {item.name} ({formatDigits(item.quantity)} {td(item.unit)})
                           </div>
                         ))}
                         {r.newTakenItems && r.newTakenItems.length > 0 && r.newTakenItems.map((item, idx) => (
                           <div key={idx} className="text-xs font-bold text-emerald-700">
-                            + নতুন: {item.name} ({item.quantity} {item.unit})
+                            {t('salesReturns.mobileNewPrefix')} {item.name} ({formatDigits(item.quantity)} {td(item.unit)})
                           </div>
                         ))}
                       </div>
@@ -1013,17 +1016,17 @@ export default function SalesReturnsPage() {
                       <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
                         <div>
                           {r.dueAdjusted > 0 && (
-                            <span className="font-bold text-blue-700 mr-2">বকেয়া কাটা: ৳ {r.dueAdjusted.toLocaleString()}</span>
+                            <span className="font-bold text-blue-700 mr-2">{t('salesReturns.dueAdjustedLabel')} ৳ {formatDigits(r.dueAdjusted.toLocaleString())}</span>
                           )}
                           {r.cashRefundPaid > 0 && (
-                            <span className="font-bold text-rose-600">ক্যাশ ফেরত: ৳ {r.cashRefundPaid.toLocaleString()}</span>
+                            <span className="font-bold text-rose-600">{t('salesReturns.cashRefundLabel')} ৳ {formatDigits(r.cashRefundPaid.toLocaleString())}</span>
                           )}
                           {r.dueAdjusted === 0 && r.cashRefundPaid === 0 && (
-                            <span className="font-bold text-emerald-600">সমপরিমাণ অ্যাডজাস্ট</span>
+                            <span className="font-bold text-emerald-600">{t('salesReturns.evenAdjustmentLabel')}</span>
                           )}
                         </div>
                         <span className="font-black text-rose-600 text-sm">
-                          ৳ {(r.totalReturnValue || r.netRefundValue || 0).toLocaleString()}
+                          ৳ {formatDigits((r.totalReturnValue || r.netRefundValue || 0).toLocaleString())}
                         </span>
                       </div>
                     </div>
@@ -1036,14 +1039,14 @@ export default function SalesReturnsPage() {
               <Table>
                 <TableHeader className="bg-slate-50/70 border-b border-slate-200">
                   <TableRow>
-                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs">রিটার্ন তারিখ ও আইডি</TableHead>
-                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs">গ্রাহকের নাম</TableHead>
-                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs">ফেরত পণ্যসমূহ</TableHead>
-                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs">নতুন নেওয়া পণ্য</TableHead>
-                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs text-right">মোট ফেরত মূল্য</TableHead>
-                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs text-right">হিসাব নিষ্পত্তি</TableHead>
-                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs text-center">স্ট্যাটাস</TableHead>
-                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs text-right w-32">অ্যাকশন</TableHead>
+                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs">{t('salesReturns.colDateId')}</TableHead>
+                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs">{t('salesReturns.colCustomerName')}</TableHead>
+                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs">{t('salesReturns.colReturnedItems')}</TableHead>
+                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs">{t('salesReturns.colNewTakenItems')}</TableHead>
+                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs text-right">{t('salesReturns.colTotalReturnValue')}</TableHead>
+                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs text-right">{t('salesReturns.colSettlement')}</TableHead>
+                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs text-center">{t('salesReturns.colStatus')}</TableHead>
+                    <TableHead className="font-bold text-slate-700 py-3.5 px-4 text-xs text-right w-32">{t('salesReturns.colAction')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1051,13 +1054,13 @@ export default function SalesReturnsPage() {
                     <TableRow>
                       <TableCell colSpan={8} className="text-center py-12 text-slate-500 text-xs font-bold">
                         <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                        রিটার্ন তালিকা লোড হচ্ছে...
+                        {t('salesReturns.loadingList')}
                       </TableCell>
                     </TableRow>
                   ) : filteredReturns.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={8} className="text-center py-12 text-slate-400 text-xs font-bold">
-                        কোনো বিক্রয় ফেরত রেকর্ড পাওয়া যায়নি।
+                        {t('salesReturns.noRecordsFound')}
                       </TableCell>
                     </TableRow>
                   ) : paginatedReturns.map((r) => (
@@ -1065,7 +1068,7 @@ export default function SalesReturnsPage() {
                       key={r.id} 
                       onClick={() => setSelectedReturn(r)}
                       className="hover:bg-blue-50/60 transition-colors border-b border-slate-100 cursor-pointer group"
-                      title="রিটার্ন চালান বিবরণী দেখতে ক্লিক করুন"
+                      title={t('salesReturns.rowClickTitle')}
                     >
                       <TableCell className="py-3 px-4">
                         <div className="font-bold text-slate-900 text-xs group-hover:text-blue-600 transition-colors">
@@ -1082,7 +1085,7 @@ export default function SalesReturnsPage() {
                         <div className="space-y-0.5">
                           {r.returnedItems.map((item, idx) => (
                             <div key={idx} className="text-xs font-bold text-rose-600">
-                              • {item.name} ({item.quantity} {item.unit})
+                              • {item.name} ({formatDigits(item.quantity)} {td(item.unit)})
                             </div>
                           ))}
                         </div>
@@ -1092,43 +1095,43 @@ export default function SalesReturnsPage() {
                           {r.newTakenItems && r.newTakenItems.length > 0 ? (
                             r.newTakenItems.map((item, idx) => (
                               <div key={idx} className="text-xs font-bold text-emerald-700">
-                                + {item.name} ({item.quantity} {item.unit})
+                                + {item.name} ({formatDigits(item.quantity)} {td(item.unit)})
                               </div>
                             ))
                           ) : (
-                            <span className="text-slate-400 text-xs">কোনো পণ্য নেননি</span>
+                            <span className="text-slate-400 text-xs">{t('salesReturns.noNewItemTaken')}</span>
                           )}
                         </div>
                       </TableCell>
                       <TableCell className="text-right font-black text-rose-600 text-sm py-3 px-4">
-                        ৳ {(r.totalReturnValue || r.netRefundValue || 0).toLocaleString()}
+                        ৳ {formatDigits((r.totalReturnValue || r.netRefundValue || 0).toLocaleString())}
                       </TableCell>
                       <TableCell className="text-right py-3 px-4">
                         <div className="text-xs">
                           {r.dueAdjusted > 0 && (
-                            <span className="block font-bold text-blue-700">বকেয়া কাটা: ৳ {r.dueAdjusted.toLocaleString()}</span>
+                            <span className="block font-bold text-blue-700">{t('salesReturns.dueAdjustedLabel')} ৳ {formatDigits(r.dueAdjusted.toLocaleString())}</span>
                           )}
                           {r.cashRefundPaid > 0 && (
                             <span className="block font-bold text-rose-600">
-                              ক্যাশ ফেরত: ৳ {r.cashRefundPaid.toLocaleString()}
+                              {t('salesReturns.cashRefundLabel')} ৳ {formatDigits(r.cashRefundPaid.toLocaleString())}
                               <span className="text-[10px] text-slate-500 font-normal ml-1">
-                                ({r.paymentMethod === 'bank' ? 'ব্যাংক' : r.paymentMethod === 'mobile_banking' ? 'মোবাইল' : 'নগদ'})
+                                ({r.paymentMethod === 'bank' ? t('salesReturns.methodBankShort') : r.paymentMethod === 'mobile_banking' ? t('salesReturns.methodMobileShort') : t('salesReturns.methodCashShort')})
                               </span>
                             </span>
                           )}
                           {r.dueAdjusted === 0 && r.cashRefundPaid === 0 && (
-                            <span className="font-bold text-emerald-600">সমপরিমাণ অ্যাডজাস্ট</span>
+                            <span className="font-bold text-emerald-600">{t('salesReturns.evenAdjustmentLabel')}</span>
                           )}
                         </div>
                       </TableCell>
                       <TableCell className="py-3 px-4 text-center">
                         {r.status === 'pending' || r.status === 'draft' || r.status === 'অপেক্ষমান' ? (
                           <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 inline-flex items-center gap-1">
-                            🟡 অপেক্ষমান
+                            {t('salesReturns.statusPendingOption')}
                           </span>
                         ) : (
                           <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
-                            🟢 অনুমোদিত
+                            {t('salesReturns.statusApprovedOption')}
                           </span>
                         )}
                       </TableCell>
@@ -1155,14 +1158,20 @@ export default function SalesReturnsPage() {
             {filteredReturns.length > 0 && (
               <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-4 font-bengali text-xs font-semibold">
                 <div className="text-slate-600 flex items-center gap-2">
-                  <span>
-                    মোট <strong className="text-slate-900 font-bold">{toBengaliDigits(filteredReturns.length)}</strong> টি ইনভয়েসের মধ্যে <strong className="text-slate-900 font-bold">{toBengaliDigits(startIndex + 1)}</strong> - <strong className="text-slate-900 font-bold">{toBengaliDigits(endIndex)}</strong> টি দেখানো হচ্ছে
-                  </span>
+                  {isBn ? (
+                    <span>
+                      {t('salesReturns.paginationShowingPrefix')} <strong className="text-slate-900 font-bold">{formatDigits(filteredReturns.length)}</strong> {t('salesReturns.paginationShowingMid')} <strong className="text-slate-900 font-bold">{formatDigits(startIndex + 1)}</strong> - <strong className="text-slate-900 font-bold">{formatDigits(endIndex)}</strong> {t('salesReturns.paginationShowingEnd')}
+                    </span>
+                  ) : (
+                    <span>
+                      {t('salesReturns.paginationShowingPrefix')} <strong className="text-slate-900 font-bold">{formatDigits(startIndex + 1)}</strong> - <strong className="text-slate-900 font-bold">{formatDigits(endIndex)}</strong> {t('salesReturns.paginationShowingMid')} <strong className="text-slate-900 font-bold">{formatDigits(filteredReturns.length)}</strong> {t('salesReturns.paginationShowingEnd')}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-1.5 text-slate-500">
-                    <span>প্রতি পেজে:</span>
+                    <span>{t('salesReturns.perPageLabel')}</span>
                     <select
                       value={pageSize}
                       onChange={(e) => {
@@ -1171,10 +1180,10 @@ export default function SalesReturnsPage() {
                       }}
                       className="h-8 rounded-md bg-white border border-slate-200 px-2 font-bold text-xs text-slate-800 outline-none cursor-pointer"
                     >
-                      <option value={10}>১০ টি</option>
-                      <option value={20}>২০ টি</option>
-                      <option value={50}>৫০ টি</option>
-                      <option value={100}>১০০ টি</option>
+                      <option value={10}>{t('salesReturns.perPageOption', { count: formatDigits(10) })}</option>
+                      <option value={20}>{t('salesReturns.perPageOption', { count: formatDigits(20) })}</option>
+                      <option value={50}>{t('salesReturns.perPageOption', { count: formatDigits(50) })}</option>
+                      <option value={100}>{t('salesReturns.perPageOption', { count: formatDigits(100) })}</option>
                     </select>
                   </div>
 
@@ -1186,7 +1195,7 @@ export default function SalesReturnsPage() {
                       onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                       className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40"
                     >
-                      <ChevronLeft className="w-4 h-4 mr-0.5" /> আগের পেজ
+                      <ChevronLeft className="w-4 h-4 mr-0.5" /> {t('salesReturns.prevPage')}
                     </Button>
 
                     <div className="flex items-center gap-1">
@@ -1207,7 +1216,7 @@ export default function SalesReturnsPage() {
                                     : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                                 )}
                               >
-                                {toBengaliDigits(page)}
+                                {formatDigits(page)}
                               </button>
                             </div>
                           );
@@ -1221,7 +1230,7 @@ export default function SalesReturnsPage() {
                       onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                       className="h-8 px-2.5 rounded-md text-xs font-bold bg-white text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40"
                     >
-                      পরের পেজ <ChevronRight className="w-4 h-4 ml-0.5" />
+                      {t('salesReturns.nextPage')} <ChevronRight className="w-4 h-4 ml-0.5" />
                     </Button>
                   </div>
                 </div>
@@ -1243,16 +1252,16 @@ export default function SalesReturnsPage() {
                   size="icon" 
                   onClick={() => setIsOpen(false)}
                   className="w-9 h-9 rounded-md bg-blue-100 hover:bg-blue-200 text-blue-700 font-bold shadow-xs flex-shrink-0 transition-colors cursor-pointer"
-                  title="তালিকায় ফিরে যান"
+                  title={t('salesReturns.backToListTitle')}
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </Button>
                 <div>
                   <span className="text-[10px] font-black tracking-widest text-blue-600 uppercase block">
-                    SALES RETURN & RESTOCK (বিক্রয় ফেরত)
+                    {t('salesReturns.formEyebrow')}
                   </span>
                   <h1 className="text-lg font-black text-slate-900 tracking-tight leading-none">
-                    {editingReturn ? 'বিক্রয় রিটার্ন এডিট করুন' : 'নতুন বিক্রয় রিটার্ন ও বকেয়া এডজাস্টমেন্ট'}
+                    {editingReturn ? t('salesReturns.editFormTitle') : t('salesReturns.newFormTitle')}
                   </h1>
                 </div>
               </div>
@@ -1262,7 +1271,7 @@ export default function SalesReturnsPage() {
                 size="icon" 
                 onClick={() => setIsOpen(false)}
                 className="h-9 w-9 rounded-md hover:bg-rose-50 hover:text-rose-600 text-slate-500 transition-colors cursor-pointer"
-                title="বন্ধ করুন"
+                title={t('salesReturns.closeTitle')}
               >
                 <X className="w-5 h-5" />
               </Button>
@@ -1280,31 +1289,31 @@ export default function SalesReturnsPage() {
                     <CardContent className="p-5 space-y-4">
                       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                         <Label className="text-xs uppercase tracking-wider font-black text-slate-900 flex items-center gap-2">
-                          <User className="w-4 h-4 text-blue-600" /> ১. কাস্টমার নির্বাচন করুন (Customer)
+                          <User className="w-4 h-4 text-blue-600" /> {t('salesReturns.step1Title')}
                         </Label>
                         {selectedCust && (
                           <span className="text-xs font-bold bg-amber-50 text-amber-700 px-3 py-1 rounded-md border border-amber-200">
-                            বর্তমান মোট বকেয়া: ৳ {(selectedCust.totalDue || 0).toLocaleString()}
+                            {t('salesReturns.currentTotalDueBadge', { amount: formatDigits((selectedCust.totalDue || 0).toLocaleString()) })}
                           </span>
                         )}
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
-                          <Label className="text-xs font-bold text-slate-600">কাস্টমার নির্বাচন করুন <span className="text-rose-500">*</span></Label>
+                          <Label className="text-xs font-bold text-slate-600">{t('salesReturns.selectCustomerLabel')} <span className="text-rose-500">*</span></Label>
                           <CustomerSearchSelect
                             customers={customers}
                             selectedCustomer={customers.find(c => c.id === selectedCustomerId) || null}
                             onSelectCustomer={(cust) => setSelectedCustomerId(cust ? cust.id : '')}
-                            placeholder="কাস্টমার নির্বাচন করতে খুঁজুন..."
+                            placeholder={t('salesReturns.selectCustomerPlaceholder')}
                           />
                         </div>
 
                         <div className="space-y-1.5">
-                          <Label className="text-xs font-bold text-slate-600">রিটার্ন তারিখ</Label>
+                          <Label className="text-xs font-bold text-slate-600">{t('salesReturns.returnDateLabel')}</Label>
                           <Input
                             disabled
-                            value={format(new Date(), 'dd MMMM yyyy, hh:mm a', { locale: bn })}
+                            value={format(new Date(), 'dd MMMM yyyy, hh:mm a', { locale: isBn ? bn : enUS })}
                             className="rounded-md h-10 bg-slate-100 border-slate-200 text-xs font-bold text-slate-600 cursor-not-allowed"
                           />
                         </div>
@@ -1317,12 +1326,12 @@ export default function SalesReturnsPage() {
                     <CardContent className="p-5 space-y-4">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <Label className="text-xs uppercase tracking-wider font-black text-rose-700 flex items-center gap-2">
-                          <RotateCcw className="w-4 h-4 text-rose-600" /> ২. বিক্রয় চালান থেকে ফেরতকৃত পণ্য (Returned Products)
+                          <RotateCcw className="w-4 h-4 text-rose-600" /> {t('salesReturns.step2Title')}
                         </Label>
 
                         {/* CONDITION PICKER */}
                         <div className="flex items-center gap-2 text-xs">
-                          <span className="font-bold text-slate-700">ডিফল্ট কন্ডিশন:</span>
+                          <span className="font-bold text-slate-700">{t('salesReturns.defaultConditionLabel')}</span>
                           <button
                             type="button"
                             onClick={() => setItemCondition('good')}
@@ -1334,7 +1343,7 @@ export default function SalesReturnsPage() {
                             )}
                           >
                             <Check className="w-3.5 h-3.5" />
-                            <span>🟢 ভালো (স্টকে ইন)</span>
+                            <span>{t('salesReturns.conditionGood')}</span>
                           </button>
 
                           <button
@@ -1348,7 +1357,7 @@ export default function SalesReturnsPage() {
                             )}
                           >
                             <ShieldAlert className="w-3.5 h-3.5" />
-                            <span>🔴 ড্যামেজ (নষ্ট)</span>
+                            <span>{t('salesReturns.conditionDamaged')}</span>
                           </button>
                         </div>
                       </div>
@@ -1358,29 +1367,29 @@ export default function SalesReturnsPage() {
                         {!selectedCustomerId ? (
                           <div className="text-center py-8 text-slate-500 text-xs font-bold space-y-1">
                             <AlertCircle className="w-6 h-6 text-amber-500 mx-auto mb-1" />
-                            <p className="text-slate-800">পণ্য ফেরত নিতে প্রথমে উপরে কাস্টমার নির্বাচন করুন।</p>
-                            <p className="text-[11px] text-slate-400 font-normal">কাস্টমার সিলেক্ট করলেই তার বিক্রয় মেমোগুলো এবং পণ্য এখানে চলে আসবে।</p>
+                            <p className="text-slate-800">{t('salesReturns.selectCustomerFirstTitle')}</p>
+                            <p className="text-[11px] text-slate-400 font-normal">{t('salesReturns.selectCustomerFirstHint')}</p>
                           </div>
                         ) : loadingInvoices ? (
                           <div className="text-center py-8 text-slate-500 text-xs font-bold flex items-center justify-center gap-2">
                             <RefreshCw className="w-5 h-5 animate-spin text-blue-600" />
-                            কাস্টমারের পূর্বের মেমোগুলো লোড হচ্ছে...
+                            {t('salesReturns.loadingCustomerMemos')}
                           </div>
                         ) : customerInvoices.length === 0 ? (
                           <div className="text-center py-6 space-y-2">
                             <AlertCircle className="w-6 h-6 text-amber-500 mx-auto mb-1" />
-                            <p className="text-xs text-slate-700 font-bold">এই কাস্টমারের কোনো পূর্বের বিক্রয় চালান পাওয়া যায়নি।</p>
-                            <p className="text-[11px] text-slate-400">রিটার্ন করতে হলে কাস্টমারের ন্যূনতম একটি বিক্রয় মেমো থাকতে হবে।</p>
+                            <p className="text-xs text-slate-700 font-bold">{t('salesReturns.noCustomerInvoicesTitle')}</p>
+                            <p className="text-[11px] text-slate-400">{t('salesReturns.noCustomerInvoicesHint')}</p>
                           </div>
                         ) : (
                           <div className="space-y-4">
                             {/* Invoice Selector */}
                             <div className="space-y-1.5">
                               <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                                <span>বিক্রয় মেমো নির্বাচন করুন (মেমো সিলেক্ট করলেই সব আইটেম নিচে চলে আসবে):</span>
+                                <span>{t('salesReturns.selectInvoiceLabel')}</span>
                                 {activeInvoice && (
                                   <span className="text-blue-600 font-bold text-[11px]">
-                                    মোট {toBengaliDigits(activeInvoice.items?.length || 0)}টি আইটেম
+                                    {t('salesReturns.totalItemsCount', { count: formatDigits(activeInvoice.items?.length || 0) })}
                                   </span>
                                 )}
                               </Label>
@@ -1396,7 +1405,7 @@ export default function SalesReturnsPage() {
                                 }}
                               >
                                 <SelectTrigger className="h-11 bg-white border-slate-300 font-bold text-xs rounded-lg shadow-2xs">
-                                  <SelectValue placeholder="মেমো নির্বাচন করুন..." />
+                                  <SelectValue placeholder={t('salesReturns.selectInvoicePlaceholder')} />
                                 </SelectTrigger>
                                 <SelectContent className="font-bengali text-xs max-h-64">
                                   {customerInvoices.map((inv) => {
@@ -1408,15 +1417,15 @@ export default function SalesReturnsPage() {
                                           <span className="text-slate-400">|</span>
                                           <span className="text-slate-600">{formatDate(inv.created_at)}</span>
                                           <span className="text-slate-400">|</span>
-                                          <span className="font-bold text-emerald-700">৳{(inv.total_amount || 0).toLocaleString()}</span>
+                                          <span className="font-bold text-emerald-700">৳{formatDigits((inv.total_amount || 0).toLocaleString())}</span>
                                           <span className="text-slate-400">|</span>
                                           {status.isFullyReturned ? (
                                             <span className="text-rose-600 font-bold text-[10px] bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
-                                              সম্পূর্ণ ফেরত সম্পন্ন
+                                              {t('salesReturns.fullyReturnedBadge')}
                                             </span>
                                           ) : (
                                             <span className="text-emerald-700 font-bold text-[10px] bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
-                                              ফেরতযোগ্য: {toBengaliDigits(status.returnableCount)}টি
+                                              {t('salesReturns.returnableCountBadge', { count: formatDigits(status.returnableCount) })}
                                             </span>
                                           )}
                                         </div>
@@ -1437,11 +1446,11 @@ export default function SalesReturnsPage() {
                                     </div>
                                     <div>
                                       <div className="flex items-center gap-2">
-                                        <span className="font-black text-slate-900 text-xs">মেমো #{activeInvoice.invoice_no || activeInvoice.id}</span>
+                                        <span className="font-black text-slate-900 text-xs">{t('salesReturns.memoPrefix', { invoiceNo: activeInvoice.invoice_no || activeInvoice.id })}</span>
                                         <span className="text-[11px] text-slate-500 font-medium">({formatDate(activeInvoice.created_at)})</span>
                                       </div>
                                       <div className="text-[11px] text-slate-600 font-bold mt-0.5">
-                                        মোট বিক্রয়: <span className="text-emerald-700">৳{(activeInvoice.total_amount || 0).toLocaleString()}</span>
+                                        {t('salesReturns.totalSaleLabel')} <span className="text-emerald-700">৳{formatDigits((activeInvoice.total_amount || 0).toLocaleString())}</span>
                                       </div>
                                     </div>
                                   </div>
@@ -1455,7 +1464,7 @@ export default function SalesReturnsPage() {
                                       className="text-xs font-bold text-blue-700 border-blue-200 bg-blue-50/50 hover:bg-blue-100 rounded-lg h-8 px-3 cursor-pointer"
                                     >
                                       <RefreshCw className="w-3.5 h-3.5 mr-1" />
-                                      চালানের পণ্য আবার আনুন
+                                      {t('salesReturns.reloadInvoiceItemsBtn')}
                                     </Button>
                                     {returnCart.length > 0 && (
                                       <Button
@@ -1466,7 +1475,7 @@ export default function SalesReturnsPage() {
                                         className="text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg h-8 px-2.5 cursor-pointer"
                                       >
                                         <Trash2 className="w-3.5 h-3.5 mr-1" />
-                                        তালিকা খালি করুন
+                                        {t('salesReturns.clearListBtn')}
                                       </Button>
                                     )}
                                   </div>
@@ -1475,7 +1484,7 @@ export default function SalesReturnsPage() {
                                 {getInvoiceReturnableStatus(activeInvoice).isFullyReturned && (
                                   <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-xs font-bold flex items-center gap-2">
                                     <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                                    <span>এই মেমোর সকল পণ্য ইতিপূর্বে সম্পূর্ণ ফেরত নেওয়া সম্পন্ন হয়েছে। নতুন কোনো পণ্য আর ফেরত নেওয়া যাবে না।</span>
+                                    <span>{t('salesReturns.fullyReturnedWarning')}</span>
                                   </div>
                                 )}
                               </div>
@@ -1490,11 +1499,11 @@ export default function SalesReturnsPage() {
                           <div className="flex items-center gap-2">
                             <span className="font-black text-slate-900 text-xs flex items-center gap-1.5">
                               <RotateCcw className="w-4 h-4 text-rose-600" />
-                              ফেরত তালিকাভুক্ত পণ্যসমূহ ({toBengaliDigits(returnCart.length)}টি):
+                              {t('salesReturns.returnCartHeading', { count: formatDigits(returnCart.length) })}
                             </span>
                           </div>
                           <span className="text-[11px] text-slate-500 font-bold">
-                            (যে পণ্যটি ফেরত নিচ্ছে না, ডানে লাল 🗑️ বাটনে ক্লিক করে বাদ দিন)
+                            {t('salesReturns.returnCartRemoveHint')}
                           </span>
                         </div>
 
@@ -1502,12 +1511,12 @@ export default function SalesReturnsPage() {
                           <TableHeader className="bg-slate-50/50 text-slate-700 text-xs">
                             <TableRow>
                               <TableHead className="font-bold w-10 text-center">#</TableHead>
-                              <TableHead className="font-bold">ফেরত পণ্যের নাম</TableHead>
-                              <TableHead className="font-bold w-32">কন্ডিশন</TableHead>
-                              <TableHead className="font-bold w-48 text-center">ফেরত পরিমাণ</TableHead>
-                              <TableHead className="font-bold w-32 text-right">একক দর (৳)</TableHead>
-                              <TableHead className="font-bold w-32 text-right">মোট মূল্য (৳)</TableHead>
-                              <TableHead className="w-12 text-center">অ্যাকশন</TableHead>
+                              <TableHead className="font-bold">{t('salesReturns.cartColProductName')}</TableHead>
+                              <TableHead className="font-bold w-32">{t('salesReturns.cartColCondition')}</TableHead>
+                              <TableHead className="font-bold w-48 text-center">{t('salesReturns.cartColReturnQty')}</TableHead>
+                              <TableHead className="font-bold w-32 text-right">{t('salesReturns.cartColUnitPrice')}</TableHead>
+                              <TableHead className="font-bold w-32 text-right">{t('salesReturns.cartColTotalPrice')}</TableHead>
+                              <TableHead className="w-12 text-center">{t('salesReturns.cartColAction')}</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody className="text-xs font-bold">
@@ -1516,21 +1525,21 @@ export default function SalesReturnsPage() {
                                 <TableCell colSpan={7} className="text-center py-8 text-slate-400 font-normal">
                                   <div className="space-y-1">
                                     <Package className="w-6 h-6 mx-auto text-slate-300 mb-1" />
-                                    <p className="font-bold text-slate-500">কোনো ফেরত পণ্য তালিকায় নেই।</p>
-                                    <p className="text-[11px] text-slate-400">মেমো নির্বাচন করুন (ইতিপূর্বে সব ফেরত হয়ে থাকলে তালিকা খালি থাকবে)।</p>
+                                    <p className="font-bold text-slate-500">{t('salesReturns.emptyReturnCartTitle')}</p>
+                                    <p className="text-[11px] text-slate-400">{t('salesReturns.emptyReturnCartHint')}</p>
                                   </div>
                                 </TableCell>
                               </TableRow>
                             ) : (
                               returnCart.map((item, idx) => (
                                 <TableRow key={idx} className="hover:bg-slate-50/80 transition-colors border-b border-slate-100">
-                                  <TableCell className="text-center font-semibold text-slate-500">{toBengaliDigits(idx + 1)}</TableCell>
+                                  <TableCell className="text-center font-semibold text-slate-500">{formatDigits(idx + 1)}</TableCell>
                                   
                                   <TableCell className="py-2.5">
                                     <div className="font-black text-slate-900 text-xs">{item.name}</div>
                                     {item.invoiceNo && (
                                       <span className="inline-block mt-0.5 text-[10px] text-blue-600 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded font-mono font-bold">
-                                        মেমো: #{item.invoiceNo}
+                                        {t('salesReturns.memoTagPrefix', { invoiceNo: item.invoiceNo })}
                                       </span>
                                     )}
                                   </TableCell>
@@ -1550,8 +1559,8 @@ export default function SalesReturnsPage() {
                                           : "bg-emerald-50 text-emerald-700 border-emerald-200 font-black"
                                       )}
                                     >
-                                      <option value="good">🟢 ভালো (স্টকে ইন)</option>
-                                      <option value="damaged">🔴 ড্যামেজ (নষ্ট)</option>
+                                      <option value="good">{t('salesReturns.conditionGood')}</option>
+                                      <option value="damaged">{t('salesReturns.conditionDamaged')}</option>
                                     </select>
                                   </TableCell>
 
@@ -1581,7 +1590,7 @@ export default function SalesReturnsPage() {
                                             const entered = parseFloat(e.target.value);
                                             const max = item.maxQuantity || Infinity;
                                             if (!isNaN(entered) && entered > max) {
-                                              toast.warning(`⚠️ এই চালানে বিক্রিত পরিমাণ ${max} ${item.unit}, এর বেশি ফেরত নেওয়া সম্ভব নয়!`);
+                                              toast.warning(t('salesReturns.toastMaxReturnQty', { max: formatDigits(max), unit: td(item.unit) }));
                                             }
                                             const val = Math.min(Math.max(0.01, isNaN(entered) ? 0.01 : entered), max);
                                             const updated = [...returnCart];
@@ -1600,7 +1609,7 @@ export default function SalesReturnsPage() {
                                               updated[idx].quantity += 1;
                                               setReturnCart(updated);
                                             } else {
-                                              toast.warning(`⚠️ এই চালানে বিক্রিত পরিমাণ ${max} ${item.unit}, এর বেশি ফেরত নেওয়া সম্ভব নয়!`);
+                                              toast.warning(t('salesReturns.toastMaxReturnQty', { max: formatDigits(max), unit: td(item.unit) }));
                                             }
                                           }}
                                           className={cn(
@@ -1612,17 +1621,17 @@ export default function SalesReturnsPage() {
                                         >
                                           +
                                         </button>
-                                        <span className="text-[11px] text-slate-500 font-bold shrink-0 ml-1">{item.unit}</span>
+                                        <span className="text-[11px] text-slate-500 font-bold shrink-0 ml-1">{td(item.unit)}</span>
                                       </div>
                                       <div className="text-[10px] text-slate-500 font-bold text-center leading-tight">
                                         {item.soldQuantity !== undefined ? (
                                           <span>
-                                            বিক্রি: {toBengaliDigits(item.soldQuantity)}
-                                            {item.alreadyReturnedQty ? ` (পূর্বে ফেরত: ${toBengaliDigits(item.alreadyReturnedQty)})` : ''}
-                                            {' | '}অবশিষ্ট: <strong className="text-blue-700 font-black">{toBengaliDigits(item.maxQuantity || item.quantity)} {item.unit}</strong>
+                                            {t('salesReturns.soldQtyLabel', { qty: formatDigits(item.soldQuantity) })}
+                                            {item.alreadyReturnedQty ? t('salesReturns.prevReturnedSuffix', { qty: formatDigits(item.alreadyReturnedQty) }) : ''}
+                                            {' | '}{t('salesReturns.remainingQtyLabel')} <strong className="text-blue-700 font-black">{formatDigits(item.maxQuantity || item.quantity)} {td(item.unit)}</strong>
                                           </span>
                                         ) : item.maxQuantity !== undefined ? (
-                                          <span>সর্বোচ্চ: {toBengaliDigits(item.maxQuantity)} {item.unit}</span>
+                                          <span>{t('salesReturns.maxQtyLabel', { qty: formatDigits(item.maxQuantity), unit: td(item.unit) })}</span>
                                         ) : null}
                                       </div>
                                     </div>
@@ -1645,7 +1654,7 @@ export default function SalesReturnsPage() {
                                   </TableCell>
 
                                   <TableCell className="py-2.5 text-right text-rose-600 font-black text-xs">
-                                    ৳ {toBengaliDigits((item.quantity * item.price).toLocaleString('en-IN'))}
+                                    ৳ {formatDigits((item.quantity * item.price).toLocaleString('en-IN'))}
                                   </TableCell>
 
                                   <TableCell className="py-2.5 text-center">
@@ -1653,11 +1662,11 @@ export default function SalesReturnsPage() {
                                       type="button" 
                                       size="icon"
                                       variant="ghost"
-                                      title="এই পণ্যটি ফেরত তালিকা থেকে বাদ দিন"
+                                      title={t('salesReturns.removeItemTitle')}
                                       onClick={() => {
                                         const updated = returnCart.filter((_, i) => i !== idx);
                                         setReturnCart(updated);
-                                        toast.info(`"${item.name}" ফেরত তালিকা থেকে বাদ দেওয়া হয়েছে`);
+                                        toast.info(t('salesReturns.toastRemovedFromReturn', { name: item.name }));
                                       }} 
                                       className="h-7 w-7 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
                                     >
@@ -1678,10 +1687,10 @@ export default function SalesReturnsPage() {
                     <CardContent className="p-5 space-y-4">
                       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                         <Label className="text-xs uppercase tracking-wider font-black text-emerald-700 flex items-center gap-2">
-                          <ShoppingCart className="w-4 h-4 text-emerald-600" /> ৩. এক্সচেঞ্জে নতুন নেওয়া পণ্য (অপশনাল)
+                          <ShoppingCart className="w-4 h-4 text-emerald-600" /> {t('salesReturns.step3Title')}
                         </Label>
                         <span className="text-[11px] text-slate-400 font-semibold">
-                          ফেরতের বদলে অন্য পণ্য নিলে যোগ করুন
+                          {t('salesReturns.step3Hint')}
                         </span>
                       </div>
 
@@ -1691,10 +1700,10 @@ export default function SalesReturnsPage() {
                           {/* 1. Single Input Field (Dropdown + Search) */}
                           <div className="md:col-span-5 space-y-1.5">
                             <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                              <span>পণ্য নির্বাচন করুন <span className="text-rose-500">*</span></span>
+                              <span>{t('salesReturns.selectProductLabel')} <span className="text-rose-500">*</span></span>
                               {selectedExchangeProduct && (
                                 <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                  মজুদ স্টক: {toBengaliDigits(selectedExchangeProduct.stock ?? 0)} {selectedExchangeProduct.unit || 'পিস'}
+                                  {t('salesReturns.stockBadge', { stock: formatDigits(selectedExchangeProduct.stock ?? 0), unit: td(selectedExchangeProduct.unit || 'পিস') })}
                                 </span>
                               )}
                             </Label>
@@ -1711,7 +1720,7 @@ export default function SalesReturnsPage() {
                                   setNewPrice(0);
                                 }
                               }}
-                              placeholder="পণ্য সার্চ করুন বা ড্রপডাউনে ক্লিক করুন..."
+                              placeholder={t('salesReturns.searchProductPlaceholder')}
                               onlyInStock={false}
                             />
                           </div>
@@ -1719,8 +1728,8 @@ export default function SalesReturnsPage() {
                           {/* 2. Quantity Input */}
                           <div className="md:col-span-2 space-y-1.5">
                             <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                              <span>পরিমাণ <span className="text-rose-500">*</span></span>
-                              <span className="text-[10px] text-slate-500 font-bold">({selectedExchangeProduct?.unit || 'পিস'})</span>
+                              <span>{t('salesReturns.qtyLabel')} <span className="text-rose-500">*</span></span>
+                              <span className="text-[10px] text-slate-500 font-bold">({td(selectedExchangeProduct?.unit || 'পিস')})</span>
                             </Label>
                             <Input
                               type="number"
@@ -1734,14 +1743,14 @@ export default function SalesReturnsPage() {
                                   handleAddNewItem();
                                 }
                               }}
-                              placeholder="১"
+                              placeholder={t('salesReturns.qtyPlaceholder')}
                               className="h-10 bg-white border-slate-300 font-bold text-center text-sm"
                             />
                           </div>
 
                           {/* 3. Sell Rate Input */}
                           <div className="md:col-span-2 space-y-1.5">
-                            <Label className="text-xs font-bold text-slate-700">দর (৳)</Label>
+                            <Label className="text-xs font-bold text-slate-700">{t('salesReturns.rateLabel')}</Label>
                             <Input
                               type="number"
                               min="0"
@@ -1754,16 +1763,16 @@ export default function SalesReturnsPage() {
                                   handleAddNewItem();
                                 }
                               }}
-                              placeholder="০.০০"
+                              placeholder={t('salesReturns.ratePlaceholder')}
                               className="h-10 bg-white border-slate-300 font-bold text-center text-sm"
                             />
                           </div>
 
                           {/* 4. Subtotal Preview */}
                           <div className="md:col-span-1 space-y-1.5">
-                            <Label className="text-xs font-bold text-slate-500">মোট (৳)</Label>
+                            <Label className="text-xs font-bold text-slate-500">{t('salesReturns.totalLabel')}</Label>
                             <div className="h-10 bg-slate-100 border border-slate-200 rounded-md flex items-center justify-center font-black text-slate-800 text-xs px-1 overflow-hidden">
-                              ৳{toBengaliDigits(Math.round((newQty * newPrice) * 100) / 100 || 0)}
+                              ৳{formatDigits(Math.round((newQty * newPrice) * 100) / 100 || 0)}
                             </div>
                           </div>
 
@@ -1775,7 +1784,7 @@ export default function SalesReturnsPage() {
                               disabled={!selectedExchangeProduct && !newProdId}
                               className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-md shadow-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-40"
                             >
-                              <Plus className="w-4 h-4" /> কার্টে যোগ করুন
+                              <Plus className="w-4 h-4" /> {t('salesReturns.addToCartBtn')}
                             </Button>
                           </div>
                         </div>
@@ -1787,10 +1796,10 @@ export default function SalesReturnsPage() {
                           <TableHeader className="bg-emerald-50/50 text-slate-700 text-xs">
                             <TableRow>
                               <TableHead className="font-bold">#</TableHead>
-                              <TableHead className="font-bold">পণ্যের নাম</TableHead>
-                              <TableHead className="text-center font-bold">পরিমাণ</TableHead>
-                              <TableHead className="text-right font-bold">একক দর</TableHead>
-                              <TableHead className="text-right font-bold">মোট মূল্য</TableHead>
+                              <TableHead className="font-bold">{t('salesReturns.newColProductName')}</TableHead>
+                              <TableHead className="text-center font-bold">{t('salesReturns.newColQty')}</TableHead>
+                              <TableHead className="text-right font-bold">{t('salesReturns.newColUnitPrice')}</TableHead>
+                              <TableHead className="text-right font-bold">{t('salesReturns.newColTotalPrice')}</TableHead>
                               <TableHead className="w-12"></TableHead>
                             </TableRow>
                           </TableHeader>
@@ -1798,13 +1807,13 @@ export default function SalesReturnsPage() {
                             {newTakenCart.length === 0 ? (
                               <TableRow>
                                 <TableCell colSpan={6} className="text-center py-6 text-slate-400 font-normal">
-                                  কোনো নতুন পণ্য নিচ্ছেন না (শুধু ফেরত)।
+                                  {t('salesReturns.noNewProductsMsg')}
                                 </TableCell>
                               </TableRow>
                             ) : (
                               newTakenCart.map((item, idx) => (
                                 <TableRow key={idx} className="hover:bg-slate-50">
-                                  <TableCell className="text-center font-semibold text-slate-500">{toBengaliDigits(idx + 1)}</TableCell>
+                                  <TableCell className="text-center font-semibold text-slate-500">{formatDigits(idx + 1)}</TableCell>
                                   <TableCell className="font-black text-slate-900">{item.name}</TableCell>
                                   <TableCell className="text-center">
                                     <div className="flex flex-col items-center justify-center gap-0.5">
@@ -1832,7 +1841,7 @@ export default function SalesReturnsPage() {
                                             const entered = parseFloat(e.target.value);
                                             const max = item.maxQuantity || Infinity;
                                             if (!isNaN(entered) && entered > max) {
-                                              toast.warning(`⚠️ স্টকে মাত্র ${max} ${item.unit} রয়েছে!`);
+                                              toast.warning(t('salesReturns.toastStockLimitWarning', { max: formatDigits(max), unit: td(item.unit) }));
                                             }
                                             const val = Math.min(Math.max(0.01, isNaN(entered) ? 0.01 : entered), max);
                                             const updated = [...newTakenCart];
@@ -1851,7 +1860,7 @@ export default function SalesReturnsPage() {
                                               updated[idx].quantity += 1;
                                               setNewTakenCart(updated);
                                             } else {
-                                              toast.warning(`⚠️ স্টকে মাত্র ${max} ${item.unit} রয়েছে!`);
+                                              toast.warning(t('salesReturns.toastStockLimitWarning', { max: formatDigits(max), unit: td(item.unit) }));
                                             }
                                           }}
                                           className={cn(
@@ -1863,18 +1872,18 @@ export default function SalesReturnsPage() {
                                         >
                                           +
                                         </button>
-                                        <span className="text-[11px] text-slate-500 font-bold ml-1">{item.unit}</span>
+                                        <span className="text-[11px] text-slate-500 font-bold ml-1">{td(item.unit)}</span>
                                       </div>
                                       {item.maxQuantity !== undefined && (
                                         <span className="text-[10px] text-slate-400 font-bold">
-                                          (মজুদ: {toBengaliDigits(item.maxQuantity)} {item.unit})
+                                          {t('salesReturns.stockInParen', { stock: formatDigits(item.maxQuantity), unit: td(item.unit) })}
                                         </span>
                                       )}
                                     </div>
                                   </TableCell>
-                                  <TableCell className="text-right">৳ {item.price.toLocaleString()}</TableCell>
+                                  <TableCell className="text-right">৳ {formatDigits(item.price.toLocaleString())}</TableCell>
                                   <TableCell className="text-right text-emerald-600 font-black">
-                                    ৳ {(item.quantity * item.price).toLocaleString()}
+                                    ৳ {formatDigits((item.quantity * item.price).toLocaleString())}
                                   </TableCell>
                                   <TableCell>
                                     <button 
@@ -1898,8 +1907,8 @@ export default function SalesReturnsPage() {
                   <Card className="bg-white border-slate-200/80 rounded-md shadow-xs">
                     <CardContent className="p-5 space-y-3">
                       <div className="flex items-center justify-between">
-                        <Label className="text-xs font-bold text-slate-700">ফেরতের কারণ ও বিবরণ (Reason)</Label>
-                        <span className="text-[11px] text-slate-400 font-semibold">ক্লিক করে কুইক সিলেক্ট করুন:</span>
+                        <Label className="text-xs font-bold text-slate-700">{t('salesReturns.reasonTitle')}</Label>
+                        <span className="text-[11px] text-slate-400 font-semibold">{t('salesReturns.quickSelectHint')}</span>
                       </div>
 
                       <div className="flex flex-wrap gap-1.5">
@@ -1923,7 +1932,7 @@ export default function SalesReturnsPage() {
                       <Input
                         value={reason}
                         onChange={e => setReason(e.target.value)}
-                        placeholder="মালামাল ডেমেজ / কাস্টমারের অপছন্দ / সাইজ সমস্যা / অন্যান্য কারণ..."
+                        placeholder={t('salesReturns.reasonPlaceholder')}
                         className="bg-white border-slate-200 text-xs font-bold rounded-md h-10 mt-2"
                       />
                     </CardContent>
@@ -1937,29 +1946,29 @@ export default function SalesReturnsPage() {
                   <Card className="bg-white border-slate-200/80 rounded-md shadow-xs">
                     <CardContent className="p-5 space-y-4">
                       <Label className="text-xs uppercase tracking-wider font-black text-slate-900 border-b border-slate-100 pb-3 block">
-                        📊 হিসাব ও এডজাস্টমেন্ট সামারি
+                        {t('salesReturns.summaryCardTitle')}
                       </Label>
 
                       <div className="space-y-3 text-xs">
                         <div className="flex justify-between py-1 border-b border-slate-100">
-                          <span className="text-slate-500 font-semibold">কাস্টমারের বর্তমান বকেয়া</span>
-                          <span className="font-black text-slate-900">৳ {currentDue.toLocaleString()}</span>
+                          <span className="text-slate-500 font-semibold">{t('salesReturns.summaryCurrentDue')}</span>
+                          <span className="font-black text-slate-900">৳ {formatDigits(currentDue.toLocaleString())}</span>
                         </div>
 
                         <div className="flex justify-between py-1 border-b border-slate-100">
-                          <span className="text-slate-500 font-semibold">মোট ফেরত পণ্যের মূল্য</span>
-                          <span className="font-black text-rose-600">৳ {totalReturnedValue.toLocaleString()}</span>
+                          <span className="text-slate-500 font-semibold">{t('salesReturns.summaryTotalReturned')}</span>
+                          <span className="font-black text-rose-600">৳ {formatDigits(totalReturnedValue.toLocaleString())}</span>
                         </div>
 
                         <div className="flex justify-between py-1 border-b border-slate-100">
-                          <span className="text-slate-500 font-semibold">নতুন নেওয়া পণ্যের মূল্য</span>
-                          <span className="font-black text-emerald-600">৳ {totalNewTakenValue.toLocaleString()}</span>
+                          <span className="text-slate-500 font-semibold">{t('salesReturns.summaryTotalNewTaken')}</span>
+                          <span className="font-black text-emerald-600">৳ {formatDigits(totalNewTakenValue.toLocaleString())}</span>
                         </div>
 
                         <div className="flex justify-between py-2 border-b-2 border-slate-200 bg-slate-50 p-2 rounded-md">
-                          <span className="font-black text-slate-900">নিট ফেরত মূল্য (Net Balance)</span>
+                          <span className="font-black text-slate-900">{t('salesReturns.summaryNetRefund')}</span>
                           <span className={cn("font-black text-base", netRefundValue >= 0 ? "text-rose-600" : "text-emerald-600")}>
-                            ৳ {netRefundValue.toLocaleString()}
+                            ৳ {formatDigits(netRefundValue.toLocaleString())}
                           </span>
                         </div>
 
@@ -1967,17 +1976,17 @@ export default function SalesReturnsPage() {
                         {netRefundValue > 0 && selectedCust && (
                           <div className="p-3 bg-slate-50 border border-slate-200 rounded-md space-y-1.5 text-xs">
                             <div className="flex justify-between items-center text-slate-700">
-                              <span className="font-semibold">বর্তমান বকেয়া:</span>
-                              <span className="font-bold font-mono">৳ {currentDue.toLocaleString()}</span>
+                              <span className="font-semibold">{t('salesReturns.liveCurrentDue')}</span>
+                              <span className="font-bold font-mono">৳ {formatDigits(currentDue.toLocaleString())}</span>
                             </div>
                             <div className="flex justify-between items-center text-blue-700">
-                              <span className="font-bold">সমন্বয় হবে:</span>
-                              <span className="font-black font-mono">- ৳ {dueAdjusted.toLocaleString()}</span>
+                              <span className="font-bold">{t('salesReturns.liveWillAdjust')}</span>
+                              <span className="font-black font-mono">- ৳ {formatDigits(dueAdjusted.toLocaleString())}</span>
                             </div>
                             <div className="pt-1.5 border-t border-slate-200 flex justify-between items-center text-slate-900 font-black">
-                              <span>অবশিষ্ট বকেয়া:</span>
+                              <span>{t('salesReturns.liveRemainingDue')}</span>
                               <span className={cn("font-mono font-black", newCustomerDue > 0 ? "text-blue-700" : "text-emerald-700")}>
-                                ৳ {newCustomerDue.toLocaleString()}
+                                ৳ {formatDigits(newCustomerDue.toLocaleString())}
                               </span>
                             </div>
                           </div>
@@ -1991,11 +2000,11 @@ export default function SalesReturnsPage() {
                     <div className="bg-slate-900 text-white p-3.5 px-4 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Banknote className="w-4 h-4 text-emerald-400" />
-                        <span className="text-xs font-black tracking-wide">রিফান্ড ও পেমেন্ট এন্ট্রি (Payment Entry)</span>
+                        <span className="text-xs font-black tracking-wide">{t('salesReturns.paymentEntryTitle')}</span>
                       </div>
                       {netRefundValue > 0 && (
                         <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-mono font-bold px-2 py-0.5 rounded border border-emerald-500/30">
-                          রিফান্ড: ৳ {netRefundValue.toLocaleString()}
+                          {t('salesReturns.refundBadge', { amount: formatDigits(netRefundValue.toLocaleString()) })}
                         </span>
                       )}
                     </div>
@@ -2004,8 +2013,8 @@ export default function SalesReturnsPage() {
                       {netRefundValue <= 0 ? (
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-md text-slate-500 text-center font-medium">
                           {netRefundValue === 0 
-                            ? 'ফেরত ও নতুন নেওয়া পণ্যের মূল্য সমান, কোনো রিফান্ড বা বকেয়া সমন্বয় প্রয়োজন নেই।'
-                            : `গ্রাহক অতিরিক্ত মূল্যের পণ্য নিয়েছেন, গ্রাহকের বকেয়া বৃদ্ধি পাবে ৳ ${Math.abs(netRefundValue).toLocaleString()}`
+                            ? t('salesReturns.evenBalanceNotice')
+                            : t('salesReturns.extraTakenNotice', { amount: formatDigits(Math.abs(netRefundValue).toLocaleString()) })
                           }
                         </div>
                       ) : (
@@ -2013,7 +2022,7 @@ export default function SalesReturnsPage() {
                           {/* Settlement Mode Selection Pills */}
                           <div>
                             <Label className="text-[11px] font-bold text-slate-700 mb-1.5 block">
-                              নিষ্পত্তি পদ্ধতি নির্বাচন করুন:
+                              {t('salesReturns.settlementMethodLabel')}
                             </Label>
                             <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg border border-slate-200">
                               <button
@@ -2029,8 +2038,8 @@ export default function SalesReturnsPage() {
                                     : "text-slate-600 hover:text-slate-900"
                                 )}
                               >
-                                <span>📑 বকেয়া সমন্বয়</span>
-                                <span className="text-[9px] font-normal text-slate-400">Due Adjust</span>
+                                <span>{t('salesReturns.modeDueAdjust')}</span>
+                                <span className="text-[9px] font-normal text-slate-400">{t('salesReturns.modeDueAdjustSub')}</span>
                               </button>
 
                               <button
@@ -2046,8 +2055,8 @@ export default function SalesReturnsPage() {
                                     : "text-slate-600 hover:text-slate-900"
                                 )}
                               >
-                                <span>💵 নগদ ফেরত</span>
-                                <span className="text-[9px] font-normal text-slate-400">Full Cash</span>
+                                <span>{t('salesReturns.modeFullCash')}</span>
+                                <span className="text-[9px] font-normal text-slate-400">{t('salesReturns.modeFullCashSub')}</span>
                               </button>
 
                               <button
@@ -2062,8 +2071,8 @@ export default function SalesReturnsPage() {
                                     : "text-slate-600 hover:text-slate-900"
                                 )}
                               >
-                                <span>⚙️ কাস্টম স্প্লিট</span>
-                                <span className="text-[9px] font-normal text-slate-400">Custom</span>
+                                <span>{t('salesReturns.modeCustomSplit')}</span>
+                                <span className="text-[9px] font-normal text-slate-400">{t('salesReturns.modeCustomSplitSub')}</span>
                               </button>
                             </div>
                           </div>
@@ -2073,10 +2082,10 @@ export default function SalesReturnsPage() {
                             <div className="flex items-center justify-between">
                               <Label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
                                 <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                                ক্যাশ ফেরত পরিশোধের পরিমাণ (৳):
+                                {t('salesReturns.cashRefundInputLabel')}
                               </Label>
                               <span className="text-xs font-black font-mono text-emerald-700">
-                                ৳ {cashRefundPaid.toLocaleString()}
+                                ৳ {formatDigits(cashRefundPaid.toLocaleString())}
                               </span>
                             </div>
 
@@ -2093,7 +2102,7 @@ export default function SalesReturnsPage() {
                                   setSettlementMode('custom');
                                 }
                               }}
-                              placeholder="ফেরত দেওয়া টাকার পরিমাণ..."
+                              placeholder={t('salesReturns.cashRefundInputPlaceholder')}
                               className="bg-white border-slate-300 h-9 text-right font-mono font-black text-sm text-slate-900 rounded-md"
                             />
 
@@ -2107,7 +2116,7 @@ export default function SalesReturnsPage() {
                                 }}
                                 className="px-2 py-0.5 rounded bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-600 border border-slate-200 cursor-pointer"
                               >
-                                ৳ ০ (ক্যাশ নয়)
+                                {t('salesReturns.presetZeroCash')}
                               </button>
 
                               {netRefundValue > 0 && currentDue > 0 && netRefundValue > currentDue && (
@@ -2119,7 +2128,7 @@ export default function SalesReturnsPage() {
                                   }}
                                   className="px-2 py-0.5 rounded bg-white hover:bg-slate-100 text-[10px] font-bold text-blue-700 border border-blue-200 cursor-pointer"
                                 >
-                                  বকেয়া বাদে বাকি ৳ {(netRefundValue - currentDue).toLocaleString()}
+                                  {t('salesReturns.presetExcessCash', { amount: formatDigits((netRefundValue - currentDue).toLocaleString()) })}
                                 </button>
                               )}
 
@@ -2131,7 +2140,7 @@ export default function SalesReturnsPage() {
                                 }}
                                 className="px-2 py-0.5 rounded bg-white hover:bg-slate-100 text-[10px] font-bold text-emerald-700 border border-emerald-200 cursor-pointer ml-auto"
                               >
-                                সম্পূর্ণ ৳ {netRefundValue.toLocaleString()} ক্যাশ
+                                {t('salesReturns.presetFullCash', { amount: formatDigits(netRefundValue.toLocaleString()) })}
                               </button>
                             </div>
                           </div>
@@ -2141,13 +2150,13 @@ export default function SalesReturnsPage() {
                             <div className="space-y-3 p-3 bg-blue-50/60 border border-blue-200 rounded-lg">
                               <Label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
                                 <CreditCard className="w-3.5 h-3.5 text-blue-600" />
-                                ক্যাশ ফেরত পরিশোধের মাধ্যম (Payment Method):
+                                {t('salesReturns.paymentMethodSectionTitle')}
                               </Label>
 
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                                 {/* Payment Method Dropdown — same as invoice */}
                                 <div className="space-y-1">
-                                  <Label className="text-[11px] font-bold text-slate-600">পেমেন্ট মাধ্যম</Label>
+                                  <Label className="text-[11px] font-bold text-slate-600">{t('salesReturns.paymentMethodLabel')}</Label>
                                   <Select
                                     value={paymentMethod}
                                     onValueChange={(val: any) => {
@@ -2157,24 +2166,24 @@ export default function SalesReturnsPage() {
                                   >
                                     <SelectTrigger className="rounded-md h-10 bg-white border-slate-200 text-xs font-bold w-full">
                                       <SelectValue>
-                                        {paymentMethod === 'cash' ? '💵 নগদ (Cash)' :
-                                         paymentMethod === 'bank' ? '🏦 ব্যাংক ট্রান্সফার' :
-                                         paymentMethod === 'mobile_banking' ? '📱 মোবাইল ব্যাংকিং' : '💵 নগদ (Cash)'}
+                                        {paymentMethod === 'cash' ? t('salesReturns.methodCashOption') :
+                                         paymentMethod === 'bank' ? t('salesReturns.methodBankOption') :
+                                         paymentMethod === 'mobile_banking' ? t('salesReturns.methodMobileOption') : t('salesReturns.methodCashOption')}
                                       </SelectValue>
                                     </SelectTrigger>
                                     <SelectContent className="text-xs font-bold">
-                                      <SelectItem value="cash">💵 নগদ (Cash)</SelectItem>
-                                      <SelectItem value="bank">🏦 ব্যাংক ট্রান্সফার</SelectItem>
-                                      <SelectItem value="mobile_banking">📱 মোবাইল ব্যাংকিং (বিকাশ/নগদ)</SelectItem>
+                                      <SelectItem value="cash">{t('salesReturns.methodCashOption')}</SelectItem>
+                                      <SelectItem value="bank">{t('salesReturns.methodBankOption')}</SelectItem>
+                                      <SelectItem value="mobile_banking">{t('salesReturns.methodMobileOptionFull')}</SelectItem>
                                     </SelectContent>
                                   </Select>
                                 </div>
 
                                 {/* Paid Amount Display */}
                                 <div className="space-y-1">
-                                  <Label className="text-[11px] font-bold text-slate-600">পরিশোধের পরিমাণ (৳)</Label>
+                                  <Label className="text-[11px] font-bold text-slate-600">{t('salesReturns.paidAmountLabel')}</Label>
                                   <div className="h-10 rounded-md bg-emerald-50 border border-emerald-200 flex items-center px-3 font-black text-sm text-emerald-700">
-                                    ৳ {cashRefundPaid.toLocaleString()}
+                                    ৳ {formatDigits(cashRefundPaid.toLocaleString())}
                                   </div>
                                 </div>
                               </div>
@@ -2183,27 +2192,27 @@ export default function SalesReturnsPage() {
                               {(paymentMethod === 'bank' || paymentMethod === 'mobile_banking') && (
                                 <div className="p-3 bg-white border border-blue-100 rounded-md space-y-2 animate-in fade-in-0">
                                   <p className="font-bold text-blue-900 text-xs flex items-center gap-1">
-                                    {paymentMethod === 'bank' ? '🏦 দোকানের ব্যাংক একাউন্ট (যেখান থেকে দেওয়া হবে)' : '📱 মোবাইল ব্যাংকিং একাউন্ট'}
+                                    {paymentMethod === 'bank' ? t('salesReturns.bankAccountHeading') : t('salesReturns.mobileAccountHeading')}
                                   </p>
                                   <div className="space-y-1">
-                                    <Label className="text-[10px] font-bold text-slate-600">একাউন্ট নির্বাচন করুন</Label>
+                                    <Label className="text-[10px] font-bold text-slate-600">{t('salesReturns.selectAccountLabel')}</Label>
                                     <Select
                                       value={bankAccountId}
                                       onValueChange={(val: string | null) => setBankAccountId(val === 'none' || !val ? '' : val)}
                                     >
                                       <SelectTrigger className="h-9 rounded-md bg-slate-50 text-xs font-bold border-slate-200">
-                                        <SelectValue placeholder="-- একাউন্ট নির্বাচন করুন --" />
+                                        <SelectValue placeholder={t('salesReturns.selectAccountPlaceholder')} />
                                       </SelectTrigger>
                                       <SelectContent className="text-xs font-bold">
                                         {banks.length > 0 ? (
                                           banks.map((b) => (
                                             <SelectItem key={b.id} value={String(b.id)}>
-                                              {b.name}{b.account_number ? ` (${b.account_number})` : ''} — ব্যালেন্স: ৳ {Number(b.balance || 0).toLocaleString()}
+                                              {b.name}{b.account_number ? ` (${b.account_number})` : ''}{t('salesReturns.bankBalanceSuffix', { balance: formatDigits(Number(b.balance || 0).toLocaleString()) })}
                                             </SelectItem>
                                           ))
                                         ) : (
                                           <SelectItem value="none" disabled>
-                                            ⚠️ কোনো ব্যাংক যুক্ত নেই (আগে ব্যাংক যোগ করুন)
+                                            {t('salesReturns.noBanksAdded')}
                                           </SelectItem>
                                         )}
                                       </SelectContent>
@@ -2217,19 +2226,19 @@ export default function SalesReturnsPage() {
                           {/* Live Settlement Summary & Impact */}
                           <div className="p-3.5 bg-slate-900 text-white rounded-lg space-y-2">
                             <p className="text-[10px] uppercase font-black tracking-wider text-slate-400 border-b border-slate-800 pb-1.5">
-                              📌 চূড়ান্ত নিষ্পত্তির ফলাফল (Summary)
+                              {t('salesReturns.finalSummaryTitle')}
                             </p>
 
                             <div className="space-y-1.5 text-xs">
                               <div className="flex justify-between items-center text-rose-400">
                                 <span className="font-semibold flex items-center gap-1">
-                                  💵 নগদ ক্যাশ ফেরত প্রদান:
+                                  {t('salesReturns.finalCashRefund')}
                                 </span>
                                 <span className="font-mono font-black text-sm">
-                                  ৳ {cashRefundPaid.toLocaleString()}
+                                  ৳ {formatDigits(cashRefundPaid.toLocaleString())}
                                   {cashRefundPaid > 0 && (
                                     <span className="text-[10px] ml-1 font-bold text-slate-300">
-                                      ({paymentMethod === 'cash' ? 'নগদ' : paymentMethod === 'bank' ? 'ব্যাংক' : 'মোবাইল'})
+                                      ({paymentMethod === 'cash' ? t('salesReturns.methodCashShort') : paymentMethod === 'bank' ? t('salesReturns.methodBankShort') : t('salesReturns.methodMobileShort')})
                                     </span>
                                   )}
                                 </span>
@@ -2237,28 +2246,28 @@ export default function SalesReturnsPage() {
 
                               <div className="flex justify-between items-center text-blue-300">
                                 <span className="font-semibold flex items-center gap-1">
-                                  📑 বকেয়া সমন্বয়/কর্তন:
+                                  {t('salesReturns.finalDueAdjust')}
                                 </span>
                                 <span className="font-mono font-black">
-                                  ৳ {dueAdjusted.toLocaleString()}
+                                  ৳ {formatDigits(dueAdjusted.toLocaleString())}
                                 </span>
                               </div>
 
                               {customerAdvanceCreated > 0 && (
                                 <div className="flex justify-between items-center text-emerald-400">
                                   <span className="font-semibold flex items-center gap-1">
-                                    🎉 গ্রাহকের অগ্রিম জমা:
+                                    {t('salesReturns.finalAdvanceCreated')}
                                   </span>
                                   <span className="font-mono font-black">
-                                    ৳ {customerAdvanceCreated.toLocaleString()}
+                                    ৳ {formatDigits(customerAdvanceCreated.toLocaleString())}
                                   </span>
                                 </div>
                               )}
 
                               <div className="pt-2 border-t border-slate-800 flex justify-between items-center text-xs font-bold text-slate-200">
-                                <span>রিটার্ন পরবর্তী অবশিষ্ট বকেয়া:</span>
+                                <span>{t('salesReturns.finalRemainingDue')}</span>
                                 <span className={cn("font-mono font-black text-sm", newCustomerDue > 0 ? "text-amber-400" : "text-emerald-400")}>
-                                  ৳ {newCustomerDue.toLocaleString()}
+                                  ৳ {formatDigits(newCustomerDue.toLocaleString())}
                                 </span>
                               </div>
                             </div>
@@ -2276,7 +2285,7 @@ export default function SalesReturnsPage() {
               <div className="bg-white border-t border-slate-300 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm font-bengali flex-shrink-0 mt-6 rounded-b-md">
                 <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                   <Lightbulb className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                  <span>💡 ভালো পণ্যের স্টক স্বয়ংক্রিয়ভাবে গুদামে যুক্ত হবে এবং কাস্টমার লেজার আপডেট হবে।</span>
+                  <span>{t('salesReturns.footerTip')}</span>
                 </div>
 
                 <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -2286,14 +2295,14 @@ export default function SalesReturnsPage() {
                     onClick={() => setIsOpen(false)}
                     className="rounded-md h-11 px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50 cursor-pointer"
                   >
-                    বাতিল করুন
+                    {t('salesReturns.cancelBtn')}
                   </Button>
                   <Button 
                     type="submit" 
                     disabled={returnCart.length === 0}
                     className="bg-blue-600 hover:bg-blue-700 text-white rounded-md h-11 px-6 font-black shadow-md shadow-blue-600/20 active:scale-95 transition-all text-sm cursor-pointer"
                   >
-                    💾 বিক্রয় রিটার্ন ও হিসাব সম্পন্ন করুন ✓
+                    {t('salesReturns.submitReturnBtn')}
                   </Button>
                 </div>
               </div>
@@ -2308,9 +2317,9 @@ export default function SalesReturnsPage() {
           <div className="bg-slate-900 p-4 px-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden rounded-t-2xl">
             <DialogHeader className="space-y-0 text-left">
               <DialogTitle className="text-xl font-black flex items-center gap-2">
-                <RotateCcw className="w-5 h-5 text-rose-400" /> বিক্রয় ফেরত ক্যাশ মেমো
+                <RotateCcw className="w-5 h-5 text-rose-400" /> {t('salesReturns.printModalTitle')}
               </DialogTitle>
-              <p className="text-slate-400 font-mono text-xs mt-0.5">মেমো নং: #{selectedReturn?.id?.toUpperCase()}</p>
+              <p className="text-slate-400 font-mono text-xs mt-0.5">{t('salesReturns.printModalMemoNo', { id: selectedReturn?.id?.toUpperCase() || '' })}</p>
             </DialogHeader>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -2318,7 +2327,7 @@ export default function SalesReturnsPage() {
                 onClick={() => printElement('printable-memo-wrapper')}
                 className="bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl px-4 h-9 shadow-md flex items-center gap-1.5 text-xs active:scale-95 transition-transform cursor-pointer"
               >
-                <Printer className="w-4 h-4" /> মেমো প্রিন্ট করুন
+                <Printer className="w-4 h-4" /> {t('salesReturns.printMemoBtn')}
               </Button>
             </div>
           </div>
@@ -2334,10 +2343,10 @@ export default function SalesReturnsPage() {
 
           <div className="p-4 bg-white border-t border-slate-200 flex justify-between items-center print:hidden rounded-b-2xl">
             <div className="text-xs text-slate-500 font-bold">
-              * গ্রাহককে দেওয়ার জন্য এটি প্রস্তুতকৃত অফিসিয়াল বিক্রয় ফেরত মেমো কপি।
+              {t('salesReturns.printModalFooterNote')}
             </div>
             <Button variant="outline" onClick={() => setIsPrintMemoOpen(false)} className="rounded-xl font-bold text-slate-600 border-slate-200 cursor-pointer">
-              বন্ধ করুন
+              {t('salesReturns.closeBtn')}
             </Button>
           </div>
         </DialogContent>
@@ -2351,13 +2360,13 @@ export default function SalesReturnsPage() {
               <AlertCircle className="w-6 h-6" />
             </div>
             <DialogTitle className="text-lg font-black text-slate-900">
-              বিক্রয় রিটার্ন রেকর্ডটি মুছে ফেলতে চান?
+              {t('salesReturns.deleteModalTitle')}
             </DialogTitle>
             <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-              আপনি কি নিশ্চিত যে রিটার্ন রেকর্ড <span className="font-mono font-bold text-slate-700">#{deletingReturn?.id.slice(0, 8).toUpperCase()}</span> মুছে ফেলতে চান? 
+              {t('salesReturns.deleteConfirmPrefix')} <span className="font-mono font-bold text-slate-700">#{deletingReturn?.id.slice(0, 8).toUpperCase()}</span> {t('salesReturns.deleteConfirmSuffix')}
               <br /><br />
-              <strong className="text-rose-600 block">⚠️ সতর্কতা:</strong>
-              রেকর্ডটি মুছে ফেললে স্টক ও কাস্টমার বকেয়া ব্যালেন্স পুনরায় সমন্বয় করা হবে।
+              <strong className="text-rose-600 block">{t('salesReturns.deleteWarningTitle')}</strong>
+              {t('salesReturns.deleteWarningDesc')}
             </p>
           </DialogHeader>
 
@@ -2368,14 +2377,14 @@ export default function SalesReturnsPage() {
               className="rounded-md font-bold flex-1 cursor-pointer"
               disabled={isDeleting}
             >
-              বাতিল
+              {t('salesReturns.cancelShort')}
             </Button>
             <Button 
               onClick={handleDeleteReturnConfirm} 
               disabled={isDeleting}
               className="rounded-md font-black bg-rose-600 hover:bg-rose-700 text-white flex-1 shadow-md shadow-rose-600/20 cursor-pointer"
             >
-              {isDeleting ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, মুছে ফেলুন'}
+              {isDeleting ? t('salesReturns.deleting') : t('salesReturns.confirmDeleteBtn')}
             </Button>
           </DialogFooter>
         </DialogContent>
