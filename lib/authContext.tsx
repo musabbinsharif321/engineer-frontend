@@ -46,7 +46,7 @@ const DEV_BACKUP_TOKEN_KEY = 'dokan_dev_backup_token';
 const DEV_BACKUP_USER_KEY = 'dokan_dev_backup_user';
 const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes auto-logout
 
-const PUBLIC_ROUTES = ['/login', '/privacy-policy', '/support'];
+const PUBLIC_ROUTES = ['/login', '/privacy-policy', '/support', '/install'];
 const isPublicRoute = (p: string | null) =>
   Boolean(p && PUBLIC_ROUTES.some((route) => p === route || p.startsWith(`${route}/`)));
 
