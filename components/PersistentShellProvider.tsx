@@ -11,6 +11,12 @@ export function PersistentShellProvider({ children }: { children: ReactNode }) {
 
   const isStandalonePage =
     pathname === '/login' ||
+    pathname === '/privacy-policy' ||
+    Boolean(pathname?.startsWith('/privacy-policy/')) ||
+    pathname === '/support' ||
+    Boolean(pathname?.startsWith('/support/')) ||
+    pathname === '/install' ||
+    Boolean(pathname?.startsWith('/install/')) ||
     Boolean(pathname?.startsWith('/portal')) ||
     isPortalUser;
 

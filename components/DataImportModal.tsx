@@ -833,7 +833,62 @@ export function DataImportModal({
                 </span>
               </div>
 
-              <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-[220px] overflow-y-auto">
+              {/* Mobile Import Preview Cards (< md) */}
+              <div className="md:hidden border border-slate-200 rounded-2xl max-h-[240px] overflow-y-auto divide-y divide-slate-100 bg-white">
+                {previewData.map((row, idx) => (
+                  <div key={idx} className="p-3 space-y-1.5 text-xs">
+                    {activeType === 'customer_ledger' ? (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900 truncate">#{formatDigits(idx + 1)} {row.name || row.phone || '—'}</span>
+                          <span className="font-mono text-[11px] text-slate-500 shrink-0">{row.date}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 truncate">{row.description} {row.invoice_no ? `(${row.invoice_no})` : ''}</p>
+                        <div className="flex items-center justify-between bg-slate-50 rounded-lg px-2.5 py-1 text-[11px]">
+                          <span className="font-bold text-slate-900">{t('dataImport.colDebitSale')}: {row.debit > 0 ? `৳${formatDigits(row.debit.toLocaleString('en-IN'))}` : '—'}</span>
+                          <span className="font-bold text-emerald-600">{t('dataImport.colCreditPaid')}: {row.credit > 0 ? `৳${formatDigits(row.credit.toLocaleString('en-IN'))}` : '—'}</span>
+                        </div>
+                      </>
+                    ) : activeType === 'customers' || activeType === 'suppliers' ? (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900 truncate">#{formatDigits(idx + 1)} {row.name}</span>
+                          <span className="font-bold text-orange-600 shrink-0">৳{formatDigits(row.total_due?.toLocaleString('en-IN') || '0')}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span className="font-mono">{row.phone || '—'}</span>
+                          <span className="truncate max-w-[160px]">{row.business_name || '—'}</span>
+                        </div>
+                      </>
+                    ) : activeType === 'products' ? (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900 truncate">#{formatDigits(idx + 1)} {row.name}</span>
+                          <span className="font-bold text-emerald-600 shrink-0">৳{formatDigits(row.sell_price)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1">
+                          <span>{td(row.category_name)} • {formatDigits(row.stock)} {td(row.unit)}</span>
+                          <span>{t('dataImport.colBuyPrice')}: ৳{formatDigits(row.purchase_price)}</span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900 truncate">#{formatDigits(idx + 1)} {row.title}</span>
+                          <span className="font-bold text-rose-600 shrink-0">৳{formatDigits(row.amount?.toLocaleString('en-IN') || '0')}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span>{td(row.category_name)}</span>
+                          <span className="font-mono">{row.date}</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Preview Table (>= md, unchanged) */}
+              <div className="hidden md:block border border-slate-200 rounded-xl overflow-x-auto max-h-[220px] overflow-y-auto">
                 <Table>
                   <TableHeader className="bg-slate-50">
                     <TableRow>
@@ -940,7 +995,7 @@ export function DataImportModal({
         </div>
 
         {/* Footer */}
-        <DialogFooter className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between sm:justify-between">
+        <DialogFooter className="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between sm:justify-between">
           <Button
             type="button"
             variant="ghost"

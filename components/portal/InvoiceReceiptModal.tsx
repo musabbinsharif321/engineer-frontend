@@ -121,10 +121,29 @@ export function InvoiceReceiptModal({ profile, tx, onClose }: InvoiceReceiptModa
             </div>
           )}
 
-          {/* Items Table */}
+          {/* Items Table (Mobile Cards + Desktop Table) */}
           {tx.items && tx.items.length > 0 && (
             <div className="border border-[#ece2d0] rounded-2xl overflow-hidden">
-              <div className="overflow-x-auto">
+              {/* Mobile Item Cards (< md) */}
+              <div className="md:hidden divide-y divide-[#f3ece0] bg-white">
+                {tx.items.map((it, idx) => (
+                  <div key={idx} className="p-3 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-bold text-[#2e2316] text-xs leading-snug">{it.product_name}</p>
+                      <p className="font-black text-[#0f293a] text-xs whitespace-nowrap shrink-0">
+                        {fmtTaka(it.total, c)}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-[#6b583e] bg-[#faf8f5] rounded-lg px-2.5 py-1">
+                      <span>{fmtQty(it.quantity)} {td(it.unit)}</span>
+                      <span>@ {fmtTaka(it.price, c)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table (>= md, unchanged) */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead className="bg-[#faf8f5] text-[#6b583e] border-b border-[#ece2d0]">
                     <tr>

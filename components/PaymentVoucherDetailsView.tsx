@@ -119,24 +119,24 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
     <div className="w-full bg-slate-100 min-h-screen p-4 sm:p-6 font-bengali space-y-4 text-slate-800">
       
       {/* --- TOP HEADER ACTION BAR --- */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white p-3.5 sm:p-4 rounded-2xl sm:rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
         
         {/* Title with Back Button */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
           {onBack && (
             <Button
               onClick={onBack}
               variant="outline"
               size="sm"
-              className="rounded-lg h-9 px-3 border-slate-300 text-slate-700 bg-white hover:bg-slate-50 font-bold text-xs shadow-xs cursor-pointer"
+              className="rounded-xl sm:rounded-lg h-10 sm:h-9 px-3 border-slate-300 text-slate-700 bg-white hover:bg-slate-50 font-bold text-xs shadow-xs cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4 mr-1 text-slate-600" />
               <span>{t('detailsViews.backBtn')}</span>
             </Button>
           )}
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h1 className="text-base sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
                 {isAddMoney ? (
                   <Wallet className="w-5 h-5 text-blue-600" />
                 ) : isLoanIn ? (
@@ -164,11 +164,11 @@ export const PaymentVoucherDetailsView: React.FC<PaymentVoucherDetailsViewProps>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           
           <Button
             onClick={() => onPrint ? onPrint(voucher) : printElement('printable-memo-wrapper', effectivePrintLang)}
-            className={cn("rounded-lg h-9 px-3.5 text-xs font-bold text-white flex items-center gap-1.5 shadow-xs cursor-pointer",
+            className={cn("col-span-2 sm:col-span-1 rounded-xl sm:rounded-lg h-10 sm:h-9 px-3.5 text-xs font-bold text-white flex items-center justify-center gap-1.5 shadow-xs cursor-pointer",
               isAddMoney ? "bg-blue-600 hover:bg-blue-700" : isIncome ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700"
             )}
           >

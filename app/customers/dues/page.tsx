@@ -419,8 +419,8 @@ export default function CustomerDuesPage() {
         </div>
 
         {/* SEARCH & FILTER CONTROLS BAR */}
-        <Card className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs p-4">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+        <Card className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs p-3 sm:p-4">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-2.5 sm:gap-3">
             
             {/* Search Input */}
             <div className="relative w-full md:w-80">
@@ -434,12 +434,12 @@ export default function CustomerDuesPage() {
             </div>
 
             {/* Segmented Tab Buttons */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 w-full md:w-auto">
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 w-full md:w-auto overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => { setActiveTab('due'); setCurrentPage(1); }}
                 className={cn(
-                  "px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex-1 md:flex-initial text-center",
+                  "px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex-1 md:flex-initial text-center whitespace-nowrap",
                   activeTab === 'due' 
                     ? "bg-white text-rose-700 shadow-xs border border-rose-200" 
                     : "text-slate-600 hover:text-slate-900"
@@ -452,7 +452,7 @@ export default function CustomerDuesPage() {
                 type="button"
                 onClick={() => { setActiveTab('advance'); setCurrentPage(1); }}
                 className={cn(
-                  "px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex-1 md:flex-initial text-center",
+                  "px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex-1 md:flex-initial text-center whitespace-nowrap",
                   activeTab === 'advance' 
                     ? "bg-white text-emerald-700 shadow-xs border border-emerald-200" 
                     : "text-slate-600 hover:text-slate-900"
@@ -465,7 +465,7 @@ export default function CustomerDuesPage() {
                 type="button"
                 onClick={() => { setActiveTab('all'); setCurrentPage(1); }}
                 className={cn(
-                  "px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex-1 md:flex-initial text-center",
+                  "px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex-1 md:flex-initial text-center whitespace-nowrap",
                   activeTab === 'all' 
                     ? "bg-white text-slate-900 shadow-xs border border-slate-200" 
                     : "text-slate-600 hover:text-slate-900"
@@ -506,53 +506,68 @@ export default function CustomerDuesPage() {
         <Card className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
           <CardContent className="p-0">
             {/* Mobile Card List (md:hidden) */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden p-3 space-y-2.5 bg-slate-50/50">
               {loading ? (
                 <div className="text-center py-16 text-slate-400 font-bold text-sm">{t('dues.loading')}</div>
               ) : displayedCustomers.length === 0 ? (
-                <div className="text-center py-16 text-slate-400">
+                <div className="text-center py-16 text-slate-400 bg-white rounded-2xl border border-dashed border-slate-200">
                   <Receipt className="w-10 h-10 mx-auto mb-2 opacity-20" />
                   <p className="font-bold text-sm">{t('dues.noRecords')}</p>
                 </div>
               ) : (
                 paginatedCustomers.map((c, idx) => (
-                  <div key={c.id} className="p-3.5 space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-mono font-bold text-slate-400">
-                            #{formatDigits(startIndex + idx + 1)}
-                          </span>
-                          <span className="font-black text-slate-900 text-sm truncate">{c.name}</span>
+                  <div
+                    key={c.id}
+                    className={cn(
+                      "rounded-2xl bg-white border border-slate-200/90 border-l-4 shadow-xs overflow-hidden",
+                      c.dueAmount > 0 ? "border-l-rose-500" : c.advanceAmount > 0 ? "border-l-emerald-500" : "border-l-slate-300"
+                    )}
+                  >
+                    <div className="p-3.5 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
+                              #{formatDigits(startIndex + idx + 1)}
+                            </span>
+                            <span className="font-black text-slate-900 text-sm truncate">{c.name}</span>
+                          </div>
+                          {c.businessName && c.businessName !== c.name && (
+                            <p className="text-[11px] text-slate-500 font-semibold truncate mt-0.5">{c.businessName}</p>
+                          )}
                         </div>
-                        {c.businessName && c.businessName !== c.name && (
-                          <p className="text-[11px] text-slate-500 font-semibold truncate">{c.businessName}</p>
-                        )}
+                        <div className="text-right flex-shrink-0 font-mono font-black text-sm">
+                          {c.dueAmount > 0 ? (
+                            <span className="text-rose-600">৳ {fmtCurrency(c.dueAmount)}</span>
+                          ) : c.advanceAmount > 0 ? (
+                            <span className="text-emerald-600">৳ {fmtCurrency(c.advanceAmount)} {t('dues.advanceSuffix')}</span>
+                          ) : (
+                            <span className="text-slate-400">{t('dues.zeroAmount')}</span>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-right flex-shrink-0 font-mono font-black text-sm">
-                        {c.dueAmount > 0 ? (
-                          <span className="text-rose-600">৳ {fmtCurrency(c.dueAmount)}</span>
-                        ) : c.advanceAmount > 0 ? (
-                          <span className="text-emerald-600">৳ {fmtCurrency(c.advanceAmount)} {t('dues.advanceSuffix')}</span>
+
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                        <span className="truncate">{c.address || t('dues.noAddress')}</span>
+                        {c.phone ? (
+                          <a
+                            href={`tel:${c.phone}`}
+                            className="font-mono font-bold text-blue-700 hover:underline flex-shrink-0"
+                          >
+                            {formatDigits(c.phone)}
+                          </a>
                         ) : (
-                          <span className="text-slate-400">{t('dues.zeroAmount')}</span>
+                          <span className="font-mono font-bold text-slate-400 flex-shrink-0">—</span>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
-                      <span className="truncate">{c.address || t('dues.noAddress')}</span>
-                      <span className="font-mono font-bold text-slate-800 flex-shrink-0">
-                        {formatDigits(c.phone)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2 pt-1">
+                    <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2 flex items-center justify-end gap-2">
                       {c.dueAmount > 0 && (
                         <button
                           type="button"
                           onClick={() => handleOpenWaive(c)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold text-xs transition-colors border border-rose-200/80 cursor-pointer active:scale-95"
+                          className="inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold text-xs transition-colors border border-rose-200/80 cursor-pointer active:scale-95"
                         >
                           <DollarSign className="w-3.5 h-3.5 text-rose-600" />
                           <span>{t('dues.btnWaive')}</span>
@@ -560,7 +575,7 @@ export default function CustomerDuesPage() {
                       )}
                       <Link
                         href={`/customers/${c.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-xs transition-colors border border-blue-200/70 active:scale-95"
+                        className="inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-blue-600 text-white hover:bg-blue-700 font-bold text-xs transition-colors shadow-2xs active:scale-95"
                       >
                         <Eye className="w-3.5 h-3.5" /> {t('dues.btnViewLedger')}
                       </Link>
@@ -1027,7 +1042,7 @@ export default function CustomerDuesPage() {
       {/* 🪙 WAIVE / WRITE-OFF CONFIRMATION MODAL */}
       {/* ========================================================================= */}
       <Dialog open={Boolean(waiveCustomer)} onOpenChange={(open) => { if (!open) setWaiveCustomer(null); }}>
-        <DialogContent className="max-w-md bg-white rounded-2xl p-6 font-bengali">
+        <DialogContent className="max-w-md bg-white rounded-2xl p-4 sm:p-6 font-bengali">
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
               <span className="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">

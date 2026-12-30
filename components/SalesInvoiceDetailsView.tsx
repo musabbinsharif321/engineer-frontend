@@ -307,12 +307,12 @@ export const SalesInvoiceDetailsView: React.FC<SalesInvoiceDetailsViewProps> = (
         </div>
 
         {/* Action Buttons Header */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           
           <Button
             onClick={() => onPrint ? onPrint(invoice) : printElement('printable-memo-wrapper', effectivePrintLang)}
             variant="outline"
-            className="rounded-lg h-9 px-3.5 text-xs font-bold text-slate-700 border-slate-300 bg-white hover:bg-slate-50 flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="rounded-xl sm:rounded-lg h-10 sm:h-9 px-3.5 text-xs font-bold text-slate-700 border-slate-300 bg-white hover:bg-slate-50 flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5 text-slate-600" />
             <span>{t('detailsViews.printChalanBtn')}</span>
@@ -321,7 +321,7 @@ export const SalesInvoiceDetailsView: React.FC<SalesInvoiceDetailsViewProps> = (
           {onDownloadPdf && (
             <Button
               onClick={() => onDownloadPdf(invoice)}
-              className="rounded-lg h-9 px-4 text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1.5 shadow-sm cursor-pointer"
+              className="rounded-xl sm:rounded-lg h-10 sm:h-9 px-4 text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-white" />
               <span>{t('detailsViews.downloadPdfBtn')}</span>
@@ -332,7 +332,7 @@ export const SalesInvoiceDetailsView: React.FC<SalesInvoiceDetailsViewProps> = (
             <Button
               onClick={() => onSendEmail(invoice)}
               variant="outline"
-              className="rounded-lg h-9 px-3.5 text-xs font-bold text-slate-700 border-slate-300 bg-white hover:bg-slate-50 flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="rounded-xl sm:rounded-lg h-10 sm:h-9 px-3.5 text-xs font-bold text-slate-700 border-slate-300 bg-white hover:bg-slate-50 flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Mail className="w-3.5 h-3.5 text-slate-600" />
               <span>{t('detailsViews.sendEmailBtn')}</span>
@@ -343,7 +343,7 @@ export const SalesInvoiceDetailsView: React.FC<SalesInvoiceDetailsViewProps> = (
             <Button
               onClick={() => onEdit(invoice)}
               variant="outline"
-              className="rounded-lg h-9 px-3.5 text-xs font-bold text-amber-700 border-amber-300 bg-amber-50 hover:bg-amber-100 flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="rounded-xl sm:rounded-lg h-10 sm:h-9 px-3.5 text-xs font-bold text-amber-700 border-amber-300 bg-amber-50 hover:bg-amber-100 flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Edit className="w-3.5 h-3.5 text-amber-600" />
               <span>{t('detailsViews.editBtn')}</span>
@@ -577,7 +577,71 @@ export const SalesInvoiceDetailsView: React.FC<SalesInvoiceDetailsViewProps> = (
           <h3>{t('printMemos.itemDetailsTitle')}</h3>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Line-Item Cards (< md) */}
+        <div className="md:hidden space-y-2.5">
+          {items.length === 0 ? (
+            <div className="py-6 text-center text-slate-400 font-bold text-xs">{t('detailsViews.noProductsSelected')}</div>
+          ) : (
+            items.map((item: any, idx: number) => {
+              const itemPrice = Number(item.price || 0);
+              const itemQty = Number(item.quantity || 0);
+              const itemTotal = Number(item.total || ((itemPrice - Number(item.discount || 0)) * itemQty));
+              const itemCost = getItemCost(item);
+              const rowProfit = itemTotal - itemCost * itemQty;
+              const parsed = parseProductDetails(item);
+              const isRing = parsed.categoryName === 'রিং' || (item.name || '').includes('রিং');
+              const bundleInfo = item.bundle
+                ? t('printMemos.bundleCountParen', { count: formatDigits(item.bundle) })
+                : item.pieces
+                  ? t('printMemos.piecesCountParen', { count: formatDigits(item.pieces) })
+                  : '';
+
+              return (
+                <div key={idx} className="rounded-2xl border border-[#e8dfd0] bg-[#faf8f5]/60 p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-slate-900 leading-snug">
+                        {formatDigits(idx + 1)}. {cleanLegacyBengaliText(item.name)} {bundleInfo && <span className="text-slate-500 text-[11px] font-normal">{bundleInfo}</span>}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        {item.brand && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 text-[10px] font-bold">
+                            {item.brand}
+                          </span>
+                        )}
+                        {item.variant && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">
+                            {td(item.variant)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="font-mono font-black text-slate-900 text-sm whitespace-nowrap shrink-0">
+                      ৳ {formatDigits(itemTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl px-2.5 py-1.5 border border-slate-100 text-[11px]">
+                    <span className="font-mono font-bold text-slate-700">
+                      {formatDigits(itemQty.toLocaleString('en-IN'))} {isRing ? td('কেজি') : td(item.unit || 'পিস')} × ৳{formatDigits(itemPrice.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                    </span>
+                    {itemCost > 0 && (
+                      <span className={cn(
+                        "px-2 py-0.5 rounded-md text-[10px] font-black font-mono",
+                        rowProfit >= 0 ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-700 border border-rose-200"
+                      )}>
+                        {rowProfit >= 0 ? '+' : ''}৳ {formatDigits(Math.round(rowProfit).toLocaleString('en-IN'))}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table (>= md, unchanged) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs border-collapse text-slate-800">
             <thead>
               <tr className="bg-slate-50 font-bold border-y border-slate-200 text-slate-700 text-center">

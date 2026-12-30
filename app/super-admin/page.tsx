@@ -293,7 +293,7 @@ export default function SuperAdminPage() {
     <div className="min-h-screen bg-slate-50 font-bengali">
       {/* Dedicated Standalone Super Admin Topbar (Separate from Shop ERP) */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src="/hts-logo.png"
@@ -342,52 +342,52 @@ export default function SuperAdminPage() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto p-4 sm:p-6 space-y-5">
+      <main className="max-w-6xl mx-auto p-3 sm:p-6 space-y-4 sm:space-y-5">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-slate-200 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-xs">
           <div>
             <h1 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
-              <ShieldCheck className="w-6 h-6 text-amber-600" />
+              <ShieldCheck className="w-6 h-6 text-amber-600 shrink-0" />
               {t('superAdmin.pageTitle')}
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
               {t('superAdmin.pageSubtitle')}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={loadShops} className="rounded-xl text-xs font-bold cursor-pointer">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={loadShops} className="h-9 rounded-xl text-xs font-bold cursor-pointer">
               <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> {t('superAdmin.refreshBtn')}
             </Button>
-            <Button onClick={() => setIsCreateOpen(true)} className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer">
+            <Button onClick={() => setIsCreateOpen(true)} className="flex-1 sm:flex-initial h-9 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer">
               <Plus className="w-4 h-4 mr-1.5" /> {t('superAdmin.createShopBtn')}
             </Button>
           </div>
         </div>
 
         {/* Summary Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
           <Card className="rounded-2xl border-slate-200 bg-white">
-            <CardContent className="p-4">
-              <p className="text-[11px] font-bold text-slate-500">{t('superAdmin.statTotalShops')}</p>
-              <p className="text-2xl font-black text-slate-900 mt-1">{formatDigits(shops.length)}</p>
+            <CardContent className="p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 truncate">{t('superAdmin.statTotalShops')}</p>
+              <p className="text-xl sm:text-2xl font-black text-slate-900 mt-1">{formatDigits(shops.length)}</p>
             </CardContent>
           </Card>
           <Card className="rounded-2xl border-emerald-200 bg-emerald-50/40">
-            <CardContent className="p-4">
-              <p className="text-[11px] font-bold text-emerald-700">{t('superAdmin.statActive')}</p>
-              <p className="text-2xl font-black text-emerald-800 mt-1">{formatDigits(activeCount)}</p>
+            <CardContent className="p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-bold text-emerald-700 truncate">{t('superAdmin.statActive')}</p>
+              <p className="text-xl sm:text-2xl font-black text-emerald-800 mt-1">{formatDigits(activeCount)}</p>
             </CardContent>
           </Card>
           <Card className="rounded-2xl border-amber-200 bg-amber-50/40">
-            <CardContent className="p-4">
-              <p className="text-[11px] font-bold text-amber-700">{t('superAdmin.statFreeTrial')}</p>
-              <p className="text-2xl font-black text-amber-800 mt-1">{formatDigits(trialCount)}</p>
+            <CardContent className="p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-bold text-amber-700 truncate">{t('superAdmin.statFreeTrial')}</p>
+              <p className="text-xl sm:text-2xl font-black text-amber-800 mt-1">{formatDigits(trialCount)}</p>
             </CardContent>
           </Card>
           <Card className="rounded-2xl border-rose-200 bg-rose-50/40">
-            <CardContent className="p-4">
-              <p className="text-[11px] font-bold text-rose-700">{t('superAdmin.statLockedExpired')}</p>
-              <p className="text-2xl font-black text-rose-800 mt-1">{formatDigits(lockedCount)}</p>
+            <CardContent className="p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-bold text-rose-700 truncate">{t('superAdmin.statLockedExpired')}</p>
+              <p className="text-xl sm:text-2xl font-black text-rose-800 mt-1">{formatDigits(lockedCount)}</p>
             </CardContent>
           </Card>
         </div>
@@ -464,8 +464,8 @@ export default function SuperAdminPage() {
             </div>
           ) : (
             filtered.map((shop) => (
-              <Card key={shop.id} className="rounded-2xl border-slate-200 bg-white shadow-2xs">
-                <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <Card key={shop.id} className={cn("rounded-2xl border-slate-200 border-l-4 bg-white shadow-2xs", shop.is_subscription_valid ? "border-l-emerald-500" : "border-l-rose-500")}>
+                <CardContent className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <Store className="w-4 h-4 text-amber-600 shrink-0" />
@@ -501,7 +501,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   {/* Clean Professional Action Controls */}
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                     <Button
                       size="sm"
                       disabled={enteringShopId === shop.id}
@@ -558,7 +558,7 @@ export default function SuperAdminPage() {
 
       {/* Professional Manage Subscription Modal */}
       <Dialog open={!!managingShop} onOpenChange={(open) => !open && setManagingShop(null)}>
-        <DialogContent className="max-w-md rounded-2xl p-5 font-bengali bg-white">
+        <DialogContent className="max-w-md rounded-2xl p-4 sm:p-5 font-bengali bg-white">
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
               <Settings2 className="w-4 h-4 text-amber-600" />
@@ -747,7 +747,7 @@ export default function SuperAdminPage() {
 
       {/* Create New Client Shop Modal */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="max-w-md rounded-2xl p-5 font-bengali bg-white">
+        <DialogContent className="max-w-md rounded-2xl p-4 sm:p-5 font-bengali bg-white">
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900">{t('superAdmin.createModalTitle')}</DialogTitle>
           </DialogHeader>
@@ -805,7 +805,7 @@ export default function SuperAdminPage() {
 
       {/* Edit Subscription Plans & Texts Modal */}
       <Dialog open={isPlanEditorOpen} onOpenChange={setIsPlanEditorOpen}>
-        <DialogContent className="max-w-3xl max-h-[88vh] overflow-y-auto rounded-2xl p-5 font-bengali bg-white">
+        <DialogContent className="max-w-3xl max-h-[88vh] overflow-y-auto rounded-2xl p-4 sm:p-5 font-bengali bg-white">
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
               <Crown className="w-4 h-4 text-amber-600" />

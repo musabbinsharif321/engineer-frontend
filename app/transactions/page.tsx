@@ -1653,59 +1653,59 @@ function TransactionsContent() {
           </div>
 
           {/* TOP 4 REAL STAT CARDS ROW */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-5">
             
             {/* CARD 1: Today's Collection */}
-            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-emerald-200 transition-all">
-              <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
-                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
-                  <Wallet className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
+            <Card className="bg-white border sm:border-2 border-slate-100/80 rounded-2xl p-2.5 sm:p-5 shadow-xs hover:border-emerald-200 transition-all">
+              <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+                <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
+                  <Wallet className="w-4 h-4 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('transactions.statTodayIncome')}</p>
-                  <h3 className="text-base sm:text-2xl font-black text-emerald-600 mt-0.5 truncate">৳ {formatDigits(todayTotalAmount.toLocaleString('en-IN'))}</h3>
+                  <h3 className="text-[15px] sm:text-2xl font-black text-emerald-600 mt-0.5 truncate">৳ {formatDigits(todayTotalAmount.toLocaleString('en-IN'))}</h3>
                   <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">{t('transactions.statPaymentsCount', { count: formatDigits(todayTotalCount) })}</p>
                 </div>
               </div>
             </Card>
 
             {/* CARD 2: This Month's Collection */}
-            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-blue-200 transition-all">
-              <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
-                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
-                  <Calendar className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
+            <Card className="bg-white border sm:border-2 border-slate-100/80 rounded-2xl p-2.5 sm:p-5 shadow-xs hover:border-blue-200 transition-all">
+              <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+                <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
+                  <Calendar className="w-4 h-4 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('transactions.statMonthIncome')}</p>
-                  <h3 className="text-base sm:text-2xl font-black text-blue-600 mt-0.5 truncate">৳ {formatDigits(monthTotalAmount.toLocaleString('en-IN'))}</h3>
+                  <h3 className="text-[15px] sm:text-2xl font-black text-blue-600 mt-0.5 truncate">৳ {formatDigits(monthTotalAmount.toLocaleString('en-IN'))}</h3>
                   <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">{t('transactions.statPaymentsCount', { count: formatDigits(monthTotalCount) })}</p>
                 </div>
               </div>
             </Card>
 
             {/* CARD 3: Total Collection */}
-            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-purple-200 transition-all">
-              <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
-                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold flex-shrink-0">
-                  <TrendingUp className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
+            <Card className="bg-white border sm:border-2 border-slate-100/80 rounded-2xl p-2.5 sm:p-5 shadow-xs hover:border-purple-200 transition-all">
+              <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+                <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold flex-shrink-0">
+                  <TrendingUp className="w-4 h-4 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('transactions.statTotalIncome')}</p>
-                  <h3 className="text-base sm:text-2xl font-black text-purple-700 mt-0.5 truncate">৳ {formatDigits(grandTotalIncomeAmount.toLocaleString('en-IN'))}</h3>
+                  <h3 className="text-[15px] sm:text-2xl font-black text-purple-700 mt-0.5 truncate">৳ {formatDigits(grandTotalIncomeAmount.toLocaleString('en-IN'))}</h3>
                   <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">{t('transactions.statPaymentsCount', { count: formatDigits(grandTotalIncomeCount) })}</p>
                 </div>
               </div>
             </Card>
 
             {/* CARD 4: Total Receivable */}
-            <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-amber-200 transition-all">
-              <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
-                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold flex-shrink-0">
-                  <Clock className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
+            <Card className="bg-white border sm:border-2 border-slate-100/80 rounded-2xl p-2.5 sm:p-5 shadow-xs hover:border-amber-200 transition-all">
+              <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+                <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold flex-shrink-0">
+                  <Clock className="w-4 h-4 sm:w-6 sm:h-6" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('transactions.statTotalReceivable')}</p>
-                  <h3 className="text-base sm:text-2xl font-black text-rose-600 mt-0.5 truncate">৳ {formatDigits(totalDuesReceivable.toLocaleString('en-IN'))}</h3>
+                  <h3 className="text-[15px] sm:text-2xl font-black text-rose-600 mt-0.5 truncate">৳ {formatDigits(totalDuesReceivable.toLocaleString('en-IN'))}</h3>
                   <p className="hidden sm:block text-[11px] text-slate-400 font-semibold mt-0.5">{t('transactions.statDueCustomersCount', { count: formatDigits(dueCustomersCount) })}</p>
                 </div>
               </div>
@@ -1720,43 +1720,98 @@ function TransactionsContent() {
             <div className="lg:col-span-9 space-y-5">
               
               {/* COMPACT & EFFICIENT FILTER CARD */}
-              <Card className="border border-slate-200/80 shadow-2xs rounded-md bg-white p-4 font-bengali space-y-3">
+              <Card className="border border-slate-200/80 shadow-2xs rounded-2xl md:rounded-md bg-white p-3 md:p-4 font-bengali space-y-2.5 md:space-y-3">
                 {/* Top Row: Search + Date Range + Type Quick Pills + More Filter Toggle */}
-                <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 md:gap-3">
                   
-                  {/* Unified Search Box */}
-                  <div className="relative flex-1 min-w-[240px]">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <Input
-                      placeholder={t('transactions.searchPlaceholder')}
-                      value={searchQuery}
-                      onChange={e => setSearchQuery(e.target.value)}
-                      className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
-                    />
-                    {searchQuery && (
-                      <button 
-                        onClick={() => setSearchQuery('')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  {/* Unified Search Box + Mobile Filter Trigger */}
+                  <div className="flex items-center gap-2 flex-1 min-w-0 lg:min-w-[240px]">
+                    <div className="relative flex-1 min-w-0">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <Input
+                        placeholder={t('transactions.searchPlaceholder')}
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                        className="pl-10 h-10 rounded-xl md:rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
+                      />
+                      {searchQuery && (
+                        <button 
+                          onClick={() => setSearchQuery('')}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex md:hidden items-center gap-1.5 shrink-0">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsFilterExpanded(!isFilterExpanded)}
+                        className={cn(
+                          "h-10 px-3 rounded-xl border-slate-200 font-bold text-xs flex items-center gap-1.5",
+                          (isFilterExpanded || startDate || endDate || filterCustomer !== 'all' || filterMethod !== 'all' || filterStatus !== 'all' || minAmount || maxAmount)
+                            ? "bg-blue-50 border-blue-200 text-blue-700"
+                            : "text-slate-700 hover:bg-slate-50"
+                        )}
                       >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                        <Filter className="w-3.5 h-3.5 text-blue-600" />
+                        {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      </Button>
+                      {(searchQuery || startDate || endDate || activeTab !== 'all' || filterCustomer !== 'all' || filterMethod !== 'all' || filterStatus !== 'all' || minAmount || maxAmount) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={handleResetFilters}
+                          className="h-10 px-2.5 rounded-xl text-rose-600 hover:bg-rose-50 font-bold text-xs"
+                          title={t('transactions.resetFiltersTitle')}
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Bengali Date Range Filter */}
-                  <BengaliDateRangePicker
-                    startDate={startDate}
-                    endDate={endDate}
-                    onChange={(start, end) => {
-                      setStartDate(start);
-                      setEndDate(end);
-                    }}
-                    placeholder={t('transactions.dateFilterPlaceholder')}
-                    compact={false}
-                  />
+                  {/* Mobile Quick Type Pills */}
+                  <div className="flex md:hidden items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                    {([
+                      { id: 'all', label: t('transactions.tabAll') },
+                      { id: 'income', label: t('transactions.tabIncome') },
+                      { id: 'expense', label: t('transactions.tabExpense') },
+                      { id: 'contra', label: t('transactions.tabContra') },
+                    ] as const).map(tab => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={cn(
+                          "px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border whitespace-nowrap",
+                          activeTab === tab.id
+                            ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                            : "bg-slate-50 text-slate-600 border-slate-200"
+                        )}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
 
-                  {/* Transaction Type Filter Dropdown */}
-                  <div className="w-full sm:w-44 shrink-0">
+                  {/* Bengali Date Range Filter (Desktop Inline) */}
+                  <div className="hidden md:block">
+                    <BengaliDateRangePicker
+                      startDate={startDate}
+                      endDate={endDate}
+                      onChange={(start, end) => {
+                        setStartDate(start);
+                        setEndDate(end);
+                      }}
+                      placeholder={t('transactions.dateFilterPlaceholder')}
+                      compact={false}
+                    />
+                  </div>
+
+                  {/* Transaction Type Filter Dropdown (Desktop Inline) */}
+                  <div className="hidden md:block w-full sm:w-44 shrink-0">
                     <Select value={activeTab} onValueChange={(val: string | null) => setActiveTab((val as any) || 'all')}>
                       <SelectTrigger className="rounded-md h-10 bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-800">
                         <SelectValue placeholder={t('transactions.tabAll')}>
@@ -1778,8 +1833,8 @@ function TransactionsContent() {
                     </Select>
                   </div>
 
-                  {/* More Filters Toggle */}
-                  <div className="flex items-center gap-2 shrink-0">
+                  {/* More Filters Toggle (Desktop) */}
+                  <div className="hidden md:flex items-center gap-2 shrink-0">
                     <Button
                       variant="outline"
                       size="sm"
@@ -1808,6 +1863,19 @@ function TransactionsContent() {
                 {/* Secondary Collapsible Drawer */}
                 {isFilterExpanded && (
                   <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 animate-in fade-in duration-200">
+                    <div className="md:hidden space-y-1">
+                      <Label className="text-[11px] font-bold text-slate-600">{t('transactions.dateFilterPlaceholder')}</Label>
+                      <BengaliDateRangePicker
+                        startDate={startDate}
+                        endDate={endDate}
+                        onChange={(start, end) => {
+                          setStartDate(start);
+                          setEndDate(end);
+                        }}
+                        placeholder={t('transactions.dateFilterPlaceholder')}
+                        compact={false}
+                      />
+                    </div>
                     {/* Customer Filter */}
                     <div className="space-y-1">
                       <Label className="text-[11px] font-bold text-slate-600">{t('transactions.filterPartyLabel')}</Label>
@@ -1898,20 +1966,20 @@ function TransactionsContent() {
               </Card>
 
               {/* PAYMENT LIST TABLE CARD */}
-              <Card className="bg-white border border-slate-200/80 rounded-md shadow-2xs overflow-hidden font-bengali">
-                <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-                  <h3 className="font-black text-slate-900 text-base">{t('transactions.tableTitle')}</h3>
-                  <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">
+              <Card className="bg-transparent md:bg-white border-0 md:border md:border-slate-200/80 rounded-none md:rounded-md shadow-none md:shadow-2xs overflow-visible md:overflow-hidden font-bengali">
+                <div className="p-3 md:p-4 mb-2.5 md:mb-0 rounded-2xl md:rounded-none border md:border-0 md:border-b border-slate-200/80 md:border-slate-100 bg-white flex items-center justify-between">
+                  <h3 className="font-black text-slate-900 text-sm md:text-base">{t('transactions.tableTitle')}</h3>
+                  <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full md:rounded-md">
                     {t('transactions.tableCountBadge', { count: formatDigits(filteredTransactions.length) })}
                   </span>
                 </div>
 
                 {/* Mobile Card List (md:hidden) */}
-                <div className="md:hidden divide-y divide-slate-100">
+                <div className="md:hidden space-y-2.5">
                   {loading ? (
-                    <div className="text-center py-14 text-slate-400 font-bold text-sm">{t('transactions.loading')}</div>
+                    <div className="text-center py-14 text-slate-400 font-bold text-sm bg-white rounded-2xl border border-slate-200/80">{t('transactions.loading')}</div>
                   ) : filteredTransactions.length === 0 ? (
-                    <div className="text-center py-14 text-slate-400">
+                    <div className="text-center py-14 text-slate-400 bg-white rounded-2xl border border-slate-200/80">
                       <Receipt className="w-10 h-10 mx-auto mb-2 opacity-20" />
                       <p className="font-bold text-sm">{t('transactions.emptyState')}</p>
                     </div>
@@ -1929,75 +1997,83 @@ function TransactionsContent() {
                         <div
                           key={txn.id}
                           onClick={() => setSelectedTxnForView(txn)}
-                          className="p-3.5 space-y-2 active:bg-slate-50 transition-colors cursor-pointer"
+                          className={cn(
+                            "rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden active:scale-[0.99] transition-all cursor-pointer border-l-4",
+                            isLoanIn ? "border-l-purple-500" : isIncome ? "border-l-emerald-500" : isExpense ? "border-l-orange-500" : "border-l-indigo-500"
+                          )}
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-mono text-[10px] font-black text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
+                          <div className="p-3.5 pb-2.5 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-mono text-[10px] font-black text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md shrink-0">
                                   {formatDigits(txn.paymentId || `PAY-2026-${(100145 - idx)}`)}
                                 </span>
-                                <span className="text-[11px] font-semibold text-slate-500">{formatDate(txn.createdAt)}</span>
+                                <span className="text-[11px] font-medium text-slate-400 truncate">{formatDate(txn.createdAt)}</span>
                               </div>
-                              <p className="font-black text-slate-900 text-sm mt-1 truncate">{txn.partyName || t('transactions.generalPartyFallback')}</p>
+
+                              <div className="flex items-center gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                                <span className={cn(
+                                  "font-mono font-black text-sm",
+                                  isLoanIn ? "text-purple-700" : isIncome ? "text-emerald-700" : isExpense ? "text-orange-700" : "text-blue-700"
+                                )}>
+                                  {isLoanIn ? '+' : isIncome ? '+' : isExpense ? '-' : '+'} ৳ {formatDigits((txn.amount || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
+                                </span>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={(e) => handleToggleMenu(e, txn.id)}
+                                  className={cn(
+                                    "h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg",
+                                    openMenuId === txn.id && "bg-slate-100 text-slate-900"
+                                  )}
+                                  title={t('transactions.menuTitle')}
+                                >
+                                  <MoreVertical className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </div>
+
+                            <div className="min-w-0">
+                              <p className="font-black text-slate-900 text-[15px] truncate">{txn.partyName || t('transactions.generalPartyFallback')}</p>
                               {txn.siteName && (
-                                <p className="text-[10px] text-blue-600 font-bold flex items-center gap-1 mt-0.5">
-                                  <MapPin className="w-2.5 h-2.5" />
+                                <p className="text-[11px] text-blue-600 font-bold flex items-center gap-1 mt-0.5">
+                                  <MapPin className="w-3 h-3 shrink-0" />
                                   <span className="truncate">{txn.siteName}</span>
                                 </p>
                               )}
                             </div>
+                          </div>
 
-                            <div className="flex items-center gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                          <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2 space-y-1">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
                               <span className={cn(
-                                "font-black text-sm",
-                                isLoanIn ? "text-purple-700" : isIncome ? "text-emerald-700" : isExpense ? "text-orange-700" : "text-blue-700"
+                                "inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full border",
+                                isLoanIn && "bg-purple-50 text-purple-700 border-purple-200",
+                                !isLoanIn && isIncome && "bg-emerald-50 text-emerald-700 border-emerald-200",
+                                isExpense && "bg-orange-50 text-orange-700 border-orange-200",
+                                isTransfer && "bg-indigo-50 text-indigo-700 border-indigo-200",
+                                isAddMoney && "bg-blue-50 text-blue-700 border-blue-200"
                               )}>
-                                {isLoanIn ? '+' : isIncome ? '+' : isExpense ? '-' : '+'} ৳ {formatDigits((txn.amount || 0).toLocaleString(isBn ? 'bn-BD' : 'en-US'))}
+                                {getTxnTypeLabel(txn.category, isTransfer, isAddMoney, isLoanIn, isIncome)}
                               </span>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={(e) => handleToggleMenu(e, txn.id)}
-                                className={cn(
-                                  "h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md",
-                                  openMenuId === txn.id && "bg-slate-100 text-slate-900"
-                                )}
-                                title={t('transactions.menuTitle')}
-                              >
-                                <MoreVertical className="w-4 h-4" />
-                              </Button>
+
+                              <span className={cn("inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full border",
+                                method === 'Cash' && "bg-white text-slate-700 border-slate-200",
+                                method === 'Bank' && "bg-blue-50 text-blue-700 border-blue-200",
+                                method === 'Check' && "bg-amber-50 text-amber-700 border-amber-200"
+                              )}>
+                                {method === 'Cash' && t('transactions.methodCashBadge')}
+                                {method === 'Bank' && t('transactions.methodBankBadge')}
+                                {method === 'Check' && t('transactions.methodChequeBadge')}
+                              </span>
                             </div>
+
+                            {(txn.referenceNo || txn.description) && (
+                              <p className="text-[11px] font-mono text-slate-500 truncate">
+                                {formatDigits(txn.referenceNo || txn.description || '')}
+                              </p>
+                            )}
                           </div>
-
-                          <div className="flex items-center justify-between gap-2 text-[11px]">
-                            <span className={cn(
-                              "inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-md border",
-                              isLoanIn && "bg-purple-50 text-purple-700 border-purple-200",
-                              !isLoanIn && isIncome && "bg-emerald-50 text-emerald-700 border-emerald-200",
-                              isExpense && "bg-orange-50 text-orange-700 border-orange-200",
-                              isTransfer && "bg-indigo-50 text-indigo-700 border-indigo-200",
-                              isAddMoney && "bg-blue-50 text-blue-700 border-blue-200"
-                            )}>
-                              {getTxnTypeLabel(txn.category, isTransfer, isAddMoney, isLoanIn, isIncome)}
-                            </span>
-
-                            <span className={cn("inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-md border",
-                              method === 'Cash' && "bg-slate-50 text-slate-700 border-slate-200",
-                              method === 'Bank' && "bg-blue-50 text-blue-700 border-blue-200",
-                              method === 'Check' && "bg-amber-50 text-amber-700 border-amber-200"
-                            )}>
-                              {method === 'Cash' && t('transactions.methodCashBadge')}
-                              {method === 'Bank' && t('transactions.methodBankBadge')}
-                              {method === 'Check' && t('transactions.methodChequeBadge')}
-                            </span>
-                          </div>
-
-                          {(txn.referenceNo || txn.description) && (
-                            <p className="text-[11px] font-mono text-slate-500 truncate">
-                              {formatDigits(txn.referenceNo || txn.description || '')}
-                            </p>
-                          )}
                         </div>
                       );
                     })
@@ -3227,7 +3303,7 @@ function TransactionsContent() {
         {/* MONEY RECEIPT MEMO PRINT MODAL */}
         {isPrintMemoOpen && (
           <Dialog open={isPrintMemoOpen} onOpenChange={setIsPrintMemoOpen}>
-            <DialogContent className="max-w-xl rounded-3xl p-6 bg-white font-bengali">
+            <DialogContent className="max-w-xl rounded-3xl p-4 sm:p-6 bg-white font-bengali">
               <div className="p-6 border border-slate-200 rounded-2xl space-y-5 bg-white">
                 <div className="flex justify-between items-start border-b border-slate-200 pb-4">
                   <div className="flex items-center gap-3">
@@ -3290,7 +3366,7 @@ function TransactionsContent() {
 
         {/* ADD MONEY MODAL DIALOG */}
         <Dialog open={isAddMoneyOpen} onOpenChange={setIsAddMoneyOpen}>
-          <DialogContent className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl font-bengali">
+          <DialogContent className="max-w-md w-full bg-white rounded-3xl p-4 sm:p-6 shadow-2xl font-bengali">
             <DialogHeader>
               <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
                 <PlusCircle className="w-6 h-6 text-blue-600" /> {t('transactions.addMoneyTitle')}
@@ -3476,7 +3552,7 @@ function TransactionsContent() {
 
         {/* SUPPLIER LOAN RECEIVED MODAL DIALOG */}
         <Dialog open={isLoanModalOpen} onOpenChange={setIsLoanModalOpen}>
-          <DialogContent className="max-w-lg w-full bg-white rounded-3xl p-6 shadow-2xl font-bengali">
+          <DialogContent className="max-w-lg w-full bg-white rounded-3xl p-4 sm:p-6 shadow-2xl font-bengali">
             <DialogHeader>
               <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
                 <HandCoins className="w-6 h-6 text-purple-600" /> {t('transactions.loanModalTitle')}
@@ -3669,7 +3745,7 @@ function TransactionsContent() {
 
         {/* BALANCE / FUND TRANSFER MODAL DIALOG */}
         <Dialog open={isTransferOpen} onOpenChange={setIsTransferOpen}>
-          <DialogContent className="max-w-lg w-full bg-white rounded-3xl p-6 shadow-2xl font-bengali">
+          <DialogContent className="max-w-lg w-full bg-white rounded-3xl p-4 sm:p-6 shadow-2xl font-bengali">
             <DialogHeader>
               <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
                 <ArrowLeftRight className="w-6 h-6 text-indigo-600" /> {t('transactions.transferModalTitle')}

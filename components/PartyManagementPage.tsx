@@ -772,18 +772,18 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
         </div>
 
         {/* COMPACT & EFFICIENT FILTER CARD */}
-        <Card className="border border-slate-200/80 shadow-xs rounded-md bg-white p-4 font-bengali space-y-3">
+        <Card className="border border-slate-200/80 shadow-xs rounded-2xl sm:rounded-md bg-white p-3 sm:p-4 font-bengali space-y-2.5 sm:space-y-3">
           {/* Top Row: Search + Date Range + Status Quick Pills + More Filter Toggle */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3">
             
             {/* Unified Search Box */}
-            <div className="relative flex-1 min-w-[240px]">
+            <div className="relative flex-1 min-w-0 sm:min-w-[240px]">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 placeholder={isEngineer ? t('parties.searchEngineerPlaceholder') : isCustomer ? t('parties.searchCustomerPlaceholder') : t('parties.searchSupplierPlaceholder')}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
+                className="pl-10 h-10 rounded-xl sm:rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
               />
               {search && (
                 <button 
@@ -808,7 +808,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
             />
 
             {/* Quick Status/Due Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               {[
                 { id: 'সব', label: isEngineer ? t('parties.allEngineers') : isCustomer ? t('parties.allCustomers') : t('parties.allSuppliers') },
                 { id: 'বকেয়া আছে', label: isEngineer ? t('parties.hasReceivable') : t('parties.hasDue') },
@@ -818,7 +818,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   key={p.id}
                   onClick={() => setFilterDue(p.id)}
                   className={cn(
-                    "px-3.5 py-1.5 rounded-md text-xs font-bold transition-all border whitespace-nowrap",
+                    "px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-md text-xs font-bold transition-all border whitespace-nowrap shrink-0",
                     filterDue === p.id
                       ? "bg-blue-600 text-white border-blue-600 shadow-xs"
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -947,7 +947,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
             {loading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                  <div key={n} className="bg-white border border-slate-200/80 rounded-xl p-4 shadow-xs space-y-3 animate-pulse max-w-[320px] w-full">
+                  <div key={n} className="bg-white border border-slate-200/80 rounded-xl p-4 shadow-xs space-y-3 animate-pulse sm:max-w-[320px] w-full">
                     <div className="flex items-center gap-3">
                       <div className="w-11 h-11 rounded-xl bg-slate-200" />
                       <div className="flex-1 space-y-2">
@@ -1004,7 +1004,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                       <div
                         key={p.id}
                         onClick={() => router.push(profileRoute)}
-                        className="group relative bg-white border border-slate-200/90 hover:border-blue-500 rounded-2xl p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer overflow-hidden w-full max-w-[320px]"
+                        className="group relative bg-white border border-slate-200/90 hover:border-blue-500 rounded-2xl p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer overflow-hidden w-full sm:max-w-[320px]"
                       >
                         {/* Sleek Top Accent Line */}
                         <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-500" />
@@ -1145,7 +1145,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                     <div
                       key={p.id}
                       onClick={() => router.push(profileRoute)}
-                      className="group relative bg-white border border-slate-200/80 hover:border-blue-400 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer overflow-hidden w-full max-w-[320px]"
+                      className="group relative bg-white border border-slate-200/80 hover:border-blue-400 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer overflow-hidden w-full sm:max-w-[320px]"
                     >
                       {/* Top Gradient Accent Line */}
                       <div className={cn(
@@ -1461,15 +1461,24 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                   const engRole = p.customerType || 'সিভিল ইঞ্জিনিয়ার';
                   const profileRoute = isEngineer ? `/engineers/${p.id}` : isCustomer ? `/customers/${p.id}` : `/suppliers/${p.id}`;
 
+                  const accentBorder = isEngineer
+                    ? 'border-l-blue-500'
+                    : (p.totalDue || 0) > 0
+                      ? 'border-l-rose-500'
+                      : 'border-l-emerald-500';
+
                   return (
                     <div
                       key={p.id}
                       onClick={() => router.push(profileRoute)}
-                      className="p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-2.5 active:scale-[0.99] transition-transform cursor-pointer"
+                      className={cn(
+                        "rounded-2xl bg-white border border-slate-200/90 border-l-4 shadow-xs overflow-hidden active:scale-[0.99] transition-transform cursor-pointer",
+                        accentBorder
+                      )}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="p-3.5 flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-600 font-bold text-sm flex items-center justify-center border border-blue-200 flex-shrink-0 overflow-hidden">
+                          <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 font-bold text-sm flex items-center justify-center border border-blue-200 flex-shrink-0 overflow-hidden">
                             {p.photoUrl ? (
                               /* eslint-disable-next-line @next/next/no-img-element */
                               <img src={p.photoUrl} alt="" className="w-full h-full object-cover" />
@@ -1487,6 +1496,15 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                         </div>
 
                         <div className="flex items-center gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                          {p.phone && (
+                            <a
+                              href={`tel:${p.phone}`}
+                              className="h-8 w-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center active:scale-95"
+                              title={t('parties.callShortTitle')}
+                            >
+                              <Phone className="w-3.5 h-3.5" />
+                            </a>
+                          )}
                           <TableRowActionMenu
                             onView={() => router.push(profileRoute)}
                             onEdit={() => openEdit(p)}
@@ -1497,23 +1515,23 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
-                        <span className="inline-block font-bold text-[11px] px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">
+                      <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <span className="inline-block font-bold text-[11px] px-2.5 py-0.5 rounded-lg bg-white border border-slate-200/80 text-slate-700 truncate max-w-[55%]">
                           {isEngineer
                             ? getPartyTypeLabel(engRole)
                             : isCustomer
                             ? (isContractor ? t('parties.typeContractor') : isWholesale ? t('parties.typeWholesale') : t('parties.typeRetailBuyer'))
                             : getPartyTypeLabel(suppType)}
                         </span>
-                        <div className="text-right">
-                          <span className="text-[10px] text-slate-400 font-semibold block">
-                            {isEngineer ? t('parties.mobileDueBalance') : t('parties.totalDueCardLabel')}
+                        <div className="text-right flex-shrink-0">
+                          <span className="text-[10px] text-slate-400 font-semibold block leading-tight">
+                            {isEngineer ? t('parties.mobileDueBalance') : (p.totalDue || 0) < 0 ? t('parties.statusAdvance') : t('parties.totalDueCardLabel')}
                           </span>
                           <span className={cn(
-                            "font-black text-sm",
+                            "font-black text-sm leading-tight",
                             isEngineer
                               ? "text-emerald-700"
-                              : (p.totalDue || 0) < 0 ? "text-emerald-600" : "text-rose-600"
+                              : (p.totalDue || 0) < 0 ? "text-emerald-600" : (p.totalDue || 0) > 0 ? "text-rose-600" : "text-slate-600"
                           )}>
                             {isEngineer
                               ? `৳ ${fmtNum(p.totalDue || 0)}`
@@ -1801,7 +1819,7 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
           <div className="w-full bg-slate-100 border-2 border-slate-300 shadow-xl rounded-md overflow-hidden flex flex-col min-h-[calc(100vh-100px)]">
             
             {/* FRAME TOP HEADER BAR */}
-            <div className="bg-white border-b border-slate-300 px-6 py-3.5 flex items-center justify-between shadow-xs flex-shrink-0">
+            <div className="bg-white border-b border-slate-300 px-3.5 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between shadow-xs flex-shrink-0">
               <div className="flex items-center gap-3">
                 <Button 
                   variant="ghost"
@@ -1836,14 +1854,14 @@ export default function PartyManagementPage({ type }: PartyManagementPageProps) 
             </div>
 
             {/* MAIN FORM GRID INSIDE FRAME */}
-            <form onSubmit={handleSubmit} className="p-4 md:p-6 w-full space-y-6 flex-1 overflow-y-auto font-bengali">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form onSubmit={handleSubmit} className="p-3 sm:p-4 md:p-6 w-full space-y-4 sm:space-y-6 flex-1 overflow-y-auto font-bengali">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
                 
                 {/* --- LEFT COLUMN (WIDE ~75%) --- */}
-                <div className="lg:col-span-9 space-y-5">
+                <div className="lg:col-span-9 space-y-4 sm:space-y-5">
                   
                   {/* STEP 1 */}
-                  <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                  <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                     <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                       <span className="w-6 h-6 rounded-md bg-blue-600 text-white font-black text-xs flex items-center justify-center shadow-xs">
                         {formatDigits(1)}

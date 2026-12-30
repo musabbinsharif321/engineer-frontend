@@ -182,8 +182,8 @@ export default function StockSheetReportPage() {
               </Button>
             </Link>
             <div>
-              <h2 className="text-2xl font-bold text-slate-900 font-bengali flex items-center gap-2">
-                <Package className="w-6 h-6 text-orange-600" />
+              <h2 className="text-lg sm:text-2xl font-bold text-slate-900 font-bengali flex items-center gap-2">
+                <Package className="w-5 h-5 sm:w-6 sm:h-6 text-orange-600 shrink-0" />
                 {t('stockSheet.pageTitle')}
               </h2>
               <p className="text-slate-500 font-bengali text-xs">
@@ -192,19 +192,19 @@ export default function StockSheetReportPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               onClick={() => fetchProducts()}
               variant="outline"
               size="sm"
-              className="rounded-xl border-slate-200 text-slate-700 font-bengali text-xs gap-1.5"
+              className="h-9 rounded-xl border-slate-200 text-slate-700 font-bengali text-xs gap-1.5"
             >
               <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
               {t('stockSheet.refresh')}
             </Button>
             <Button
               onClick={() => printElement('stock-sheet-printable-wrapper')}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all py-2.5 px-4"
+              className="flex-1 sm:flex-initial h-9 bg-emerald-600 hover:bg-emerald-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all px-4"
             >
               <Printer className="w-4 h-4" />
               {t('stockSheet.printSheetBtn')}
@@ -213,29 +213,29 @@ export default function StockSheetReportPage() {
         </div>
 
         {/* Summary Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 font-bengali">
-          <Card className="border-slate-200 shadow-sm rounded-xl bg-white">
-            <CardContent className="p-4">
-              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">{t('stockSheet.statTotalProducts')}</p>
-              <p className="text-xl font-black text-slate-800 mt-1">{t('stockSheet.itemsCount', { count: formatDigits(products.length, lang) })}</p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 font-bengali">
+          <Card className="border-slate-200 shadow-sm rounded-2xl sm:rounded-xl bg-white">
+            <CardContent className="p-3 sm:p-4">
+              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold truncate">{t('stockSheet.statTotalProducts')}</p>
+              <p className="text-base sm:text-xl font-black text-slate-800 mt-1 truncate">{t('stockSheet.itemsCount', { count: formatDigits(products.length, lang) })}</p>
             </CardContent>
           </Card>
-          <Card className="border-slate-200 shadow-sm rounded-xl bg-white">
-            <CardContent className="p-4">
-              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">{t('stockSheet.statTotalCategories')}</p>
-              <p className="text-xl font-black text-blue-600 mt-1">{t('stockSheet.categoriesCount', { count: formatDigits(printCategories.length, lang) })}</p>
+          <Card className="border-slate-200 shadow-sm rounded-2xl sm:rounded-xl bg-white">
+            <CardContent className="p-3 sm:p-4">
+              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold truncate">{t('stockSheet.statTotalCategories')}</p>
+              <p className="text-base sm:text-xl font-black text-blue-600 mt-1 truncate">{t('stockSheet.categoriesCount', { count: formatDigits(printCategories.length, lang) })}</p>
             </CardContent>
           </Card>
-          <Card className="border-slate-200 shadow-sm rounded-xl bg-white">
-            <CardContent className="p-4">
-              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">{t('stockSheet.statReportDate')}</p>
-              <p className="text-lg font-black text-emerald-600 mt-1">{formatSheetDate(selectedDate, 'dd MMMM - yyyy', lang)}</p>
+          <Card className="border-slate-200 shadow-sm rounded-2xl sm:rounded-xl bg-white">
+            <CardContent className="p-3 sm:p-4">
+              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold truncate">{t('stockSheet.statReportDate')}</p>
+              <p className="text-sm sm:text-lg font-black text-emerald-600 mt-1 truncate">{formatSheetDate(selectedDate, 'dd MMMM - yyyy', lang)}</p>
             </CardContent>
           </Card>
-          <Card className="border-slate-200 shadow-sm rounded-xl bg-white">
-            <CardContent className="p-4">
-              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">{t('stockSheet.statTotalStockValue')}</p>
-              <p className="text-xl font-black text-orange-600 mt-1">{formatCurrency(totalStockValue, lang, true)}</p>
+          <Card className="border-slate-200 shadow-sm rounded-2xl sm:rounded-xl bg-white">
+            <CardContent className="p-3 sm:p-4">
+              <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold truncate">{t('stockSheet.statTotalStockValue')}</p>
+              <p className="text-base sm:text-xl font-black text-orange-600 mt-1 truncate">{formatCurrency(totalStockValue, lang, true)}</p>
             </CardContent>
           </Card>
         </div>
@@ -252,7 +252,7 @@ export default function StockSheetReportPage() {
                 className="pl-9 bg-white border-slate-200 text-xs rounded-xl" 
               />
             </div>
-            <div className="flex gap-1 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar w-full sm:w-auto pb-0.5 sm:pb-0">
               {categories.map(cat => (
                 <button
                   key={cat}
@@ -270,7 +270,66 @@ export default function StockSheetReportPage() {
             </div>
           </div>
 
-          <CardContent className="p-0 overflow-x-auto">
+          <CardContent className="p-0">
+            {/* Mobile Stock Cards (md:hidden) */}
+            <div className="md:hidden p-3 space-y-2.5 bg-slate-50/50 font-bengali">
+              {loading ? (
+                <div className="text-center py-12 text-slate-400 font-bold text-xs">{t('stockSheet.loading')}</div>
+              ) : filteredProducts.length === 0 ? (
+                <div className="text-center py-12 text-slate-400 font-bold text-xs bg-white rounded-2xl border border-dashed border-slate-200">
+                  {t('stockSheet.noProductsFound')}
+                </div>
+              ) : (
+                filteredProducts.map((p) => {
+                  const itemValue = p.buyPrice * p.stock;
+                  const stockInfo = formatDualStock(p.stock, p.unit, p.category, lang);
+                  const isLow = p.stock <= p.alertThreshold;
+                  return (
+                    <div
+                      key={p.id}
+                      className={cn(
+                        "rounded-2xl bg-white border border-slate-200/90 border-l-4 shadow-xs overflow-hidden",
+                        isLow ? "border-l-rose-500" : "border-l-emerald-500"
+                      )}
+                    >
+                      <div className="p-3.5 flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-black text-slate-900 text-sm truncate">{p.name}</p>
+                          {p.brand && <p className="text-[11px] text-slate-400 font-medium truncate">{p.brand}</p>}
+                        </div>
+                        <span className={cn(
+                          "px-2 py-0.5 rounded-md text-[10px] font-bold uppercase shrink-0",
+                          p.category === 'রড' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
+                          p.category === 'সিমেন্ট' ? 'bg-amber-50 text-amber-700 border border-amber-100' :
+                          p.category === 'রিং' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
+                          'bg-slate-100 text-slate-600'
+                        )}>
+                          {td(p.category)}
+                        </span>
+                      </div>
+                      <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2.5 grid grid-cols-3 gap-2 text-xs">
+                        <div>
+                          <span className="text-[10px] text-slate-400 font-semibold block">{t('stockSheet.colBuyRate')}</span>
+                          <span className="font-bold text-slate-700">{p.buyPrice > 0 ? formatCurrency(p.buyPrice, lang, true) : '—'}</span>
+                        </div>
+                        <div className="text-center">
+                          <span className="text-[10px] text-slate-400 font-semibold block">{t('stockSheet.colCurrentStock')}</span>
+                          <span className={cn("font-black", isLow ? "text-rose-600" : "text-slate-800")}>{stockInfo.main}</span>
+                          {stockInfo.sub && <span className="text-[9px] text-slate-500 block font-semibold">{stockInfo.sub}</span>}
+                        </div>
+                        <div className="text-right">
+                          <span className="text-[10px] text-slate-400 font-semibold block">{t('stockSheet.colTotalValue')}</span>
+                          <span className="font-black text-slate-900">{itemValue > 0 ? formatCurrency(itemValue, lang, true) : '—'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Stock Table (hidden md:block) */}
+            <div className="hidden md:block overflow-x-auto">
             <Table>
               <TableHeader className="bg-slate-50">
                 <TableRow className="hover:bg-transparent">
@@ -328,6 +387,7 @@ export default function StockSheetReportPage() {
                 })}
               </TableBody>
             </Table>
+            </div>
           </CardContent>
         </Card>
 
@@ -348,7 +408,7 @@ export default function StockSheetReportPage() {
             </Button>
           </div>
 
-          <div className="bg-slate-100 p-4 sm:p-8 rounded-2xl border border-slate-200 flex justify-center">
+          <div className="bg-slate-100 p-2.5 sm:p-8 rounded-2xl border border-slate-200 flex justify-center">
             {/* Printed Sheet Preview */}
             <div 
               className="bg-white text-black p-4 sm:p-6 shadow-md rounded border border-black/20 w-full max-w-[750px] overflow-x-auto font-bengali text-[13px] leading-tight"

@@ -756,7 +756,7 @@ export function CascadingProductSelector({
                 type="button"
                 onClick={() => handleCategorySelect(cat)}
                 className={cn(
-                  'py-2 px-3.5 rounded-xl font-black text-xs transition-all border flex items-center justify-center gap-1.5 cursor-pointer',
+                  'min-h-[40px] sm:min-h-0 py-2 px-3.5 rounded-xl font-black text-xs transition-all border flex items-center justify-center gap-1.5 cursor-pointer',
                   isSelected
                     ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white border-orange-700 shadow-md shadow-orange-500/20 scale-[1.02]'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100/80 hover:border-slate-300'

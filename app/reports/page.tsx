@@ -1160,7 +1160,7 @@ function MasterReportsContent() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {activeTab !== 'hub' && (
               <Button
                 variant="outline"
@@ -1198,7 +1198,7 @@ function MasterReportsContent() {
         </div>
 
         {/* TOP TABS NAVIGATION */}
-        <div className="bg-slate-100/90 p-1.5 rounded-2xl flex flex-nowrap md:flex-wrap overflow-x-auto custom-scrollbar gap-1 border border-slate-200/80">
+        <div className="bg-slate-100/90 p-1.5 rounded-2xl flex flex-nowrap md:flex-wrap overflow-x-auto no-scrollbar gap-1 border border-slate-200/80">
           {[
             { id: 'hub', label: t('reports.tabHub'), icon: Layers },
             { id: 'sales', label: t('reports.tabSales'), icon: ShoppingBag },
@@ -1230,9 +1230,9 @@ function MasterReportsContent() {
 
         {/* COMMON DATE FILTER BAR (Shown on sub-reports requiring date filtering) */}
         {activeTab !== 'hub' && activeTab !== 'stock' && activeTab !== 'dues' && activeTab !== 'daily_closing' && (
-          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-black text-slate-500 mr-1 flex items-center gap-1">
+          <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar w-full sm:w-auto pb-0.5 sm:pb-0">
+              <span className="text-xs font-black text-slate-500 mr-1 flex items-center gap-1 shrink-0">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" /> {t('reports.periodLabel')}
               </span>
               {[
@@ -1249,7 +1249,7 @@ function MasterReportsContent() {
                   key={p.id}
                   onClick={() => applyDatePreset(p.id as DatePreset)}
                   className={cn(
-                    "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                    "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0",
                     datePreset === p.id
                       ? "bg-orange-500 text-white shadow-xs"
                       : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -1261,9 +1261,9 @@ function MasterReportsContent() {
             </div>
 
             {/* Custom Range Inputs */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-xl border border-slate-200">
-                <span className="text-[11px] font-bold text-slate-400">{t('reports.startLabel')}</span>
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-1 bg-slate-50 px-2 py-1.5 sm:py-1 rounded-xl border border-slate-200 min-w-0">
+                <span className="text-[11px] font-bold text-slate-400 shrink-0">{t('reports.startLabel')}</span>
                 <input
                   type="date"
                   value={startDate}
@@ -1271,12 +1271,12 @@ function MasterReportsContent() {
                     setStartDate(e.target.value);
                     setDatePreset('custom');
                   }}
-                  className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                  className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer min-w-0 w-full sm:w-auto"
                 />
               </div>
-              <span className="text-slate-400 font-bold text-xs">—</span>
-              <div className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-xl border border-slate-200">
-                <span className="text-[11px] font-bold text-slate-400">{t('reports.endLabel')}</span>
+              <span className="hidden sm:inline text-slate-400 font-bold text-xs">—</span>
+              <div className="flex items-center gap-1 bg-slate-50 px-2 py-1.5 sm:py-1 rounded-xl border border-slate-200 min-w-0">
+                <span className="text-[11px] font-bold text-slate-400 shrink-0">{t('reports.endLabel')}</span>
                 <input
                   type="date"
                   value={endDate}
@@ -1284,7 +1284,7 @@ function MasterReportsContent() {
                     setEndDate(e.target.value);
                     setDatePreset('custom');
                   }}
-                  className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                  className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer min-w-0 w-full sm:w-auto"
                 />
               </div>
             </div>
@@ -1649,7 +1649,7 @@ function MasterReportsContent() {
                   ) : (
                     <>
                       {filteredOrders.map((o) => (
-                        <div key={o.id} className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">
+                        <div key={o.id} className={cn("bg-white rounded-2xl border border-slate-200/90 border-l-4 p-3.5 shadow-xs space-y-2.5", o.dueAmount > 0 ? "border-l-rose-500" : "border-l-emerald-500")}>
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
@@ -2416,7 +2416,7 @@ function MasterReportsContent() {
                       const retailTotal = (p.stock || 0) * (p.sellPrice || 0);
                       const potProfit = retailTotal - costTotal;
                       return (
-                        <div key={p.id} className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">
+                        <div key={p.id} className={cn("bg-white rounded-2xl border border-slate-200/90 border-l-4 p-3.5 shadow-xs space-y-2.5", p.stock <= 0 ? "border-l-rose-500" : p.stock <= 5 ? "border-l-amber-500" : "border-l-emerald-500")}>
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="text-sm font-black text-slate-900 truncate">{p.name}</p>

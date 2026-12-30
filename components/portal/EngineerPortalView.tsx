@@ -276,51 +276,51 @@ export function EngineerPortalView({
           </div>
 
           {/* 4 KPI & Volume Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white rounded-2xl border border-[#e6dcc8] p-4 shadow-2xs flex items-start justify-between gap-2">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="bg-white rounded-2xl border border-[#e6dcc8] p-3 sm:p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#7a6751]">{t('portal.totalCommissionEarned')}</p>
-                <p className="text-lg sm:text-xl font-black text-[#0f293a] mt-1 truncate">
+                <p className="text-[10px] sm:text-[11px] font-bold text-[#7a6751] truncate">{t('portal.totalCommissionEarned')}</p>
+                <p className="text-base sm:text-xl font-black text-[#0f293a] mt-1 truncate">
                   {fmtTaka(profile.summary.total_commission_earned, c)}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-[#0f293a]/10 text-[#0f293a] flex items-center justify-center flex-shrink-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#0f293a]/10 text-[#0f293a] flex items-center justify-center flex-shrink-0">
                 <Award className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-2xs flex items-start justify-between gap-2">
+            <div className="bg-white rounded-2xl border border-emerald-200/80 p-3 sm:p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-emerald-800">{t('portal.totalWithdrawn')}</p>
-                <p className="text-lg sm:text-xl font-black text-emerald-700 mt-1 truncate">
+                <p className="text-[10px] sm:text-[11px] font-bold text-emerald-800 truncate">{t('portal.totalWithdrawn')}</p>
+                <p className="text-base sm:text-xl font-black text-emerald-700 mt-1 truncate">
                   {fmtTaka(profile.summary.total_commission_paid, c)}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
                 <Wallet className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-[#e6dcc8] p-4 shadow-2xs flex items-start justify-between gap-2">
+            <div className="bg-white rounded-2xl border border-[#e6dcc8] p-3 sm:p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#7a6751]">{t('portal.totalReferredRod')}</p>
-                <p className="text-sm sm:text-base font-black text-[#0f293a] mt-1">
+                <p className="text-[10px] sm:text-[11px] font-bold text-[#7a6751] truncate">{t('portal.totalReferredRod')}</p>
+                <p className="text-sm sm:text-base font-black text-[#0f293a] mt-1 truncate">
                   {fmtRodWeight(totalRodKg, lang)}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#0f293a] flex items-center justify-center flex-shrink-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 text-[#0f293a] flex items-center justify-center flex-shrink-0">
                 <Layers className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-[#e6dcc8] p-4 shadow-2xs flex items-start justify-between gap-2">
+            <div className="bg-white rounded-2xl border border-[#e6dcc8] p-3 sm:p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#8c6b1c]">{t('portal.totalReferredCement')}</p>
-                <p className="text-base sm:text-lg font-black text-[#9a741c] mt-1">
+                <p className="text-[10px] sm:text-[11px] font-bold text-[#8c6b1c] truncate">{t('portal.totalReferredCement')}</p>
+                <p className="text-sm sm:text-lg font-black text-[#9a741c] mt-1 truncate">
                   {t('portal.cementBagsQty', { qty: fmtQty(totalCementBags) })}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-amber-100 text-[#9a741c] flex items-center justify-center flex-shrink-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-100 text-[#9a741c] flex items-center justify-center flex-shrink-0">
                 <Package className="w-4 h-4" />
               </div>
             </div>
@@ -559,20 +559,20 @@ export function EngineerPortalView({
                 </div>
 
                 {/* Mobile Cards */}
-                <div className="md:hidden divide-y divide-[#f2eadc]">
+                <div className="md:hidden p-3 space-y-2.5 bg-[#faf8f5]/70">
                   {filteredCommissions.map((entry) => (
-                    <div key={entry.id} className="p-4 space-y-2">
-                      <div className="flex items-start justify-between gap-2">
+                    <div key={entry.id} className="rounded-2xl bg-white border border-[#e6dcc8] border-l-4 border-l-[#b88e2d] shadow-xs overflow-hidden">
+                      <div className="p-3.5 flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-xs font-extrabold text-[#0f293a]">
+                          <p className="text-xs font-extrabold text-[#0f293a] truncate">
                             {entry.customer_name || generalCustomerFallback}
                           </p>
                           {entry.site_name && (
-                            <p className="text-[11px] text-[#8c6b1c] font-semibold flex items-center gap-1">
-                              <MapPin className="w-3 h-3" /> {entry.site_name}
+                            <p className="text-[11px] text-[#8c6b1c] font-semibold flex items-center gap-1 mt-0.5">
+                              <MapPin className="w-3 h-3 shrink-0" /> <span className="truncate">{entry.site_name}</span>
                             </p>
                           )}
-                          <p className="text-[11px] text-[#7a6751]">
+                          <p className="text-[11px] text-[#7a6751] mt-0.5">
                             {entry.invoice_no} • {entry.date}
                           </p>
                         </div>
@@ -580,8 +580,8 @@ export function EngineerPortalView({
                           + {fmtTaka(entry.commission, c)}
                         </span>
                       </div>
-                      <div className="flex flex-wrap gap-2 text-[11px]">
-                        <span className="px-2.5 py-1 rounded-lg bg-[#faf8f5] border border-[#ece2d0] font-semibold text-[#0f293a]">
+                      <div className="bg-[#faf8f5] border-t border-[#efe6d6] px-3.5 py-2 flex flex-wrap gap-1.5 text-[11px]">
+                        <span className="px-2.5 py-1 rounded-lg bg-white border border-[#ece2d0] font-semibold text-[#0f293a]">
                           {t('portal.rodLabelColon')} {fmtQty(entry.rod_kg)} {t('portal.kgUnit')}
                           {entry.rod_rate > 0 ? ` (×${fmtTaka(entry.rod_rate, c)})` : ''}
                         </span>
@@ -672,15 +672,15 @@ export function EngineerPortalView({
                   </table>
                 </div>
 
-                <div className="md:hidden divide-y divide-[#f2eadc]">
+                <div className="md:hidden p-3 space-y-2.5 bg-[#faf8f5]/70">
                   {filteredPayouts.map((p) => (
-                    <div key={p.id} className="p-4 flex items-center justify-between gap-3">
+                    <div key={p.id} className="rounded-2xl bg-white border border-[#e6dcc8] border-l-4 border-l-emerald-500 shadow-xs p-3.5 flex items-center justify-between gap-3">
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-xs font-extrabold text-[#0f293a]">{p.invoice_no}</p>
                         <p className="text-[11px] text-[#7a6751]">
                           {p.date} • {paymentMethodLabel(p.payment_method, lang)}
                         </p>
-                        {p.note && <p className="text-[11px] text-[#6b583e]">{p.note}</p>}
+                        {p.note && <p className="text-[11px] text-[#6b583e] line-clamp-2">{p.note}</p>}
                       </div>
                       <span className="text-sm font-black text-emerald-700 flex-shrink-0">
                         {fmtTaka(p.amount, c)}

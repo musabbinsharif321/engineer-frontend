@@ -52,6 +52,45 @@ export default function SettingsPage() {
   const [testSmsPhone, setTestSmsPhone] = useState('');
   const [isTestingSms, setIsTestingSms] = useState(false);
 
+  // 0.2.1 Auto-Email Invoice Settings State
+  const [isSavingEmailInvoice, setIsSavingEmailInvoice] = useState(false);
+  const [testInvoiceEmail, setTestInvoiceEmail] = useState('');
+  const [isTestingEmailInvoice, setIsTestingEmailInvoice] = useState(false);
+  const emailInvoiceEnabled = shopSettings?.email_invoice_enabled !== false;
+
+  const handleToggleEmailInvoice = async () => {
+    const nextVal = !emailInvoiceEnabled;
+    try {
+      setIsSavingEmailInvoice(true);
+      await updateSettings({ email_invoice_enabled: nextVal });
+      toast.success(
+        nextVal
+          ? (isEn ? 'Auto-Email Invoice enabled.' : 'অটো-ইমেইল ইনভয়েস চালু করা হয়েছে।')
+          : (isEn ? 'Auto-Email Invoice disabled.' : 'অটো-ইমেইল ইনভয়েস বন্ধ করা হয়েছে।')
+      );
+    } catch (err: any) {
+      toast.error(err?.message || (isEn ? 'Failed to update email setting.' : 'ইমেইল সেটিং আপডেট করা যায়নি।'));
+    } finally {
+      setIsSavingEmailInvoice(false);
+    }
+  };
+
+  const handleSendTestInvoiceEmail = async () => {
+    if (!testInvoiceEmail.trim()) {
+      toast.error(isEn ? 'Enter a test email address first.' : 'টেস্ট করার জন্য একটি ইমেইল ঠিকানা লিখুন।');
+      return;
+    }
+    try {
+      setIsTestingEmailInvoice(true);
+      const res = await api.settings.testEmail(testInvoiceEmail.trim());
+      toast.success(res.detail || (isEn ? 'Test invoice email sent!' : 'টেস্ট ইনভয়েস ইমেইল পাঠানো হয়েছে!'));
+    } catch (err: any) {
+      toast.error(err?.message || (isEn ? 'Failed to send test email.' : 'টেস্ট ইমেইল পাঠানো যায়নি।'));
+    } finally {
+      setIsTestingEmailInvoice(false);
+    }
+  };
+
   // 0.3 Weighted Average Cost (WAC) Dynamic Toggle State
   const [isSavingWac, setIsSavingWac] = useState(false);
   const wacEnabled = shopSettings?.weighted_average_cost_enabled !== false;
@@ -1125,6 +1164,69 @@ export default function SettingsPage() {
           </Card>
         )}
 
+        {/* 1.4.5 AUTO-EMAIL INVOICE CARD (GMAIL / BREVO / SMTP) */}
+        {isAdmin && (
+          <Card className="border-slate-200 shadow-sm rounded-3xl overflow-hidden bg-white">
+            <CardHeader className="bg-indigo-50/70 border-b border-indigo-100 py-4 px-4 sm:px-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2 text-base font-black text-slate-900">
+                  <Mail className="w-5 h-5 text-indigo-600" />
+                  {isEn ? 'Auto-Email Invoice (Gmail / Email)' : 'অটো-ইমেইল ইনভয়েস (Gmail / Email)'}
+                </CardTitle>
+                <button
+                  type="button"
+                  disabled={isSavingEmailInvoice}
+                  onClick={handleToggleEmailInvoice}
+                  className={cn(
+                    "px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer border self-start sm:self-auto disabled:opacity-60",
+                    emailInvoiceEnabled
+                      ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
+                      : "bg-slate-100 text-slate-600 border-slate-300"
+                  )}
+                >
+                  {emailInvoiceEnabled
+                    ? (isEn ? 'AUTO-EMAIL ON' : 'অটো-ইমেইল চালু')
+                    : (isEn ? 'AUTO-EMAIL OFF' : 'অটো-ইমেইল বন্ধ')}
+                </button>
+              </div>
+              <CardDescription className="text-xs text-slate-500 font-semibold mt-0.5">
+                {isEn
+                  ? 'When enabled, every new sales invoice or payment receipt is automatically emailed with the full itemized invoice to the customer’s saved email address.'
+                  : 'চালু থাকলে নতুন বিক্রয় ইনভয়েস বা পেমেন্ট রসিদ তৈরি হলেই গ্রাহকের সেভ করা ইমেইলে (Gmail) পূর্ণাঙ্গ ইনভয়েসসহ অটোমেটিক ইমেইল চলে যাবে।'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-1 max-w-md">
+                  <Input
+                    type="email"
+                    value={testInvoiceEmail}
+                    onChange={(e) => setTestInvoiceEmail(e.target.value)}
+                    placeholder={isEn ? 'Enter test Gmail (e.g. name@gmail.com)' : 'টেস্ট Gmail লিখুন (যেমন: name@gmail.com)'}
+                    className="font-mono text-xs rounded-xl bg-slate-50/60 h-10 sm:h-9"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isTestingEmailInvoice}
+                    onClick={handleSendTestInvoiceEmail}
+                    className="h-10 sm:h-9 px-3.5 rounded-xl text-xs font-bold border-indigo-300 text-indigo-800 hover:bg-indigo-50 shrink-0 cursor-pointer"
+                  >
+                    {isTestingEmailInvoice
+                      ? (isEn ? 'Sending...' : 'পাঠানো হচ্ছে...')
+                      : (isEn ? 'Test Email' : 'টেস্ট ইমেইল')}
+                  </Button>
+                </div>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  {isEn
+                    ? 'Tip: Save the customer’s Gmail in Parties → Customers to deliver invoices automatically.'
+                    : 'টিপস: কাস্টমার প্রোফাইলে ইমেইল সেভ থাকলেই অটো-ইমেইল যাবে।'}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* 1.5 PARTNER MANAGEMENT CARD */}
         {isAdmin && (
           <Card className="border-slate-200 shadow-sm rounded-3xl overflow-hidden bg-white">
@@ -1174,7 +1276,46 @@ export default function SettingsPage() {
                 </div>
               </form>
 
-              <div className="border border-slate-200 rounded-2xl overflow-x-auto">
+              {/* Mobile Partners Cards (md:hidden) */}
+              <div className="md:hidden space-y-2">
+                {partnersLoading ? (
+                  <div className="text-center py-6 text-xs text-slate-400 font-semibold">{t('settings.loadingPartners')}</div>
+                ) : partners.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-slate-400 font-semibold border border-dashed border-slate-200 rounded-2xl">
+                    {t('settings.noPartners')}
+                  </div>
+                ) : (
+                  partners.map((p, idx) => (
+                    <div
+                      key={p.id || idx}
+                      className="rounded-2xl bg-white border border-slate-200/90 border-l-4 border-l-emerald-500 p-3 shadow-2xs flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">#{formatDigits(idx + 1)}</span>
+                          <p className="font-black text-slate-900 text-xs truncate">{p.name}</p>
+                        </div>
+                        <a href={`tel:${p.phone}`} className="font-mono text-[11px] font-semibold text-blue-700 hover:underline mt-0.5 inline-block">
+                          {p.phone}
+                        </a>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeletePartner(p)}
+                        className="h-9 w-9 p-0 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl shrink-0 cursor-pointer"
+                        title={t('settings.deletePartnerTitle')}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Desktop Partners Table */}
+              <div className="hidden md:block border border-slate-200 rounded-2xl overflow-x-auto">
                 <Table>
                   <TableHeader className="bg-slate-50">
                     <TableRow className="text-xs">
@@ -1373,21 +1514,27 @@ export default function SettingsPage() {
             </CardHeader>
 
             {/* Mobile User Access Cards (md:hidden) */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden p-3 space-y-2.5 bg-slate-50/50">
               {usersLoading ? (
                 <div className="py-10 text-center text-slate-400 font-bold text-xs">
                   {t('settings.loadingUsers')}
                 </div>
               ) : usersList.length === 0 ? (
-                <div className="py-10 text-center text-slate-400 font-bold text-xs">
+                <div className="py-10 text-center text-slate-400 font-bold text-xs bg-white rounded-2xl border border-dashed border-slate-200">
                   {t('settings.noUsersFound')}
                 </div>
               ) : (
                 usersList.map((u) => {
                   const isActive = u.is_active !== false;
                   return (
-                    <div key={u.id} className="p-3.5 space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
+                    <div
+                      key={u.id}
+                      className={cn(
+                        "rounded-2xl bg-white border border-slate-200/90 border-l-4 shadow-xs overflow-hidden",
+                        isActive ? "border-l-emerald-500" : "border-l-rose-400"
+                      )}
+                    >
+                      <div className="p-3.5 flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className={cn(
                             "w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0 border overflow-hidden",
@@ -1418,7 +1565,7 @@ export default function SettingsPage() {
                             size="sm"
                             variant="ghost"
                             onClick={() => handleOpenEditUser(u)}
-                            className="h-8 w-8 p-0 rounded-lg hover:bg-blue-50 text-slate-600 hover:text-blue-600 cursor-pointer"
+                            className="h-9 w-9 p-0 rounded-xl hover:bg-blue-50 text-slate-600 hover:text-blue-600 cursor-pointer"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </Button>
@@ -1428,7 +1575,7 @@ export default function SettingsPage() {
                               variant="ghost"
                               onClick={() => handleDeleteUser(u.id, u.full_name || u.username)}
                               disabled={deletingUserId === u.id}
-                              className="h-8 w-8 p-0 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              className="h-9 w-9 p-0 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
@@ -1436,7 +1583,7 @@ export default function SettingsPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                      <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2 flex items-center justify-between gap-2">
                         <div>{getRoleBadge(u.role)}</div>
                         <button
                           type="button"
@@ -1585,7 +1732,7 @@ export default function SettingsPage() {
 
       {/* USER ADD / EDIT MODAL */}
       <Dialog open={isUserModalOpen} onOpenChange={setIsUserModalOpen}>
-        <DialogContent className={cn("max-w-md rounded-2xl p-6 bg-white", fontClass)} data-no-bangla="true">
+        <DialogContent className={cn("max-w-md rounded-2xl p-4 sm:p-6 bg-white", fontClass)} data-no-bangla="true">
           <DialogHeader>
             <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
               {editingUser ? <Edit2 className="w-5 h-5 text-blue-600" /> : <UserPlus className="w-5 h-5 text-blue-600" />}

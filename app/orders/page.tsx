@@ -796,81 +796,112 @@ export default function OrdersPage() {
 
         {/* Summary Widgets */}
         <div className="grid grid-cols-3 md:grid-cols-3 gap-2 md:gap-6">
-          <Card className="border-2 border-orange-100 bg-orange-50/50 shadow-sm rounded-2xl md:rounded-md">
-            <CardContent className="p-3 md:p-6 flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-4 min-w-0">
-              <div className="w-8 h-8 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-orange-600 text-white shadow-xs shrink-0">
-                <Clock className="w-4 h-4 md:w-6 md:h-6" />
+          <Card className="border md:border-2 border-orange-100 bg-orange-50/50 shadow-xs md:shadow-sm rounded-2xl md:rounded-md">
+            <CardContent className="p-2.5 md:p-6 flex flex-col md:flex-row items-start md:items-center gap-1.5 md:gap-4 min-w-0">
+              <div className="w-7 h-7 md:w-12 md:h-12 rounded-lg md:rounded-md flex items-center justify-center bg-orange-600 text-white shadow-xs shrink-0">
+                <Clock className="w-3.5 h-3.5 md:w-6 md:h-6" />
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">{t('orders.statPending')}</p>
-                <p className="text-base md:text-2xl font-black font-bengali text-orange-700 mt-0.5">{t('orders.countTi', { count: formatDigits(pendingOrdersCount) })}</p>
+                <p className="text-[15px] md:text-2xl font-black font-bengali text-orange-700 mt-0.5">{t('orders.countTi', { count: formatDigits(pendingOrdersCount) })}</p>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-2 border-emerald-100 bg-emerald-50/50 shadow-sm rounded-2xl md:rounded-md">
-            <CardContent className="p-3 md:p-6 flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-4 min-w-0">
-              <div className="w-8 h-8 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-emerald-600 text-white shadow-xs shrink-0">
-                <CheckCircle2 className="w-4 h-4 md:w-6 md:h-6" />
+          <Card className="border md:border-2 border-emerald-100 bg-emerald-50/50 shadow-xs md:shadow-sm rounded-2xl md:rounded-md">
+            <CardContent className="p-2.5 md:p-6 flex flex-col md:flex-row items-start md:items-center gap-1.5 md:gap-4 min-w-0">
+              <div className="w-7 h-7 md:w-12 md:h-12 rounded-lg md:rounded-md flex items-center justify-center bg-emerald-600 text-white shadow-xs shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5 md:w-6 md:h-6" />
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">{t('orders.statInvoiced')}</p>
-                <p className="text-base md:text-2xl font-black font-bengali text-emerald-700 mt-0.5">{t('orders.countTi', { count: formatDigits(invoicedOrdersCount) })}</p>
+                <p className="text-[15px] md:text-2xl font-black font-bengali text-emerald-700 mt-0.5">{t('orders.countTi', { count: formatDigits(invoicedOrdersCount) })}</p>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-2 border-slate-100 bg-white shadow-sm rounded-2xl md:rounded-md">
-            <CardContent className="p-3 md:p-6 flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-4 min-w-0">
-              <div className="w-8 h-8 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-slate-900 text-white shadow-xs shrink-0">
-                <Receipt className="w-4 h-4 md:w-6 md:h-6" />
+          <Card className="border md:border-2 border-slate-100 bg-white shadow-xs md:shadow-sm rounded-2xl md:rounded-md">
+            <CardContent className="p-2.5 md:p-6 flex flex-col md:flex-row items-start md:items-center gap-1.5 md:gap-4 min-w-0">
+              <div className="w-7 h-7 md:w-12 md:h-12 rounded-lg md:rounded-md flex items-center justify-center bg-slate-900 text-white shadow-xs shrink-0">
+                <Receipt className="w-3.5 h-3.5 md:w-6 md:h-6" />
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] md:text-[11px] uppercase tracking-tight md:tracking-widest font-black text-slate-500 font-bengali line-clamp-1">{t('orders.statTotalOrders')}</p>
-                <p className="text-base md:text-2xl font-black font-bengali text-slate-900 mt-0.5">{t('orders.countTi', { count: formatDigits(orders.length) })}</p>
+                <p className="text-[15px] md:text-2xl font-black font-bengali text-slate-900 mt-0.5">{t('orders.countTi', { count: formatDigits(orders.length) })}</p>
               </div>
             </CardContent>
           </Card>
         </div>
 
         {/* COMPACT & EFFICIENT FILTER CARD */}
-        <Card className="border border-slate-200/80 shadow-xs rounded-md bg-white p-4 font-bengali space-y-3">
+        <Card className="border border-slate-200/80 shadow-xs rounded-2xl md:rounded-md bg-white p-3 md:p-4 font-bengali space-y-2.5 md:space-y-3">
           {/* Top Row: Search + Date Range + Status Quick Pills + More Filter Toggle */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 md:gap-3">
             
-            {/* Unified Search Box (Order No, Customer Name, Phone) */}
-            <div className="relative flex-1 min-w-[240px]">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <Input
-                placeholder={t('orders.searchPlaceholder')}
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
-              />
-              {search && (
-                <button 
-                  onClick={() => setSearch('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            {/* Unified Search Box (Order No, Customer Name, Phone) + Mobile Filter Trigger */}
+            <div className="flex items-center gap-2 flex-1 min-w-0 lg:min-w-[240px]">
+              <div className="relative flex-1 min-w-0">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  placeholder={t('orders.searchPlaceholder')}
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  className="pl-10 h-10 rounded-xl md:rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
+                />
+                {search && (
+                  <button 
+                    onClick={() => setSearch('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <div className="flex md:hidden items-center gap-1.5 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsFilterExpanded(!isFilterExpanded)}
+                  className={cn(
+                    "h-10 px-3 rounded-xl border-slate-200 font-bold text-xs flex items-center gap-1.5",
+                    (isFilterExpanded || startDate || endDate || minBill || maxBill)
+                      ? "bg-orange-50 border-orange-200 text-orange-700"
+                      : "text-slate-700 hover:bg-slate-50"
+                  )}
                 >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+                  <Filter className="w-3.5 h-3.5 text-orange-600" />
+                  {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </Button>
+                {(search || startDate || endDate || filterStatus !== 'all' || minBill || maxBill) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResetFilters}
+                    className="h-10 px-2.5 rounded-xl text-rose-600 hover:bg-rose-50 font-bold text-xs"
+                    title={t('orders.resetFiltersTitle')}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </Button>
+                )}
+              </div>
             </div>
 
-            {/* Bengali Date Range Filter */}
-            <BengaliDateRangePicker
-              startDate={startDate}
-              endDate={endDate}
-              onChange={(start, end) => {
-                setStartDate(start);
-                setEndDate(end);
-              }}
-              placeholder={t('orders.dateFilterPlaceholder')}
-              compact={false}
-            />
+            {/* Bengali Date Range Filter (Desktop Inline) */}
+            <div className="hidden md:block">
+              <BengaliDateRangePicker
+                startDate={startDate}
+                endDate={endDate}
+                onChange={(start, end) => {
+                  setStartDate(start);
+                  setEndDate(end);
+                }}
+                placeholder={t('orders.dateFilterPlaceholder')}
+                compact={false}
+              />
+            </div>
 
             {/* Quick Status Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               {[
                 { id: 'all', label: t('orders.filterAll') },
                 { id: 'pending', label: t('orders.filterPending') },
@@ -880,7 +911,7 @@ export default function OrdersPage() {
                   key={p.id}
                   onClick={() => setFilterStatus(p.id)}
                   className={cn(
-                    "px-3.5 py-1.5 rounded-md text-xs font-bold transition-all border whitespace-nowrap",
+                    "px-3.5 py-1.5 rounded-full md:rounded-md text-xs font-bold transition-all border whitespace-nowrap",
                     filterStatus === p.id
                       ? "bg-orange-600 text-white border-orange-600 shadow-xs"
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -891,8 +922,8 @@ export default function OrdersPage() {
               ))}
             </div>
 
-            {/* More Filters Toggle */}
-            <div className="flex items-center gap-2 shrink-0">
+            {/* More Filters Toggle (Desktop) */}
+            <div className="hidden md:flex items-center gap-2 shrink-0">
               <Button
                 variant="outline"
                 size="sm"
@@ -918,9 +949,22 @@ export default function OrdersPage() {
             </div>
           </div>
 
-          {/* Secondary Collapsible Drawer: Bill Range */}
+          {/* Secondary Collapsible Drawer: Bill Range + Mobile Date Range */}
           {isFilterExpanded && (
             <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 animate-in fade-in duration-200">
+              <div className="md:hidden space-y-1">
+                <Label className="text-[11px] font-bold text-slate-600">{t('orders.dateFilterPlaceholder')}</Label>
+                <BengaliDateRangePicker
+                  startDate={startDate}
+                  endDate={endDate}
+                  onChange={(start, end) => {
+                    setStartDate(start);
+                    setEndDate(end);
+                  }}
+                  placeholder={t('orders.dateFilterPlaceholder')}
+                  compact={false}
+                />
+              </div>
               <div className="space-y-1">
                 <Label className="text-[11px] font-bold text-slate-600">{t('orders.totalBillRangeLabel')}</Label>
                 <div className="flex items-center gap-1.5">
@@ -944,14 +988,14 @@ export default function OrdersPage() {
         </Card>
 
         {/* Order History Table */}
-        <Card className="border-slate-100 shadow-md rounded-md bg-white overflow-hidden">
+        <Card className="border-0 md:border md:border-slate-100 shadow-none md:shadow-md rounded-none md:rounded-md bg-transparent md:bg-white overflow-visible md:overflow-hidden">
           <CardContent className="p-0">
             {/* Mobile App Card View */}
-            <div className="md:hidden divide-y divide-slate-100 font-bengali">
+            <div className="md:hidden space-y-2.5 font-bengali">
               {loading ? (
-                <div className="py-16 text-center text-slate-400 font-bold text-base">{t('orders.loading')}</div>
+                <div className="py-16 text-center text-slate-400 font-bold text-base bg-white rounded-2xl border border-slate-200/80">{t('orders.loading')}</div>
               ) : filtered.length === 0 ? (
-                <div className="py-16 flex flex-col items-center justify-center text-slate-400">
+                <div className="py-16 flex flex-col items-center justify-center text-slate-400 bg-white rounded-2xl border border-slate-200/80">
                   <FileText className="w-10 h-10 mb-2 opacity-20" />
                   <p className="font-bold text-base">{t('orders.noOrdersFound')}</p>
                 </div>
@@ -959,46 +1003,51 @@ export default function OrdersPage() {
                 <div
                   key={o.id}
                   onClick={() => setSelectedOrder(o)}
-                  className="p-3.5 active:bg-slate-50 transition-colors cursor-pointer space-y-2"
+                  className={cn(
+                    "rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden active:scale-[0.99] transition-all cursor-pointer border-l-4",
+                    o.invoiced ? "border-l-emerald-500" : "border-l-amber-500"
+                  )}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
-                        #{formatDigits(o.id.slice(0, 8).toUpperCase())}
-                      </span>
-                      <span className="text-[11px] font-semibold text-slate-400 truncate">{formatDate(o.createdAt)}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
-                      <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-black",
-                        o.invoiced
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
-                      )}>
-                        {o.invoiced ? t('orders.statusInvoicedCheck') : t('orders.statusPendingBadge')}
-                      </span>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={(e) => toggleMenu(e, o.id)}
-                        className="h-8 w-8 text-slate-500 hover:text-slate-900 rounded-lg"
-                      >
-                        <MoreVertical className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex items-end justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-black text-slate-900 text-sm truncate">{o.customerName}</p>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                        <span className="text-[11px] font-bold text-slate-500">{t('orders.itemsCount', { count: formatDigits(o.items?.length || 0) })}</span>
-                        {o.siteName && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
-                            📍 {o.siteName}
-                          </span>
-                        )}
+                  <div className="p-3.5 pb-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono font-bold text-orange-700 bg-orange-50 px-2 py-0.5 rounded-md text-[11px]">
+                          #{formatDigits(o.id.slice(0, 8).toUpperCase())}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-400 truncate">{formatDate(o.createdAt)}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                        <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-black",
+                          o.invoiced
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                        )}>
+                          {o.invoiced ? t('orders.statusInvoicedCheck') : t('orders.statusPendingBadge')}
+                        </span>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={(e) => toggleMenu(e, o.id)}
+                          className="h-8 w-8 text-slate-500 hover:text-slate-900 rounded-lg"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </Button>
                       </div>
                     </div>
-                    <p className="font-black text-slate-900 text-base flex-shrink-0">
+                    <div className="min-w-0">
+                      <p className="font-black text-slate-900 text-[15px] truncate">{o.customerName}</p>
+                      {o.siteName && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                            📍 {o.siteName}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-500">{t('orders.itemsCount', { count: formatDigits(o.items?.length || 0) })}</span>
+                    <p className="font-mono font-black text-slate-900 text-sm">
                       ৳{formatDigits((o.totalAmount || 0).toLocaleString('en-IN'))}
                     </p>
                   </div>
@@ -1854,24 +1903,28 @@ export default function OrdersPage() {
               </div>
 
               {/* STICKY BOTTOM ACTION BAR INSIDE FRAME */}
-              <div className="bg-white border-t border-slate-300 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm font-bengali flex-shrink-0 mt-6">
-                <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
+              <div className="sticky bottom-0 md:static z-30 bg-white/95 md:bg-white backdrop-blur-sm md:backdrop-blur-none border-t border-slate-200 md:border-slate-300 px-3.5 py-3 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4 shadow-[0_-6px_20px_-6px_rgba(15,23,42,0.12)] md:shadow-sm font-bengali flex-shrink-0 mt-4 sm:mt-6">
+                <div className="hidden sm:flex items-center gap-2 text-slate-500 text-xs font-semibold">
                   <Lightbulb className="w-4 h-4 text-orange-600 flex-shrink-0" />
                   <span>{t('orders.footerCheckTip')}</span>
                 </div>
+                <div className="sm:hidden flex items-center justify-between text-xs pb-1 border-b border-slate-100">
+                  <span className="font-bold text-slate-500">{t('orders.totalItemsLabel')}</span>
+                  <span className="font-black text-sm text-orange-700">{t('orders.countTi', { count: formatDigits(cart.length) })}</span>
+                </div>
 
-                <div className="flex items-center gap-3 w-full sm:w-auto">
+                <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
                   <Button 
                     type="button"
                     variant="outline" 
                     onClick={() => { setIsCreateOrderOpen(false); resetCreateForm(); }}
-                    className="rounded-md h-11 px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50"
+                    className="flex-1 sm:flex-initial rounded-xl sm:rounded-md h-11 px-4 sm:px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50"
                   >
                     {t('orders.cancelBtn')}
                   </Button>
                   <Button 
                     type="submit" 
-                    className="rounded-md h-11 px-6 font-black text-white bg-orange-600 hover:bg-orange-700 shadow-md shadow-orange-600/20 active:scale-95 transition-all"
+                    className="flex-[2] sm:flex-initial rounded-xl sm:rounded-md h-11 px-5 sm:px-6 font-black text-white bg-orange-600 hover:bg-orange-700 shadow-md shadow-orange-600/20 active:scale-95 transition-all"
                   >
                     {t('orders.completeOrderBtn')}
                   </Button>
@@ -1922,7 +1975,22 @@ export default function OrdersPage() {
               </div>
 
               {/* ITEMS IN THIS ORDER ONLY */}
-              <div className="border border-slate-200 rounded-2xl overflow-hidden text-xs">
+              <div className="md:hidden space-y-2 text-xs font-bengali">
+                {orderToInvoice.items?.map((item, idx) => (
+                  <div key={idx} className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5">
+                    <p className="font-black text-slate-900 text-sm">{item.name}</p>
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
+                      <span className="text-slate-600 font-semibold">
+                        {formatDigits(item.quantity)} {td(item.unit)} × ৳{formatDigits((item.price || 0).toLocaleString('en-IN'))}
+                      </span>
+                      <span className="font-mono font-black text-slate-900">
+                        ৳{formatDigits(((item.price - (item.discount || 0)) * item.quantity).toLocaleString('en-IN'))}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block border border-slate-200 rounded-2xl overflow-hidden text-xs">
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="bg-slate-100/80 border-b border-slate-200">
@@ -2385,12 +2453,34 @@ export default function OrdersPage() {
                 </div>
 
                 {/* Ordered Items Table */}
-                <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4 font-bengali">
+                <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3 sm:space-y-4 font-bengali">
                   <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
                     {t('orders.orderedItemsTitle')}
                   </h2>
 
-                  <div className="border border-slate-200/80 rounded-xl overflow-hidden">
+                  {/* Mobile Ordered Items Cards */}
+                  <div className="md:hidden space-y-2">
+                    {selectedOrder.items?.map((item, idx) => (
+                      <div key={idx} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                        <div className="p-3 flex items-center gap-2.5">
+                          <span className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-xs shrink-0">
+                            {item.unit === 'কেজি' ? '🥢' : '🛢️'}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-black text-slate-900 text-sm truncate">{item.name}</p>
+                            <p className="text-[11px] font-semibold text-slate-500">
+                              {formatDigits(item.quantity)} {td(item.unit || 'বস্তা')} × ৳ {formatDigits((item.price || 0).toLocaleString('en-IN'))}
+                            </p>
+                          </div>
+                          <span className="font-mono font-black text-slate-900 text-sm shrink-0">
+                            ৳ {formatDigits(((item.price || 0) * item.quantity).toLocaleString('en-IN'))}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="hidden md:block border border-slate-200/80 rounded-xl overflow-hidden">
                     <Table>
                       <TableHeader className="bg-slate-50 border-b border-slate-200">
                         <TableRow>
@@ -2592,9 +2682,9 @@ export default function OrdersPage() {
       {/* PRINT MEMO MODAL */}
       <Dialog open={isPrintMemoOpen} onOpenChange={setIsPrintMemoOpen}>
         <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[92vh] overflow-y-auto rounded-[2rem] p-0 border-none shadow-2xl custom-scrollbar font-bengali">
-          <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-white flex justify-between items-center print:hidden">
+          <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-4 sm:p-6 text-white flex flex-wrap justify-between items-center gap-2 print:hidden">
             <DialogHeader>
-              <DialogTitle className="text-xl font-black flex items-center gap-2">
+              <DialogTitle className="text-base sm:text-xl font-black flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-orange-500" /> {t('orders.printModalTitle')}
               </DialogTitle>
               <p className="text-slate-400 font-mono text-xs mt-0.5">{t('orders.orderPrefixId', { id: selectedOrder?.id?.toUpperCase() || '' })}</p>
@@ -2610,17 +2700,17 @@ export default function OrdersPage() {
           </div>
 
           {selectedOrder && (
-            <div className="p-6 bg-slate-100 max-h-[80vh] overflow-y-auto custom-scrollbar">
+            <div className="p-3 sm:p-6 bg-slate-100 max-h-[80vh] overflow-y-auto custom-scrollbar">
               <div id="printable-memo-wrapper" className="bg-white p-2 rounded-xl shadow-sm">
                 <InvoiceMemo invoice={selectedOrder as any} />
               </div>
             </div>
           )}
-          <div className="p-4 bg-white border-t border-slate-200 flex justify-between items-center print:hidden">
-            <div className="text-xs text-slate-500 font-bold">
+          <div className="p-3.5 sm:p-4 bg-white border-t border-slate-200 flex justify-between items-center gap-2 print:hidden">
+            <div className="text-xs text-slate-500 font-bold truncate">
               {t('orders.printModalFooterNote')}
             </div>
-            <Button variant="outline" onClick={() => setIsPrintMemoOpen(false)} className="rounded-xl font-bold text-slate-600 border-slate-200">
+            <Button variant="outline" onClick={() => setIsPrintMemoOpen(false)} className="rounded-xl font-bold text-slate-600 border-slate-200 shrink-0">
               {t('orders.closeBtn')}
             </Button>
           </div>

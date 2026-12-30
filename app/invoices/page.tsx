@@ -33,6 +33,7 @@ import { SalesInvoiceDetailsView } from '@/components/SalesInvoiceDetailsView';
 import { BengaliDateRangePicker } from '@/components/ui/BengaliDateRangePicker';
 import { BengaliDatePicker } from '@/components/ui/BengaliDatePicker';
 import { printElement } from '@/lib/printUtils';
+import { generatePdfBase64FromElement } from '@/lib/pdfUtils';
 import { TableRowActionMenu } from '@/components/TableRowActionMenu';
 import { useAuth } from '@/lib/authContext';
 import { useShopSettings } from '@/lib/shopSettingsContext';
@@ -54,6 +55,7 @@ interface Customer {
   id: string; 
   name: string; 
   phone?: string; 
+  email?: string; 
   address?: string; 
   businessName?: string;
   totalDue?: number;
@@ -193,7 +195,7 @@ const parseInputNumber = (val: string | number | undefined | null): number => {
 
 function InvoicesContent() {
   const router = useRouter();
-  const { shopName } = useShopSettings();
+  const { shopName, settings: shopSettings } = useShopSettings();
   const { canEditInvoice, canDeleteInvoice, canCreateInvoice, canApproveInvoice, isViewer } = useAuth();
   const { t, td, isBn, formatDigits } = useLanguage();
   const fmtNum = (n: number) => formatDigits(n.toLocaleString(isBn ? 'en-IN' : 'en-US'));
@@ -206,6 +208,7 @@ function InvoicesContent() {
   const [allOrders, setAllOrders] = useState<Invoice[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [printingInvoice, setPrintingInvoice] = useState<Invoice | null>(null);
+  const [autoEmailInvoice, setAutoEmailInvoice] = useState<any | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [engineers, setEngineers] = useState<EngineerOption[]>([]);
@@ -626,6 +629,7 @@ function InvoicesContent() {
           id: String(p.id),
           name: p.name,
           phone: p.phone,
+          email: p.email || '',
           address: p.address || '',
           businessName: p.business_name || '',
           totalDue: d,
@@ -705,6 +709,7 @@ function InvoicesContent() {
               id: String(p.id),
               name: p.name,
               phone: p.phone,
+              email: p.email || '',
               address: p.address || '',
               businessName: p.business_name || '',
               totalDue: d,
@@ -1745,6 +1750,15 @@ function InvoicesContent() {
         });
         toast.success(t('invoices.convertOrderSuccess'));
       } else {
+        const matchedCustomerForEmail = customers.find(
+          (c: any) => finalCustId && String(c.id) === String(finalCustId)
+        );
+        const autoCustomerEmail = String(
+          selectedCustomer?.email || matchedCustomerForEmail?.email || ''
+        ).trim();
+        const shouldAutoSendPdfEmail =
+          shopSettings?.email_invoice_enabled !== false && Boolean(autoCustomerEmail);
+
         const createdTx: any = await api.transactions.create({
           party: finalCustId ? Number(finalCustId) : null,
           transaction_type: 'sale',
@@ -1755,6 +1769,7 @@ function InvoicesContent() {
           paid_amount: safePaidAmount,
           due_amount: safeDueAmount,
           payment_method: effectivePaymentMethod,
+          defer_email: shouldAutoSendPdfEmail,
           ...sitePayload,
           ...chequePayload,
           items: cart.map(i => {
@@ -1771,6 +1786,76 @@ function InvoicesContent() {
           notes: finalNotesPayload
         });
         toast.success(convertedOrderId ? t('invoices.convertOrderShortSuccess') : t('invoices.createPendingSuccess'));
+
+        // Automatically render exact printable InvoiceMemo PDF in background & email to customer
+        if (shouldAutoSendPdfEmail && createdTx?.id) {
+          const memoInvoicePayload = {
+            id: String(createdTx.id),
+            invoiceNo: createdTx.invoice_no || `INV-${createdTx.id}`,
+            date: createdTx.created_at || new Date().toISOString(),
+            createdAt: createdTx.created_at || new Date().toISOString(),
+            customerId: finalCustId ? String(finalCustId) : undefined,
+            customerName:
+              createdTx.party_name ||
+              (matchedCustomerForEmail as any)?.name ||
+              '',
+            customerPhone:
+              createdTx.party_phone ||
+              (matchedCustomerForEmail as any)?.phone ||
+              '',
+            customerAddress: (matchedCustomerForEmail as any)?.address || '',
+            subtotal: safeSubtotal,
+            discount: safeDiscount,
+            shippingCost: Number(shippingCost || 0),
+            transportCost: Number(shippingCost || 0),
+            laborCost: Number(laborCost || 0),
+            totalAmount: safeTotalAmount,
+            paidAmount: safePaidAmount,
+            dueAmount: safeDueAmount,
+            paymentMethod: effectivePaymentMethod,
+            status: createdTx.status || 'pending',
+            notes: finalNotesPayload,
+            items: cart.map(i => ({
+              id: i.id,
+              name: i.name,
+              quantity: i.quantity,
+              price: round2(i.price),
+              unit: i.unit,
+              total: round2(i.price * i.quantity),
+            })),
+          };
+          void (async () => {
+            try {
+              setAutoEmailInvoice(memoInvoicePayload);
+              await new Promise((r) => setTimeout(r, 350));
+              const pdf = await generatePdfBase64FromElement(
+                'auto-email-memo-wrapper',
+                `Invoice_${memoInvoicePayload.invoiceNo}.pdf`
+              );
+              await api.transactions.sendEmail(
+                createdTx.id,
+                autoCustomerEmail,
+                pdf?.base64,
+                pdf?.filename
+              );
+              toast.success(
+                !isBn
+                  ? `Printable PDF invoice emailed to ${autoCustomerEmail}`
+                  : `${autoCustomerEmail}-এ PDF ইনভয়েস অটো-ইমেইল পাঠানো হয়েছে।`
+              );
+            } catch (emailErr: any) {
+              console.warn('Auto PDF invoice email failed:', emailErr);
+              toast.error(
+                emailErr?.message ||
+                  (!isBn
+                    ? `Auto-email failed for ${autoCustomerEmail}`
+                    : `${autoCustomerEmail}-এ অটো-ইমেইল পাঠানো যায়নি।`)
+              );
+            } finally {
+              setAutoEmailInvoice(null);
+            }
+          })();
+        }
       }
 
       if (typeof window !== 'undefined') {
@@ -1964,6 +2049,15 @@ function InvoicesContent() {
 
   return (
     <Shell>
+      {/* Hidden Offscreen Printable InvoiceMemo Container for Automatic PDF Email Attachments */}
+      {autoEmailInvoice && (
+        <div id="auto-email-memo-wrapper" className="hidden">
+          <InvoiceMemo
+            invoice={autoEmailInvoice}
+            showPrintButton={false}
+          />
+        </div>
+      )}
       {selectedInvoice ? (
         <div className="space-y-4 animate-in fade-in duration-300">
           <SalesInvoiceDetailsView
@@ -1976,6 +2070,57 @@ function InvoicesContent() {
             }}
             onApprove={canApproveInvoice ? (inv) => handleApproveInvoice(inv) : undefined}
             onPrint={() => printElement('printable-memo-wrapper')}
+            onSendEmail={async (inv) => {
+              const matchedCustomer = customers.find(
+                (c) =>
+                  (inv.customerId && String(c.id) === String(inv.customerId)) ||
+                  (inv.customerPhone && c.phone && c.phone.trim() === inv.customerPhone.trim()) ||
+                  (inv.customerName && c.name && c.name.trim().toLowerCase() === inv.customerName.trim().toLowerCase())
+              );
+              const defaultEmail = ((inv as any).customerEmail || matchedCustomer?.email || '').trim();
+              const targetEmail =
+                defaultEmail ||
+                (typeof window !== 'undefined'
+                  ? window.prompt(
+                      !isBn
+                        ? 'Enter customer email address (Gmail) to send this invoice:'
+                        : 'ইনভয়েস পাঠানোর জন্য গ্রাহকের ইমেইল (Gmail) লিখুন:'
+                    )?.trim() || ''
+                  : '');
+              if (!targetEmail) return;
+              const toastId = toast.loading(
+                !isBn ? `Preparing PDF & emailing to ${targetEmail}...` : `PDF তৈরি করে ${targetEmail}-এ পাঠানো হচ্ছে...`
+              );
+              try {
+                const invLabel = inv.orderId || inv.invoiceNo || inv.id;
+                let pdf: { base64: string; filename: string } | null = null;
+                try {
+                  pdf = await generatePdfBase64FromElement(
+                    'printable-memo-wrapper',
+                    `Invoice_${invLabel}.pdf`
+                  );
+                } catch (pdfErr) {
+                  console.warn('Manual Send Email PDF capture warning:', pdfErr);
+                }
+                const res = await api.transactions.sendEmail(
+                  inv.id,
+                  targetEmail,
+                  pdf?.base64,
+                  pdf?.filename
+                );
+                toast.success(
+                  res.detail ||
+                    (!isBn ? `PDF invoice emailed to ${targetEmail}` : `${targetEmail}-এ PDF ইনভয়েস পাঠানো হয়েছে।`),
+                  { id: toastId }
+                );
+              } catch (err: any) {
+                toast.error(
+                  err?.message ||
+                    (!isBn ? 'Failed to send invoice email.' : 'ইনভয়েস ইমেইল পাঠানো যায়নি।'),
+                  { id: toastId }
+                );
+              }
+            }}
           />
 
           {/* Hidden Print Container for iframe printing */}
@@ -2025,20 +2170,20 @@ function InvoicesContent() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-6">
           {[
             { label: t('invoices.totalInvoiceSales'), value: `৳ ${fmtNum(totalSales)}`, icon: Receipt, color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-100' },
             { label: t('invoices.totalCashReceived'), value: `৳ ${fmtNum(totalPaid)}`, icon: Banknote, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-100' },
             { label: t('invoices.totalDueInvoices'), value: `৳ ${fmtNum(totalDue)}`, icon: AlertCircle, color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-100' },
           ].map((s, i) => (
-            <Card key={i} className={cn("border-2 shadow-sm rounded-2xl md:rounded-md transition-all hover:shadow-md", i === 0 && "col-span-2 md:col-span-1", s.border, s.bg)}>
-              <CardContent className="p-3.5 md:p-6 flex items-center gap-3 md:gap-4 min-w-0">
-                <div className={cn("w-9 h-9 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-white shadow-sm shrink-0", s.color)}>
-                  <s.icon className="w-4.5 h-4.5 md:w-6 md:h-6" />
+            <Card key={i} className={cn("border md:border-2 shadow-xs md:shadow-sm rounded-2xl md:rounded-md transition-all hover:shadow-md", i === 0 && "col-span-2 md:col-span-1", s.border, s.bg)}>
+              <CardContent className="p-2.5 md:p-6 flex items-center gap-2.5 md:gap-4 min-w-0">
+                <div className={cn("w-8 h-8 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-white shadow-xs md:shadow-sm shrink-0", s.color)}>
+                  <s.icon className="w-4 h-4 md:w-6 md:h-6" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] md:text-[11px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 font-bengali opacity-80 truncate">{s.label}</p>
-                  <p className={cn("text-base md:text-2xl font-black font-bengali mt-0.5 truncate", s.color)}>{s.value}</p>
+                  <p className={cn("text-[15px] md:text-2xl font-black font-bengali mt-0.5 truncate", s.color)}>{s.value}</p>
                 </div>
               </CardContent>
             </Card>
@@ -2046,43 +2191,75 @@ function InvoicesContent() {
         </div>
 
         {/* COMPACT & EFFICIENT FILTER CARD */}
-        <Card className="border border-slate-200/80 shadow-xs rounded-md bg-white p-4 font-bengali space-y-3">
+        <Card className="border border-slate-200/80 shadow-xs rounded-2xl md:rounded-md bg-white p-3 md:p-4 font-bengali space-y-2.5 md:space-y-3">
           {/* Top Row: Search + Date Range + Status Quick Pills + More Filter Toggle */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 md:gap-3">
             
-            {/* Unified Search Box (Invoice No, Customer Name, Phone) */}
-            <div className="relative flex-1 min-w-[240px]">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <Input
-                placeholder={t('invoices.searchPlaceholder')}
-                value={search}
-                onChange={e => { setSearch(e.target.value); setFilterInvoiceNo(e.target.value); }}
-                className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
-              />
-              {search && (
-                <button 
-                  onClick={() => { setSearch(''); setFilterInvoiceNo(''); }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            {/* Unified Search Box (Invoice No, Customer Name, Phone) + Mobile Filter Trigger */}
+            <div className="flex items-center gap-2 flex-1 min-w-0 lg:min-w-[240px]">
+              <div className="relative flex-1 min-w-0">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  placeholder={t('invoices.searchPlaceholder')}
+                  value={search}
+                  onChange={e => { setSearch(e.target.value); setFilterInvoiceNo(e.target.value); }}
+                  className="pl-10 h-10 rounded-xl md:rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
+                />
+                {search && (
+                  <button 
+                    onClick={() => { setSearch(''); setFilterInvoiceNo(''); }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              {/* Mobile Compact Filter & Reset Controls */}
+              <div className="flex md:hidden items-center gap-1.5 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsFilterExpanded(!isFilterExpanded)}
+                  className={cn(
+                    "h-10 px-3 rounded-xl border-slate-200 font-bold text-xs flex items-center gap-1.5",
+                    (isFilterExpanded || startDate || endDate || filterApprovalStatus !== 'all' || filterPaymentMethod !== 'all' || filterEngineer !== 'all' || minBill || maxBill || minDue || maxDue)
+                      ? "bg-indigo-50 border-indigo-200 text-indigo-700"
+                      : "text-slate-700 hover:bg-slate-50"
+                  )}
                 >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+                  <Filter className="w-3.5 h-3.5 text-indigo-600" />
+                  {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </Button>
+                {(search || filterInvoiceNo || filterCustomer !== 'all' || startDate || endDate || filterPaymentStatus !== 'all' || filterPaymentMethod !== 'all' || filterApprovalStatus !== 'all' || minBill || maxBill || minDue || maxDue || quickFilter !== 'all') && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResetFilters}
+                    className="h-10 px-2.5 rounded-xl text-rose-600 hover:bg-rose-50 font-bold text-xs"
+                    title={t('invoices.resetFiltersTitle')}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </Button>
+                )}
+              </div>
             </div>
 
-            {/* Bengali Date Range Filter */}
-            <BengaliDateRangePicker
-              startDate={startDate}
-              endDate={endDate}
-              onChange={(start, end) => {
-                setStartDate(start);
-                setEndDate(end);
-              }}
-              placeholder={t('invoices.dateFilterPlaceholder')}
-              compact={false}
-            />
+            {/* Bengali Date Range Filter (Desktop Inline) */}
+            <div className="hidden md:block">
+              <BengaliDateRangePicker
+                startDate={startDate}
+                endDate={endDate}
+                onChange={(start, end) => {
+                  setStartDate(start);
+                  setEndDate(end);
+                }}
+                placeholder={t('invoices.dateFilterPlaceholder')}
+                compact={false}
+              />
+            </div>
 
-            {/* Approval Status Filter Dropdown */}
-            <div className="w-full sm:w-[155px] shrink-0">
+            {/* Approval Status Filter Dropdown (Desktop Inline) */}
+            <div className="hidden md:block w-full sm:w-[155px] shrink-0">
               <Select value={filterApprovalStatus} onValueChange={(val) => setFilterApprovalStatus(val || 'all')}>
                 <SelectTrigger className="rounded-md h-10 bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-700">
                   <SelectValue placeholder={t('invoices.allApprovals')}>
@@ -2098,7 +2275,7 @@ function InvoicesContent() {
             </div>
 
             {/* Quick Status Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               {[
                 { id: 'all', label: t('invoices.statusAll') },
                 { id: 'paid', label: t('invoices.statusPaid') },
@@ -2112,7 +2289,7 @@ function InvoicesContent() {
                     setQuickFilter(p.id);
                   }}
                   className={cn(
-                    "px-3.5 py-1.5 rounded-md text-xs font-bold transition-all border whitespace-nowrap",
+                    "px-3.5 py-1.5 rounded-full md:rounded-md text-xs font-bold transition-all border whitespace-nowrap",
                     (filterPaymentStatus === p.id || quickFilter === p.id)
                       ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -2123,8 +2300,8 @@ function InvoicesContent() {
               ))}
             </div>
 
-            {/* More Filters Toggle */}
-            <div className="flex items-center gap-2 shrink-0">
+            {/* More Filters Toggle (Desktop) */}
+            <div className="hidden md:flex items-center gap-2 shrink-0">
               <Button
                 variant="outline"
                 size="sm"
@@ -2150,9 +2327,38 @@ function InvoicesContent() {
             </div>
           </div>
 
-          {/* Secondary Collapsible Drawer: Advanced Options (Payment Method, Engineer, Amount Ranges) */}
+          {/* Secondary Collapsible Drawer: Advanced Options (Payment Method, Engineer, Amount Ranges + Mobile Date/Approval) */}
           {isFilterExpanded && (
             <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 animate-in fade-in duration-200">
+              {/* Mobile-only Date Range & Approval Status */}
+              <div className="md:hidden space-y-1">
+                <Label className="text-[11px] font-bold text-slate-600">{t('invoices.dateFilterPlaceholder')}</Label>
+                <BengaliDateRangePicker
+                  startDate={startDate}
+                  endDate={endDate}
+                  onChange={(start, end) => {
+                    setStartDate(start);
+                    setEndDate(end);
+                  }}
+                  placeholder={t('invoices.dateFilterPlaceholder')}
+                  compact={false}
+                />
+              </div>
+              <div className="md:hidden space-y-1">
+                <Label className="text-[11px] font-bold text-slate-600">{t('invoices.allApprovals')}</Label>
+                <Select value={filterApprovalStatus} onValueChange={(val) => setFilterApprovalStatus(val || 'all')}>
+                  <SelectTrigger className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold text-slate-700">
+                    <SelectValue placeholder={t('invoices.allApprovals')}>
+                      {filterApprovalStatus === 'approved' ? t('invoices.approvedBadge') : filterApprovalStatus === 'pending' ? t('invoices.pendingBadge') : t('invoices.allApprovals')}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent className="font-bengali text-xs font-bold">
+                    <SelectItem value="all">{t('invoices.allApprovals')}</SelectItem>
+                    <SelectItem value="approved">{t('invoices.approvedBadge')}</SelectItem>
+                    <SelectItem value="pending">{t('invoices.pendingBadge')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               {/* Payment Method */}
               <div className="space-y-1">
                 <Label className="text-[11px] font-bold text-slate-600">{t('invoices.paymentMethodLabel')}</Label>
@@ -2259,14 +2465,14 @@ function InvoicesContent() {
         </Card>
 
         {/* SECTION 3: INVOICES DATA TABLE */}
-        <Card className="border border-slate-200/80 shadow-md rounded-md bg-white overflow-hidden">
-          <CardContent className="p-0 overflow-x-auto custom-scrollbar">
+        <Card className="border-0 md:border md:border-slate-200/80 shadow-none md:shadow-md rounded-none md:rounded-md bg-transparent md:bg-white overflow-visible md:overflow-hidden">
+          <CardContent className="p-0 overflow-visible md:overflow-x-auto custom-scrollbar">
             {/* Mobile App Card View */}
-            <div className="md:hidden divide-y divide-slate-100 font-bengali">
+            <div className="md:hidden space-y-2.5 font-bengali">
               {loading ? (
-                <div className="py-16 text-center text-slate-400 font-bold text-base">{t('invoices.loading')}</div>
+                <div className="py-16 text-center text-slate-400 font-bold text-base bg-white rounded-2xl border border-slate-200/80">{t('invoices.loading')}</div>
               ) : filtered.length === 0 ? (
-                <div className="py-16 flex flex-col items-center justify-center text-slate-400">
+                <div className="py-16 flex flex-col items-center justify-center text-slate-400 bg-white rounded-2xl border border-slate-200/80">
                   <Receipt className="w-10 h-10 mb-2 opacity-20" />
                   <p className="font-bold text-base">{t('invoices.emptyState')}</p>
                 </div>
@@ -2277,82 +2483,91 @@ function InvoicesContent() {
                   <div
                     key={inv.id}
                     onClick={() => setSelectedInvoice(inv)}
-                    className="p-3.5 active:bg-slate-50 transition-colors cursor-pointer space-y-2"
+                    className={cn(
+                      "rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden active:scale-[0.99] transition-all cursor-pointer border-l-4",
+                      isPaid ? "border-l-emerald-500" : isPartial ? "border-l-amber-500" : "border-l-rose-500"
+                    )}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-sm text-[11px]">
-                          #{formatDigits(inv.orderId || inv.id.slice(0, 8).toUpperCase())}
-                        </span>
-                        <span className="text-[11px] font-medium text-slate-400 truncate">{formatDate(inv.createdAt)}</span>
+                    <div className="p-3.5 pb-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md text-[11px]">
+                            #{formatDigits(inv.orderId || inv.id.slice(0, 8).toUpperCase())}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-400 truncate">{formatDate(inv.createdAt)}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                          <span className={cn(
+                            "px-2 py-0.5 rounded-full text-[10px] font-bold border",
+                            isPaid ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+                            isPartial ? "bg-amber-50 text-amber-700 border-amber-200" :
+                            "bg-rose-50 text-rose-700 border-rose-200"
+                          )}>
+                            {isPaid ? t('invoices.statusPaid') : isPartial ? t('invoices.statusPartial') : t('invoices.statusUnpaid')}
+                          </span>
+                          <TableRowActionMenu
+                            onView={() => setSelectedInvoice(inv)}
+                            onPrint={() => handleDirectPrintInvoice(inv)}
+                            onWhatsApp={() => {
+                              const msg = buildInvoiceWhatsAppMessage({
+                                customerName: inv.customerName,
+                                shopName,
+                                invoiceNo: inv.orderId || inv.id,
+                                items: inv.items,
+                                total: inv.totalAmount || 0,
+                                paid: inv.paidAmount || 0,
+                                due: inv.dueAmount || 0,
+                              });
+                              if (!openWhatsAppChat(inv.customerPhone, msg)) {
+                                toast.error(t('invoices.invalidCustomerPhone'));
+                              }
+                            }}
+                            onEdit={() => handleEditInvoice(inv)}
+                            onDelete={() => { setDeletingInvoice(inv); setIsDeleteDialogOpen(true); }}
+                            onApprove={canApproveInvoice ? () => handleApproveInvoice(inv) : undefined}
+                            isPending={inv.status === 'pending' || inv.status === 'draft' || inv.status === 'অপেক্ষমান'}
+                            canEdit={canEditInvoice}
+                            canDelete={canDeleteInvoice}
+                          />
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
-                        <span className={cn(
-                          "px-2 py-0.5 rounded-md text-[10px] font-bold border",
-                          isPaid ? "bg-emerald-50 text-emerald-600 border-emerald-100" :
-                          isPartial ? "bg-amber-50 text-amber-600 border-amber-100" :
-                          "bg-rose-50 text-rose-600 border-rose-100"
-                        )}>
-                          {isPaid ? t('invoices.statusPaid') : isPartial ? t('invoices.statusPartial') : t('invoices.statusUnpaid')}
-                        </span>
-                        <TableRowActionMenu
-                          onView={() => setSelectedInvoice(inv)}
-                          onPrint={() => handleDirectPrintInvoice(inv)}
-                          onWhatsApp={() => {
-                            const msg = buildInvoiceWhatsAppMessage({
-                              customerName: inv.customerName,
-                              shopName,
-                              invoiceNo: inv.orderId || inv.id,
-                              items: inv.items,
-                              total: inv.totalAmount || 0,
-                              paid: inv.paidAmount || 0,
-                              due: inv.dueAmount || 0,
-                            });
-                            if (!openWhatsAppChat(inv.customerPhone, msg)) {
-                              toast.error(t('invoices.invalidCustomerPhone'));
-                            }
-                          }}
-                          onEdit={() => handleEditInvoice(inv)}
-                          onDelete={() => { setDeletingInvoice(inv); setIsDeleteDialogOpen(true); }}
-                          onApprove={canApproveInvoice ? () => handleApproveInvoice(inv) : undefined}
-                          isPending={inv.status === 'pending' || inv.status === 'draft' || inv.status === 'অপেক্ষমান'}
-                          canEdit={canEditInvoice}
-                          canDelete={canDeleteInvoice}
-                        />
-                      </div>
-                    </div>
 
-                    <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-bold text-sm text-slate-900 truncate">{inv.customerName}</p>
+                        <p className="font-black text-[15px] text-slate-900 truncate">{inv.customerName}</p>
                         {inv.customerPhone && (
-                          <p className="text-[11px] text-slate-400">{formatDigits(inv.customerPhone)}</p>
+                          <p className="text-[11px] text-slate-500 font-mono mt-0.5">{formatDigits(inv.customerPhone)}</p>
                         )}
                         {(inv.siteName || inv.engineerName) && (
-                          <div className="flex flex-wrap gap-1 mt-1">
+                          <div className="flex flex-wrap gap-1 mt-1.5">
                             {inv.siteName && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
                                 📍 {inv.siteName}
                               </span>
                             )}
                             {inv.engineerName && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
                                 👷‍♂️ {inv.engineerName}
                               </span>
                             )}
                           </div>
                         )}
                       </div>
-                      <div className="text-right flex-shrink-0">
-                        <p className="font-black text-slate-900 text-sm">
-                          ৳{fmtNum(inv.totalAmount || 0)}
-                        </p>
-                        <div className="flex items-center justify-end gap-2 text-[10px] font-bold mt-0.5">
-                          <span className="text-emerald-600">{t('invoices.mobilePaidLabel')} ৳{fmtNum(inv.paidAmount || 0)}</span>
-                          {(inv.dueAmount || 0) > 0 && (
-                            <span className="text-rose-600">{t('invoices.mobileDueLabel')} ৳{fmtNum(inv.dueAmount || 0)}</span>
-                          )}
-                        </div>
+                    </div>
+
+                    <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2.5 grid grid-cols-3 gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-bold text-slate-400 block">{t('invoices.totalInvoiceSales')}</span>
+                        <span className="font-mono font-black text-slate-900 text-xs truncate block">৳{fmtNum(inv.totalAmount || 0)}</span>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-bold text-slate-400 block">{t('invoices.mobilePaidLabel')}</span>
+                        <span className="font-mono font-bold text-emerald-700 text-xs truncate block">৳{fmtNum(inv.paidAmount || 0)}</span>
+                      </div>
+                      <div className="text-right min-w-0">
+                        <span className="text-[10px] font-bold text-slate-400 block">{t('invoices.mobileDueLabel')}</span>
+                        <span className={cn("font-mono font-black text-xs truncate block", (inv.dueAmount || 0) > 0 ? "text-rose-600" : "text-slate-400")}>
+                          ৳{fmtNum(inv.dueAmount || 0)}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -4415,25 +4630,31 @@ function InvoicesContent() {
 
             </div>
           {/* STICKY BOTTOM ACTION BAR INSIDE FRAME */}
-          <div className="bg-white border-t border-slate-300 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm font-bengali flex-shrink-0">
-            <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
+          <div className="sticky bottom-0 md:static z-30 bg-white/95 md:bg-white backdrop-blur-sm md:backdrop-blur-none border-t border-slate-200 md:border-slate-300 px-3.5 py-3 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4 shadow-[0_-6px_20px_-6px_rgba(15,23,42,0.12)] md:shadow-sm font-bengali flex-shrink-0">
+            <div className="hidden sm:flex items-center gap-2 text-slate-500 text-xs font-semibold">
               <Lightbulb className="w-4 h-4 text-emerald-600 flex-shrink-0" />
               <span>{t('invoices.verifyBeforeSaveTip')}</span>
             </div>
+            <div className="sm:hidden flex items-center justify-between text-xs pb-1 border-b border-slate-100">
+              <span className="font-bold text-slate-500">
+                {formatDigits(cart.length)} {t('invoices.gpColProduct')} • <span className="text-rose-600">{t('invoices.mobileDueLabel')} ৳{fmtNum(cartDueAmount)}</span>
+              </span>
+              <span className="font-mono font-black text-sm text-emerald-700">৳ {fmtNum(cartNetRevenue)}</span>
+            </div>
 
-            <div className="flex items-center gap-3 w-full sm:w-auto">
+            <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
               <Button 
                 type="button"
                 variant="outline" 
                 onClick={() => { setIsCreateInvoiceOpen(false); resetCreateForm(); }}
-                className="rounded-md h-11 px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50"
+                className="flex-1 sm:flex-initial rounded-xl sm:rounded-md h-11 px-4 sm:px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50"
               >
                 {t('invoices.cancelBtn')}
               </Button>
               <Button 
                 type="submit" 
                 disabled={isSubmitting}
-                className="rounded-md h-11 px-6 font-black text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20 active:scale-95 transition-all disabled:opacity-50"
+                className="flex-[2] sm:flex-initial rounded-xl sm:rounded-md h-11 px-5 sm:px-6 font-black text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20 active:scale-95 transition-all disabled:opacity-50"
               >
                 {isSubmitting ? t('invoices.savingBtn') : t('invoices.completeInvoiceBtn')}
               </Button>
@@ -4448,7 +4669,7 @@ function InvoicesContent() {
 
       {/* GATE PASS / DELIVERY CHALAN MODAL */}
       <Dialog open={isGatePassOpen} onOpenChange={setIsGatePassOpen}>
-        <DialogContent className="max-w-2xl rounded-md p-6 bg-white font-bengali">
+        <DialogContent className="max-w-2xl rounded-md p-4 sm:p-6 bg-white font-bengali">
           <DialogHeader className="border-b border-slate-100 pb-4">
             <div className="flex items-center justify-between">
               <div>
@@ -4466,7 +4687,7 @@ function InvoicesContent() {
             if (!currentInvoice) return null;
             return (
               <div id="gate-pass-printable-wrapper" className="space-y-4 py-3 text-xs">
-                <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 border border-slate-200 rounded-md">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 p-3 sm:p-4 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-md">
                   <div>
                     <span className="font-bold text-slate-400 text-[11px] block">{t('invoices.customerShopLabel')}</span>
                     <span className="font-black text-slate-900 text-sm">{currentInvoice.customerName}</span>
@@ -4486,8 +4707,23 @@ function InvoicesContent() {
                   </div>
                 </div>
 
-                {/* Items Table for Gate Pass */}
-                <div className="border border-slate-200 rounded-md overflow-hidden">
+                {/* Items List for Gate Pass (Mobile Cards + Desktop/Print Table) */}
+                <div className="md:hidden print:hidden space-y-2">
+                  {currentInvoice.items?.map((item: any, idx: number) => (
+                    <div key={idx} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-slate-200">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-[11px] font-black flex items-center justify-center shrink-0">
+                          {formatDigits(idx + 1)}
+                        </span>
+                        <span className="font-black text-slate-800 text-sm truncate">{item.name}</span>
+                      </div>
+                      <span className="font-mono font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg text-xs shrink-0">
+                        {formatDigits(item.quantity)} {td(item.unit)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden md:block print:block border border-slate-200 rounded-md overflow-hidden">
                   <Table>
                     <TableHeader className="bg-slate-100">
                       <TableRow className="text-[11px]">
@@ -4532,7 +4768,7 @@ function InvoicesContent() {
 
       {/* DELETE INVOICE CONFIRMATION DIALOG */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent className="max-w-md rounded-md p-6 bg-white font-bengali">
+        <DialogContent className="max-w-md rounded-md p-4 sm:p-6 bg-white font-bengali">
           <DialogHeader className="text-center sm:text-left">
             <div className="mx-auto sm:mx-0 w-12 h-12 rounded-md bg-rose-100 text-rose-600 flex items-center justify-center mb-3">
               <AlertCircle className="w-6 h-6" />

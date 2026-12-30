@@ -116,10 +116,10 @@ export const SalesReturnDetailsView: React.FC<SalesReturnDetailsViewProps> = ({
               <span>{t('detailsViews.backToListBtn')}</span>
             </Button>
           )}
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <RotateCcw className="w-5 h-5 text-rose-600" /> {t('detailsViews.returnDetailsTitle')}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h1 className="text-base sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5 text-rose-600 shrink-0" /> {t('detailsViews.returnDetailsTitle')}
               </h1>
               <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
                 {returnNo}
@@ -132,11 +132,11 @@ export const SalesReturnDetailsView: React.FC<SalesReturnDetailsViewProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           
           <Button
             onClick={() => onPrint ? onPrint(returnEntry) : printElement('printable-memo-wrapper', effectivePrintLang)}
-            className="rounded-lg h-9 px-3.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="col-span-2 sm:col-span-1 rounded-xl sm:rounded-lg h-10 sm:h-9 px-3.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>{t('detailsViews.printReturnMemoBtn')}</span>
@@ -342,7 +342,44 @@ export const SalesReturnDetailsView: React.FC<SalesReturnDetailsViewProps> = ({
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Returned Item Cards (< md) */}
+        <div className="md:hidden space-y-2.5">
+          {returnedItems.length === 0 ? (
+            <div className="py-6 text-center text-slate-400 font-bold text-xs">{t('detailsViews.noReturnedItemsRecorded')}</div>
+          ) : (
+            returnedItems.map((item: any, idx: number) => {
+              const itemPrice = Number(item.price || 0);
+              const itemQty = Number(item.quantity || 0);
+              const itemTotal = itemPrice * itemQty;
+              const isDamaged = (item.name && item.name.includes('[ড্যামেজ]')) || item.condition === 'damaged';
+              return (
+                <div key={idx} className="rounded-2xl border border-rose-200/80 bg-rose-50/35 p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-slate-900 leading-snug">{formatDigits(idx + 1)}. {item.name}</p>
+                      <span className={cn(
+                        "mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold inline-block",
+                        isDamaged ? "bg-rose-100 text-rose-700 border border-rose-200" : "bg-emerald-100 text-emerald-700 border border-emerald-200"
+                      )}>
+                        {isDamaged ? t('detailsViews.conditionDamaged') : t('detailsViews.conditionGood')}
+                      </span>
+                    </div>
+                    <p className="font-mono font-black text-rose-700 text-sm whitespace-nowrap shrink-0">
+                      ৳ {formatDigits(itemTotal.toLocaleString('en-IN'))}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between bg-white rounded-xl px-2.5 py-1.5 border border-rose-100 text-[11px] font-mono">
+                    <span className="font-bold text-rose-700">{formatDigits(itemQty.toLocaleString('en-IN'))} {td(item.unit || 'পিস')}</span>
+                    <span className="font-bold text-slate-600">@ ৳ {formatDigits(itemPrice.toLocaleString('en-IN'))}</span>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Returned Items Table (>= md, unchanged) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
             <thead>
               <tr className="bg-rose-50/60 border-b border-rose-200 text-rose-950 font-black">
@@ -421,7 +458,31 @@ export const SalesReturnDetailsView: React.FC<SalesReturnDetailsViewProps> = ({
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Exchanged New Item Cards (< md) */}
+          <div className="md:hidden space-y-2.5">
+            {newTakenItems.map((item: any, idx: number) => {
+              const itemPrice = Number(item.price || 0);
+              const itemQty = Number(item.quantity || 0);
+              const itemTotal = itemPrice * itemQty;
+              return (
+                <div key={idx} className="rounded-2xl border border-emerald-200/80 bg-emerald-50/35 p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-black text-slate-900 leading-snug min-w-0">{formatDigits(idx + 1)}. {item.name}</p>
+                    <p className="font-mono font-black text-emerald-700 text-sm whitespace-nowrap shrink-0">
+                      ৳ {formatDigits(itemTotal.toLocaleString('en-IN'))}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between bg-white rounded-xl px-2.5 py-1.5 border border-emerald-100 text-[11px] font-mono">
+                    <span className="font-bold text-emerald-700">{formatDigits(itemQty.toLocaleString('en-IN'))} {td(item.unit || 'পিস')}</span>
+                    <span className="font-bold text-slate-600">@ ৳ {formatDigits(itemPrice.toLocaleString('en-IN'))}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Exchanged Items Table (>= md, unchanged) */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="bg-emerald-50/60 border-b border-emerald-200 text-emerald-950 font-black">

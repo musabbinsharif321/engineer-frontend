@@ -1396,11 +1396,11 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
         {/* 1. TOP HEADER CARD - ULTRA COMPACT HEIGHT */}
         {party && (
           <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden print:hidden">
-            <CardContent className="py-2.5 px-4 sm:px-5">
-              <div className="flex flex-col lg:flex-row items-center justify-between gap-3 lg:gap-0">
+            <CardContent className="py-3 lg:py-2.5 px-3.5 sm:px-5">
+              <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 lg:gap-0">
                 
                 {/* 1. PROFILE & CONTACT */}
-                <div className="flex items-center gap-3 pr-4 lg:pr-5 py-0.5">
+                <div className="flex items-center gap-3 pr-0 lg:pr-5 py-0.5 min-w-0">
                   <div className="relative flex-shrink-0">
                     <div className="w-12 h-12 rounded-full bg-[#F1E8FF] text-[#8B5CF6] font-bold text-xl flex items-center justify-center border border-[#E9D8FF]">
                       {party.photoUrl ? (
@@ -1413,100 +1413,103 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white absolute bottom-0 right-0"></span>
                   </div>
 
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-base font-bold text-slate-900 tracking-tight truncate">
                         {party.businessName || party.name}
                       </h2>
-                      <span className="inline-block bg-emerald-100/70 text-emerald-700 font-bold text-[10px] px-2 py-0.5 rounded-full">
+                      <span className="inline-block bg-emerald-100/70 text-emerald-700 font-bold text-[10px] px-2 py-0.5 rounded-full shrink-0">
                         {t('partyProfile.activeBadge')}
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 font-medium">
-                      <span className="flex items-center gap-1">
+                      <a href={`tel:${party.phone}`} className="flex items-center gap-1 hover:text-blue-600">
                         <Phone className="w-3 h-3 text-slate-400" />
                         {formatDigits(party.phone)}
-                      </span>
+                      </a>
                       {party.email && (
-                        <span className="flex items-center gap-1">
-                          <Mail className="w-3 h-3 text-slate-400" />
-                          {party.email}
+                        <span className="flex items-center gap-1 truncate">
+                          <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span className="truncate">{party.email}</span>
                         </span>
                       )}
                       <span className="flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-slate-400" />
+                        <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
                         {party.address || `${party.thana ? getBdLocationLabel(party.thana, lang) + ', ' : ''}${getBdLocationLabel(party.district || 'গোপালগঞ্জ', lang)}`}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* 2. CLIENT ID */}
-                <div className="border-t lg:border-t-0 lg:border-l border-slate-200/80 px-4 lg:px-5 py-0.5 self-stretch flex flex-col justify-center gap-1">
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-400 block">{isEngineer ? t('partyProfile.idLabelEngineer') : isCustomer ? t('partyProfile.idLabelCustomer') : t('partyProfile.idLabelSupplier')}</span>
-                    <span className="text-xs font-bold text-slate-900 block mt-0.5">
-                      {formatDigits(party.customerCode || `${isEngineer ? 'ENG' : isCustomer ? 'CUST' : 'SUP'}-${String(party.id).padStart(6, '0')}`)}
-                    </span>
+                {/* 2-4. METRICS (2-col compact grid on mobile, inline flex dividers on lg+) */}
+                <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-slate-100 lg:contents">
+                  {/* 2. CLIENT ID */}
+                  <div className="bg-slate-50/80 lg:bg-transparent rounded-xl lg:rounded-none p-2.5 lg:p-0 lg:border-l border-slate-200/80 lg:px-5 lg:py-0.5 self-stretch flex flex-col justify-center gap-1">
+                    <div>
+                      <span className="text-[10px] lg:text-[11px] font-medium text-slate-400 block">{isEngineer ? t('partyProfile.idLabelEngineer') : isCustomer ? t('partyProfile.idLabelCustomer') : t('partyProfile.idLabelSupplier')}</span>
+                      <span className="text-xs font-bold text-slate-900 block mt-0.5 truncate">
+                        {formatDigits(party.customerCode || `${isEngineer ? 'ENG' : isCustomer ? 'CUST' : 'SUP'}-${String(party.id).padStart(6, '0')}`)}
+                      </span>
+                    </div>
                   </div>
-                </div>
 
-                {/* 3. JOIN DATE & CREDIT LIMIT */}
-                <div className="border-t lg:border-t-0 lg:border-l border-slate-200/80 px-4 lg:px-5 py-0.5 self-stretch flex flex-col justify-center gap-1.5">
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-400 block">{t('partyProfile.joinedDateLabel')}</span>
-                    <span className="text-xs font-bold text-slate-900 block mt-0.5">
-                      {party.joinedDate ? formatBnDate(party.joinedDate, 'dd MMMM yyyy') : '—'}
-                    </span>
+                  {/* 4. DUE & TOTAL SALES (shown top-right on mobile for quick glance) */}
+                  <div className="bg-slate-50/80 lg:bg-transparent rounded-xl lg:rounded-none p-2.5 lg:p-0 lg:border-l border-slate-200/80 lg:px-5 lg:py-0.5 self-stretch flex flex-col justify-center gap-1.5 lg:order-4">
+                    <div>
+                      <span className="text-[10px] lg:text-[11px] font-medium text-slate-400 block">
+                        {isEngineer ? t('partyProfile.totalCommissionPayable') : advanceBalance > 0 ? t('partyProfile.totalAdvanceLabel') : t('partyProfile.totalDueLabel')}
+                      </span>
+                      <span className={cn(
+                        "text-sm lg:text-xs font-black block mt-0.5",
+                        isEngineer 
+                          ? (finalClosingBalance >= 0 ? "text-emerald-700" : "text-blue-600")
+                          : (advanceBalance > 0 ? "text-emerald-600" : "text-rose-600")
+                      )}>
+                        {isEngineer
+                          ? (finalClosingBalance >= 0 
+                              ? `৳ ${formatDigits(finalClosingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
+                              : `৳ ${formatDigits(Math.abs(finalClosingBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 }))} ${t('partyProfile.advancePaidParen')}`
+                            )
+                          : (advanceBalance > 0 
+                              ? `৳ ${formatDigits(advanceBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` 
+                              : `৳ ${formatDigits(totalDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
+                            )
+                        }
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] lg:text-[11px] font-medium text-slate-400 block">{isEngineer ? t('partyProfile.totalReferralLabel') : isCustomer ? t('partyProfile.totalSalesLabel') : t('partyProfile.totalPurchasesLabel')}</span>
+                      <span className="text-xs font-bold text-slate-900 block mt-0.5">
+                        ৳ {formatDigits(totalBill.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-400 block">{isEngineer ? t('partyProfile.commissionLimitLabel') : t('partyProfile.creditLimitLabel')}</span>
-                    <span className="text-xs font-bold text-blue-600 block mt-0.5">
-                      ৳ {party.creditLimit ? formatDigits(party.creditLimit.toLocaleString('en-IN', { minimumFractionDigits: 2 })) : formatDigits('0.00')}
-                    </span>
-                  </div>
-                </div>
 
-                {/* 4. DUE & TOTAL SALES */}
-                <div className="border-t lg:border-t-0 lg:border-l border-slate-200/80 px-4 lg:px-5 py-0.5 self-stretch flex flex-col justify-center gap-1.5">
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-400 block">
-                      {isEngineer ? t('partyProfile.totalCommissionPayable') : advanceBalance > 0 ? t('partyProfile.totalAdvanceLabel') : t('partyProfile.totalDueLabel')}
-                    </span>
-                    <span className={cn(
-                      "text-xs font-black block mt-0.5",
-                      isEngineer 
-                        ? (finalClosingBalance >= 0 ? "text-emerald-700" : "text-blue-600")
-                        : (advanceBalance > 0 ? "text-emerald-600" : "text-rose-600")
-                    )}>
-                      {isEngineer
-                        ? (finalClosingBalance >= 0 
-                            ? `৳ ${formatDigits(finalClosingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
-                            : `৳ ${formatDigits(Math.abs(finalClosingBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 }))} ${t('partyProfile.advancePaidParen')}`
-                          )
-                        : (advanceBalance > 0 
-                            ? `৳ ${formatDigits(advanceBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}` 
-                            : `৳ ${formatDigits(totalDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}`
-                          )
-                      }
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-400 block">{isEngineer ? t('partyProfile.totalReferralLabel') : isCustomer ? t('partyProfile.totalSalesLabel') : t('partyProfile.totalPurchasesLabel')}</span>
-                    <span className="text-xs font-bold text-slate-900 block mt-0.5">
-                      ৳ {formatDigits(totalBill.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
-                    </span>
+                  {/* 3. JOIN DATE & CREDIT LIMIT */}
+                  <div className="col-span-2 lg:col-span-1 bg-slate-50/80 lg:bg-transparent rounded-xl lg:rounded-none p-2.5 lg:p-0 lg:border-l border-slate-200/80 lg:px-5 lg:py-0.5 self-stretch grid grid-cols-2 lg:flex lg:flex-col justify-center gap-1.5 lg:order-3">
+                    <div>
+                      <span className="text-[10px] lg:text-[11px] font-medium text-slate-400 block">{t('partyProfile.joinedDateLabel')}</span>
+                      <span className="text-xs font-bold text-slate-900 block mt-0.5">
+                        {party.joinedDate ? formatBnDate(party.joinedDate, 'dd MMMM yyyy') : '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] lg:text-[11px] font-medium text-slate-400 block">{isEngineer ? t('partyProfile.commissionLimitLabel') : t('partyProfile.creditLimitLabel')}</span>
+                      <span className="text-xs font-bold text-blue-600 block mt-0.5">
+                        ৳ {party.creditLimit ? formatDigits(party.creditLimit.toLocaleString('en-IN', { minimumFractionDigits: 2 })) : formatDigits('0.00')}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
                 {/* 5. ACTION BUTTONS 2x2 GRID FOR COMPACT HEIGHT */}
-                <div className="border-t lg:border-t-0 lg:border-l border-slate-200/80 pl-0 lg:pl-5 py-0.5 grid grid-cols-2 gap-1.5 min-w-[240px]">
+                <div className="border-t lg:border-t-0 lg:border-l border-slate-200/80 pt-2.5 lg:pt-0 pl-0 lg:pl-5 py-0.5 grid grid-cols-2 gap-2 lg:gap-1.5 w-full lg:w-auto lg:min-w-[240px] lg:order-5">
                   <Button
                     onClick={() => router.push(isEngineer ? `/engineers?edit=${id}` : isCustomer ? `/customers?edit=${id}` : `/suppliers?edit=${id}`)}
-                    className="w-full h-7 bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px] rounded-lg shadow-2xs flex items-center justify-center gap-1 px-2 cursor-pointer"
+                    className="w-full h-9 lg:h-7 bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] lg:text-[10px] rounded-xl lg:rounded-lg shadow-2xs flex items-center justify-center gap-1 px-2 cursor-pointer"
                   >
-                    <Edit3 className="w-3 h-3" />{t('partyProfile.btnEdit')}
+                    <Edit3 className="w-3.5 h-3.5 lg:w-3 lg:h-3" />{t('partyProfile.btnEdit')}
                   </Button>
                   {isCustomer && totalDue > 0 ? (
                     <Button 
@@ -1517,30 +1520,30 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                         setShowWaivePassword(false);
                         setIsWaiveOpen(true);
                       }}
-                      className="w-full h-7 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[10px] rounded-lg shadow-2xs flex items-center justify-center gap-1 px-2 cursor-pointer"
+                      className="w-full h-9 lg:h-7 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] lg:text-[10px] rounded-xl lg:rounded-lg shadow-2xs flex items-center justify-center gap-1 px-2 cursor-pointer"
                     >
-                      <DollarSign className="w-3 h-3 text-rose-600" />{t('partyProfile.btnWaiveDue')}
+                      <DollarSign className="w-3.5 h-3.5 lg:w-3 lg:h-3 text-rose-600" />{t('partyProfile.btnWaiveDue')}
                     </Button>
                   ) : (
-                    <Button onClick={handlePrintLedger} variant="outline" className="w-full h-7 border-slate-200 text-slate-700 font-bold text-[10px] rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1 px-2 cursor-pointer">
-                      <Printer className="w-3 h-3 text-slate-500" />{t('partyProfile.btnPrintLedger')}
+                    <Button onClick={handlePrintLedger} variant="outline" className="w-full h-9 lg:h-7 border-slate-200 text-slate-700 font-bold text-[11px] lg:text-[10px] rounded-xl lg:rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1 px-2 cursor-pointer">
+                      <Printer className="w-3.5 h-3.5 lg:w-3 lg:h-3 text-slate-500" />{t('partyProfile.btnPrintLedger')}
                     </Button>
                   )}
-                  <Button onClick={handleSendLedgerWhatsApp} disabled={isSendingWaPdf} variant="outline" className="w-full h-7 border-emerald-200 bg-emerald-50 text-emerald-700 font-bold text-[10px] rounded-lg hover:bg-emerald-100 flex items-center justify-center gap-1 px-2 cursor-pointer disabled:opacity-50">
-                    <MessageCircle className="w-3 h-3 text-emerald-600" />{isSendingWaPdf ? t('partyProfile.btnPdfLoading') : t('partyProfile.btnWhatsAppPdf')}
+                  <Button onClick={handleSendLedgerWhatsApp} disabled={isSendingWaPdf} variant="outline" className="w-full h-9 lg:h-7 border-emerald-200 bg-emerald-50 text-emerald-700 font-bold text-[11px] lg:text-[10px] rounded-xl lg:rounded-lg hover:bg-emerald-100 flex items-center justify-center gap-1 px-2 cursor-pointer disabled:opacity-50">
+                    <MessageCircle className="w-3.5 h-3.5 lg:w-3 lg:h-3 text-emerald-600" />{isSendingWaPdf ? t('partyProfile.btnPdfLoading') : t('partyProfile.btnWhatsAppPdf')}
                   </Button>
-                  <Button onClick={handlePrintLedger} variant="outline" className="w-full h-7 border-slate-200 text-slate-700 font-bold text-[10px] rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1 px-2 cursor-pointer">
-                    <Download className="w-3 h-3 text-slate-500" />{t('partyProfile.btnDownloadPdf')}
+                  <Button onClick={handlePrintLedger} variant="outline" className="w-full h-9 lg:h-7 border-slate-200 text-slate-700 font-bold text-[11px] lg:text-[10px] rounded-xl lg:rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1 px-2 cursor-pointer">
+                    <Download className="w-3.5 h-3.5 lg:w-3 lg:h-3 text-slate-500" />{t('partyProfile.btnDownloadPdf')}
                   </Button>
                   {(isCustomer || isEngineer) && (
                     <Button
                       onClick={handleResendPortalCredentials}
                       disabled={isSendingPortalCreds}
                       variant="outline"
-                      className="w-full h-7 border-amber-300 bg-amber-50 text-amber-800 font-bold text-[10px] rounded-lg hover:bg-amber-100 flex items-center justify-center gap-1 px-2 cursor-pointer disabled:opacity-50"
+                      className="col-span-2 lg:col-span-1 w-full h-9 lg:h-7 border-amber-300 bg-amber-50 text-amber-800 font-bold text-[11px] lg:text-[10px] rounded-xl lg:rounded-lg hover:bg-amber-100 flex items-center justify-center gap-1 px-2 cursor-pointer disabled:opacity-50"
                       title={t('partyProfile.btnPortalPasswordTitle')}
                     >
-                      <Mail className="w-3 h-3 text-amber-700" />{isSendingPortalCreds ? t('partyProfile.btnSending') : t('partyProfile.btnPortalPassword')}
+                      <Mail className="w-3.5 h-3.5 lg:w-3 lg:h-3 text-amber-700" />{isSendingPortalCreds ? t('partyProfile.btnSending') : t('partyProfile.btnPortalPassword')}
                     </Button>
                   )}
                 </div>
@@ -1551,11 +1554,11 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
         )}
 
         {/* 2. NAVIGATION TABS BAR */}
-        <div className="flex items-center gap-1 border-b border-slate-200 overflow-x-auto bg-white rounded-t-2xl px-3 pt-1 shadow-2xs print:hidden">
+        <div className="flex items-center gap-1 border-b border-slate-200 overflow-x-auto no-scrollbar bg-white rounded-t-2xl px-2 sm:px-3 pt-1 shadow-2xs print:hidden">
           <button
             onClick={() => setActiveMainTab('profile')}
             className={cn(
-              "flex items-center gap-2 px-5 py-3.5 text-xs font-bold transition-all border-b-2 whitespace-nowrap",
+              "flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-3 sm:py-3.5 text-xs font-bold transition-all border-b-2 whitespace-nowrap shrink-0",
               activeMainTab === 'profile'
                 ? "border-blue-600 text-blue-600"
                 : "border-transparent text-slate-500 hover:text-slate-800"
@@ -2268,9 +2271,12 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                             });
                           }
                         }}
-                        className="p-3.5 rounded-2xl border border-slate-200/90 bg-white shadow-2xs space-y-2 active:bg-slate-50 transition-colors cursor-pointer"
+                        className={cn(
+                          "rounded-2xl border border-slate-200/90 border-l-4 bg-white shadow-xs overflow-hidden active:scale-[0.99] transition-transform cursor-pointer",
+                          isLoan ? "border-l-purple-500" : isSale ? "border-l-emerald-500" : "border-l-blue-500"
+                        )}
                       >
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="p-3.5 flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="inline-flex items-center gap-1 font-mono font-bold text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
@@ -2303,7 +2309,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
+                        <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2.5 grid grid-cols-3 gap-2 text-xs">
                           <div>
                             <span className="text-[10px] text-slate-400 font-semibold block">{t('partyProfile.colDebitShort')}</span>
                             <span className="font-bold text-rose-600">
@@ -2635,8 +2641,113 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
                 </Link>
               </div>
 
-              {/* 2. SALES TABLE */}
-              <div className="border border-slate-200/80 rounded-xl overflow-x-auto">
+              {/* 2A. MOBILE SALES/PURCHASES/REFERRALS CARDS (md:hidden) */}
+              <div className="md:hidden space-y-2.5">
+                {(() => {
+                  const salesList = siteTransactions.filter(txItem => isSupplier ? txItem.transactionType === 'purchase' : (txItem.transactionType === 'sale' || !txItem.transactionType));
+                  if (salesList.length === 0) {
+                    return (
+                      <div className="text-center py-12 text-slate-400 font-bold text-xs border border-dashed border-slate-200 rounded-2xl">
+                        {t('partyProfile.noSalesRecords')}
+                      </div>
+                    );
+                  }
+                  return salesList.map(tx => {
+                    let meta: any = {};
+                    if (tx.notes && typeof tx.notes === 'string' && tx.notes.trim().startsWith('{')) {
+                      try { meta = JSON.parse(tx.notes.split('\n')[0]); } catch {}
+                    }
+                    const comm = Number(meta.engineerTotalCommission || (tx as any).engineerTotalCommission || 0);
+                    const rodKg = Number(meta.engineerRodKg || (tx as any).engineerRodKg || 0);
+                    const cemBags = Number(meta.engineerCementBags || (tx as any).engineerCementBags || 0);
+                    const due = tx.dueAmount !== undefined ? tx.dueAmount : (tx.totalAmount - (tx.paidAmount || 0));
+                    const isPaid = due <= 0;
+                    const isPartial = !isPaid && (tx.paidAmount || 0) > 0;
+                    const isPending = tx.status === 'pending' || tx.status === 'draft';
+                    const borderColor = isPending ? 'border-l-purple-500' : isPaid ? 'border-l-emerald-500' : isPartial ? 'border-l-amber-500' : 'border-l-rose-500';
+
+                    return (
+                      <div
+                        key={tx.id}
+                        onClick={() => setSelectedInvoiceTx(tx)}
+                        className={cn(
+                          "rounded-2xl border border-slate-200/90 border-l-4 bg-white shadow-xs overflow-hidden active:scale-[0.99] transition-transform cursor-pointer",
+                          borderColor
+                        )}
+                      >
+                        <div className="p-3.5 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono font-bold text-xs text-blue-700">
+                                  {tx.invoiceNo || (isSupplier ? `PUR-${tx.id.slice(0, 6).toUpperCase()}` : `INV-${tx.id.slice(0, 6).toUpperCase()}`)}
+                                </span>
+                                <span className="text-[11px] text-slate-500 font-medium">
+                                  {formatBnDate(tx.createdAt, 'dd MMMM yyyy')}
+                                </span>
+                              </div>
+                              <p className="text-xs font-bold text-slate-800 mt-1 truncate">
+                                {isEngineer ? (tx.customerName || t('partyProfile.retailCustomerFallback')) : isSupplier ? (tx.items && tx.items.length > 0 ? tx.items.map((i: any) => cleanLegacyBengaliText(i.product_name || i.name || t('partyProfile.itemFallback'))).join(', ') : t('partyProfile.goodsFallback')) : t('partyProfile.cementRodFallback')}
+                              </p>
+                              {tx.siteName && (
+                                <div className="inline-flex items-center gap-1 text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded font-semibold mt-1">
+                                  <MapPin className="w-2.5 h-2.5" /> {tx.siteName}
+                                </div>
+                              )}
+                            </div>
+                            <div className="shrink-0">
+                              {isPending ? (
+                                <span className="inline-block bg-purple-100/90 text-purple-700 font-black text-[10px] px-2.5 py-0.5 rounded-full border border-purple-200">
+                                  {t('partyProfile.statusPending')}
+                                </span>
+                              ) : isPaid ? (
+                                <span className="inline-block bg-emerald-100/80 text-emerald-700 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
+                                  {t('partyProfile.statusPaid')}
+                                </span>
+                              ) : isPartial ? (
+                                <span className="inline-block bg-yellow-100/80 text-yellow-800 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
+                                  {t('partyProfile.statusPartialPaid')}
+                                </span>
+                              ) : (
+                                <span className="inline-block bg-amber-100/80 text-amber-700 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
+                                  {t('partyProfile.statusDue')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {isEngineer && (rodKg > 0 || cemBags > 0) && (
+                            <div className="flex flex-wrap gap-1.5 text-[11px]">
+                              {rodKg > 0 && <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md font-semibold">{t('partyProfile.rodKgLine', { qty: formatDigits(rodKg) })}</span>}
+                              {cemBags > 0 && <span className="bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md font-semibold">{t('partyProfile.cementBagLine', { qty: formatDigits(cemBags) })}</span>}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2.5 grid grid-cols-3 gap-2 text-xs">
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-semibold block">{isEngineer ? t('partyProfile.colInvoiceValue') : t('partyProfile.colTotalAmount')}</span>
+                            <span className="font-bold text-slate-900">৳ {formatDigits((tx.totalAmount || 0).toLocaleString('en-IN'))}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 font-semibold block">{isSupplier ? t('partyProfile.colPaid') : t('partyProfile.colReceived')}</span>
+                            <span className="font-bold text-emerald-700">৳ {formatDigits((tx.paidAmount || 0).toLocaleString('en-IN'))}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[10px] text-slate-400 font-semibold block">{isEngineer ? t('partyProfile.colEarnedComm') : t('partyProfile.colDue')}</span>
+                            <span className={cn("font-black", isEngineer ? "text-emerald-700" : due > 0 ? "text-rose-600" : "text-slate-500")}>
+                              ৳ {formatDigits((isEngineer ? comm : due).toLocaleString('en-IN'))}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+
+              {/* 2B. DESKTOP SALES TABLE */}
+              <div className="hidden md:block border border-slate-200/80 rounded-xl overflow-x-auto">
                 <Table>
                   <TableHeader className="bg-slate-50/80 border-b border-slate-200">
                     <TableRow className="text-xs text-slate-700 font-black">
@@ -2870,20 +2981,22 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
               <div className="md:hidden space-y-2.5">
                 {ledgerEntries.filter(e => e.type === 'PAYMENT').length > 0 ? (
                   ledgerEntries.filter(e => e.type === 'PAYMENT').map(p => (
-                    <div key={p.id} className="p-3.5 rounded-2xl border border-slate-200/90 bg-white shadow-2xs space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-xs text-blue-600">{p.refNo}</span>
-                        <span className="font-black text-sm text-emerald-600">
-                          ৳ {formatDigits(p.credit.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
-                        </span>
+                    <div key={p.id} className="rounded-2xl border border-slate-200/90 border-l-4 border-l-emerald-500 bg-white shadow-xs overflow-hidden">
+                      <div className="p-3.5 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-xs text-blue-600">{p.refNo}</span>
+                          <span className="font-black text-sm text-emerald-600">
+                            ৳ {formatDigits(p.credit.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                          </span>
+                        </div>
+                        {p.description && (
+                          <p className="text-xs text-slate-700 font-medium leading-snug">{p.description}</p>
+                        )}
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                      <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2 flex items-center justify-between gap-2 text-[11px] text-slate-600">
                         <span>{formatBnDate(p.date, 'dd MMMM yyyy')}</span>
                         <span className="font-bold text-slate-700">{p.paymentMethod || t('partyProfile.pmCash')} {p.account ? `• ${p.account}` : ''}</span>
                       </div>
-                      {p.description && (
-                        <p className="text-xs text-slate-700 font-medium pt-1 border-t border-slate-100">{p.description}</p>
-                      )}
                     </div>
                   ))
                 ) : (
@@ -3283,7 +3396,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
 
       {/* 📍 ADD NEW CUSTOMER SITE MODAL */}
       <Dialog open={isAddSiteOpen} onOpenChange={setIsAddSiteOpen}>
-        <DialogContent className="max-w-md font-bengali">
+        <DialogContent className="max-w-md p-4 sm:p-6 font-bengali">
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
               <MapPin className="w-4 h-4 text-blue-600" />
@@ -3337,7 +3450,7 @@ export default function PartyProfilePage({ id, type }: { id: string; type: 'cust
 
       {/* WAIVE MODAL DIALOG */}
       <Dialog open={isWaiveOpen} onOpenChange={(open) => { if (!open) setIsWaiveOpen(false); }}>
-        <DialogContent className="max-w-md bg-white rounded-2xl p-6 font-bengali">
+        <DialogContent className="max-w-md bg-white rounded-2xl p-4 sm:p-6 font-bengali">
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
               <span className="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">

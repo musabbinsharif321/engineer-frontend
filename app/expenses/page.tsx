@@ -513,17 +513,17 @@ export default function ExpensePage() {
         </div>
 
         {/* TOP 4 STAT CARDS ROW */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-5">
           
           {/* CARD 1: Today's Total Expense */}
-          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-emerald-200 transition-all">
-            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
-              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
-                <Wallet className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
+          <Card className="bg-white border sm:border-2 border-slate-100/80 rounded-2xl p-2.5 sm:p-5 shadow-xs hover:border-emerald-200 transition-all">
+            <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
+                <Wallet className="w-4 h-4 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('expenses.todayTotalLabel')}</p>
-                <h3 className="text-base sm:text-2xl font-black text-slate-900 mt-0.5 truncate">৳ {fmtNum(todaySum)}</h3>
+                <h3 className="text-[15px] sm:text-2xl font-black text-slate-900 mt-0.5 truncate">৳ {fmtNum(todaySum)}</h3>
                 <div className="hidden sm:flex items-center gap-2 mt-1">
                   <span className="text-[11px] text-slate-500 font-semibold">{t('expenses.entriesCount', { count: formatDigits(todayCount) })}</span>
                 </div>
@@ -532,14 +532,14 @@ export default function ExpensePage() {
           </Card>
 
           {/* CARD 2: This Month's Expense */}
-          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-blue-200 transition-all">
-            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
-              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
-                <Calendar className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
+          <Card className="bg-white border sm:border-2 border-slate-100/80 rounded-2xl p-2.5 sm:p-5 shadow-xs hover:border-blue-200 transition-all">
+            <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
+                <Calendar className="w-4 h-4 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('expenses.monthTotalLabel')}</p>
-                <h3 className="text-base sm:text-2xl font-black text-blue-700 mt-0.5 truncate">৳ {fmtNum(monthSum)}</h3>
+                <h3 className="text-[15px] sm:text-2xl font-black text-blue-700 mt-0.5 truncate">৳ {fmtNum(monthSum)}</h3>
                 <div className="hidden sm:flex items-center gap-2 mt-1">
                   <span className="text-[11px] text-slate-500 font-semibold">{t('expenses.entriesCount', { count: formatDigits(monthCount) })}</span>
                 </div>
@@ -548,14 +548,14 @@ export default function ExpensePage() {
           </Card>
 
           {/* CARD 3: This Year's Expense */}
-          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-purple-200 transition-all">
-            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
-              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold flex-shrink-0">
-                <TrendingUp className="w-4.5 h-4.5 sm:w-6 sm:h-6" />
+          <Card className="bg-white border sm:border-2 border-slate-100/80 rounded-2xl p-2.5 sm:p-5 shadow-xs hover:border-purple-200 transition-all">
+            <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold flex-shrink-0">
+                <TrendingUp className="w-4 h-4 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('expenses.yearTotalLabel')}</p>
-                <h3 className="text-base sm:text-2xl font-black text-purple-700 mt-0.5 truncate">৳ {fmtNum(yearSum)}</h3>
+                <h3 className="text-[15px] sm:text-2xl font-black text-purple-700 mt-0.5 truncate">৳ {fmtNum(yearSum)}</h3>
                 <div className="hidden sm:flex items-center gap-2 mt-1">
                   <span className="text-[11px] text-slate-500 font-semibold">{t('expenses.entriesCount', { count: formatDigits(yearCount) })}</span>
                 </div>
@@ -564,7 +564,7 @@ export default function ExpensePage() {
           </Card>
 
           {/* CARD 4: Budget vs Expense (This Month) */}
-          <Card className="bg-white border-2 border-slate-100/80 rounded-2xl p-3 sm:p-5 shadow-xs hover:border-amber-200 transition-all">
+          <Card className="bg-white border sm:border-2 border-slate-100/80 rounded-2xl p-2.5 sm:p-5 shadow-xs hover:border-amber-200 transition-all">
             <div className="space-y-1.5 sm:space-y-2 min-w-0">
               <div className="flex justify-between items-center gap-1">
                 <p className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">{t('expenses.budgetThisMonth')}</p>
@@ -594,8 +594,41 @@ export default function ExpensePage() {
         {/* MAIN 3-COLUMN LAYOUT GRID */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
-          {/* COLUMN 1 (LEFT ~2.5 COLUMNS): Expense Categories */}
-          <div className="lg:col-span-3 space-y-4">
+          {/* MOBILE HORIZONTAL CATEGORY STRIP (lg:hidden) */}
+          <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {[defaultCategories[0], ...allCategories].map((cat: any) => {
+              const isSelected = selectedCategory === cat.id || selectedCategory === cat.name;
+              const count = getCategoryCount(cat.id === 'all' ? 'all' : (cat.name || cat.id));
+              return (
+                <button
+                  key={cat.id || cat.name}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.id === 'all' ? 'all' : cat.name)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border flex items-center gap-1.5 shrink-0",
+                    isSelected
+                      ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                      : "bg-white text-slate-600 border-slate-200"
+                  )}
+                >
+                  <span>{td(cat.name)}</span>
+                  <span className={cn("text-[10px] px-1.5 py-0.2 rounded-full", isSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500")}>
+                    {formatDigits(count)}
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setIsAddCategoryOpen(true)}
+              className="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border border-dashed border-emerald-300 bg-emerald-50/70 text-emerald-700 flex items-center gap-1 shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" /> {t('expenses.addShort')}
+            </button>
+          </div>
+
+          {/* COLUMN 1 (LEFT ~2.5 COLUMNS): Expense Categories (Desktop Sidebar) */}
+          <div className="hidden lg:block lg:col-span-3 space-y-4">
             <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs p-4 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="font-black text-slate-900 text-sm flex items-center gap-2">
@@ -658,11 +691,11 @@ export default function ExpensePage() {
 
           {/* COLUMN 2 (CENTER ~6 COLUMNS): Expense Timeline */}
           <div className="lg:col-span-6 space-y-4">
-            <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs p-5 space-y-5">
+            <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs p-3.5 sm:p-5 space-y-4 sm:space-y-5">
               
               {/* TIMELINE HEADER & SEARCH CONTROLS */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <h3 className="font-black text-slate-900 text-base">{t('expenses.timelineTitle')}</h3>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-slate-100 pb-3 sm:pb-4">
+                <h3 className="font-black text-slate-900 text-sm sm:text-base">{t('expenses.timelineTitle')}</h3>
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <div className="relative flex-1 sm:w-48">
@@ -709,33 +742,33 @@ export default function ExpensePage() {
                       <div 
                         key={exp.id} 
                         onClick={() => setSelectedExpenseForView(exp)}
-                        className="flex gap-4 items-start p-3.5 hover:bg-slate-100/90 rounded-2xl transition-all border border-slate-100/60 cursor-pointer group"
+                        className="flex gap-2.5 sm:gap-4 items-start p-3 sm:p-3.5 hover:bg-slate-100/90 rounded-2xl transition-all border border-slate-200/70 sm:border-slate-100/60 shadow-2xs sm:shadow-none cursor-pointer group"
                       >
                         
                         {/* LEFT DATE STAMP */}
-                        <div className="w-20 text-center flex-shrink-0 pt-0.5">
-                          <p className="text-lg font-black text-slate-900 leading-none">
+                        <div className="w-11 sm:w-20 text-center flex-shrink-0 pt-0.5">
+                          <p className="text-base sm:text-lg font-black text-slate-900 leading-none">
                             {formatDigits(format(expDate, 'dd'))}
                           </p>
-                          <p className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">
+                          <p className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase mt-0.5">
                             {formatDigits(format(expDate, 'MMM, yyyy', { locale: dateLocale }))}
                           </p>
                         </div>
 
                         {/* CATEGORY ICON CIRCLE */}
-                        <div className={cn("w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5", catObj?.color || 'bg-slate-600 text-white')}>
-                          <IconComp className="w-5 h-5" />
+                        <div className={cn("w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center flex-shrink-0 shadow-xs mt-0.5", catObj?.color || 'bg-slate-600 text-white')}>
+                          <IconComp className="w-4 h-4 sm:w-5 sm:h-5" />
                         </div>
 
                         {/* EXPENSE DETAILS */}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <h4 className="font-black text-slate-900 text-sm group-hover:text-blue-600 transition-colors">{td(exp.title)}</h4>
-                              <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                                <p className="text-xs text-slate-500 font-semibold">{td(exp.category || DEFAULT_EXPENSE_CATEGORY)}</p>
+                            <div className="min-w-0">
+                              <h4 className="font-black text-slate-900 text-sm group-hover:text-blue-600 transition-colors truncate">{td(exp.title)}</h4>
+                              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mt-0.5">
+                                <p className="text-[11px] sm:text-xs text-slate-500 font-semibold">{td(exp.category || DEFAULT_EXPENSE_CATEGORY)}</p>
                                 {exp.note && (
-                                  <span className="text-[11px] text-slate-600 bg-slate-100 border border-slate-200/70 px-2 py-0.5 rounded-md font-medium max-w-[280px] sm:max-w-md truncate" title={exp.note}>
+                                  <span className="text-[10px] sm:text-[11px] text-slate-600 bg-slate-100 border border-slate-200/70 px-1.5 sm:px-2 py-0.5 rounded-md font-medium max-w-[160px] sm:max-w-md truncate" title={exp.note}>
                                     📝 {exp.note}
                                   </span>
                                 )}
@@ -744,10 +777,10 @@ export default function ExpensePage() {
 
                             {/* AMOUNT & STATUS BADGE */}
                             <div className="text-right flex-shrink-0">
-                              <p className="text-base font-black text-slate-900">
+                              <p className="text-sm sm:text-base font-black text-slate-900">
                                 ৳ {fmtNum(exp.amount || 0)}
                               </p>
-                              <span className={cn("inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1",
+                              <span className={cn("inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-0.5 sm:mt-1",
                                 exp.status === 'paid' ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
                               )}>
                                 {td(exp.status)}
@@ -969,7 +1002,7 @@ export default function ExpensePage() {
 
       {/* ADD / EDIT EXPENSE MODAL */}
       <Dialog open={isAddExpenseOpen} onOpenChange={setIsAddExpenseOpen}>
-        <DialogContent className={cn("max-w-md rounded-3xl p-6 bg-white", fontClass)}>
+        <DialogContent className={cn("max-w-md rounded-3xl p-4 sm:p-6 bg-white", fontClass)}>
           <DialogHeader>
             <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
               {editingExpenseId ? (
@@ -1113,7 +1146,7 @@ export default function ExpensePage() {
 
       {/* ADD NEW CATEGORY MODAL */}
       <Dialog open={isAddCategoryOpen} onOpenChange={setIsAddCategoryOpen}>
-        <DialogContent className={cn("max-w-xs rounded-2xl p-5 bg-white", fontClass)}>
+        <DialogContent className={cn("max-w-xs rounded-2xl p-4 sm:p-5 bg-white", fontClass)}>
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900">
               {t('expenses.newCategoryModalTitle')}
@@ -1147,7 +1180,7 @@ export default function ExpensePage() {
 
       {/* UPLOAD RECEIPT MODAL */}
       <Dialog open={isUploadReceiptOpen} onOpenChange={setIsUploadReceiptOpen}>
-        <DialogContent className={cn("max-w-md rounded-3xl p-6 bg-white", fontClass)}>
+        <DialogContent className={cn("max-w-md rounded-3xl p-4 sm:p-6 bg-white", fontClass)}>
           <DialogHeader>
             <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
               <Camera className="w-5 h-5 text-blue-600" /> {t('expenses.uploadModalTitle')}
@@ -1175,7 +1208,7 @@ export default function ExpensePage() {
       {/* VIEW EXPENSE DETAILS MODAL */}
       {selectedExpenseForView && (
         <Dialog open={!!selectedExpenseForView} onOpenChange={() => setSelectedExpenseForView(null)}>
-          <DialogContent className={cn("max-w-md rounded-3xl p-6 bg-white space-y-4", fontClass)}>
+          <DialogContent className={cn("max-w-md rounded-3xl p-4 sm:p-6 bg-white space-y-4", fontClass)}>
             <DialogHeader>
               <DialogTitle className="text-xl font-black text-slate-900 flex items-center justify-between">
                 <span>{t('expenses.detailsModalTitle')}</span>

@@ -269,143 +269,150 @@ export const BengaliDateRangePicker: React.FC<BengaliDateRangePickerProps> = ({
         ) : null}
       </div>
 
-      {/* Popover Dropdown */}
+      {/* Popover Dropdown (Mobile Bottom Sheet / Desktop Popover) */}
       {isOpen && (
-        <div
-          className={`absolute top-full mt-2 z-[100] bg-white border border-slate-200 rounded-2xl shadow-xl p-3 sm:p-4 w-[min(calc(100vw-1.5rem),340px)] sm:w-[500px] max-w-[calc(100vw-1rem)] flex flex-col sm:flex-row gap-3 sm:gap-4 animate-in fade-in zoom-in-95 duration-150 ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
-        >
-          {/* Quick Presets Column */}
-          <div className="sm:w-36 flex sm:flex-col gap-1 border-b sm:border-b-0 sm:border-r border-slate-100 pb-3 sm:pb-0 sm:pr-3 shrink-0 overflow-x-auto">
-            <span className="text-[11px] font-bold text-slate-400 px-2 hidden sm:block mb-1">{t('datePicker.quickSelect')}</span>
-            {[
-              { id: 'today', label: t('datePicker.today') },
-              { id: 'yesterday', label: t('datePicker.yesterday') },
-              { id: 'last7', label: t('datePicker.last7Days') },
-              { id: 'thisMonth', label: t('datePicker.thisMonth') },
-              { id: 'lastMonth', label: t('datePicker.lastMonth') },
-              { id: 'thisYear', label: t('datePicker.thisYear') },
-              { id: 'all', label: t('datePicker.allTimeReset') },
-            ].map(p => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => applyPreset(p.id as any)}
-                className="text-left px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors whitespace-nowrap cursor-pointer"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Calendar Month & Grid */}
-          <div className="flex-1 flex flex-col justify-between">
-            <div>
-              {/* Header: Month & Year Navigator */}
-              <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
+        <>
+          <div
+            className="sm:hidden fixed inset-0 z-[110] bg-black/45 backdrop-blur-[1px]"
+            onClick={() => setIsOpen(false)}
+          />
+          <div
+            className={`fixed sm:absolute inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-auto sm:top-full sm:mt-2 z-[120] bg-white border-t sm:border border-slate-200 rounded-t-3xl sm:rounded-2xl shadow-2xl sm:shadow-xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 w-full sm:w-[500px] max-h-[88dvh] sm:max-h-none overflow-y-auto sm:overflow-visible flex flex-col sm:flex-row gap-3 sm:gap-4 animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150 ${
+              align === 'right' ? 'sm:right-0' : 'sm:left-0'
+            }`}
+          >
+            <div className="sm:hidden w-10 h-1 rounded-full bg-slate-200 mx-auto -mt-1 mb-0.5 shrink-0" />
+            {/* Quick Presets Column */}
+            <div className="sm:w-36 flex sm:flex-col gap-1.5 sm:gap-1 border-b sm:border-b-0 sm:border-r border-slate-100 pb-3 sm:pb-0 sm:pr-3 shrink-0 overflow-x-auto no-scrollbar">
+              <span className="text-[11px] font-bold text-slate-400 px-2 hidden sm:block mb-1">{t('datePicker.quickSelect')}</span>
+              {[
+                { id: 'today', label: t('datePicker.today') },
+                { id: 'yesterday', label: t('datePicker.yesterday') },
+                { id: 'last7', label: t('datePicker.last7Days') },
+                { id: 'thisMonth', label: t('datePicker.thisMonth') },
+                { id: 'lastMonth', label: t('datePicker.lastMonth') },
+                { id: 'thisYear', label: t('datePicker.thisYear') },
+                { id: 'all', label: t('datePicker.allTimeReset') },
+              ].map(p => (
                 <button
+                  key={p.id}
                   type="button"
-                  onClick={prevMonth}
-                  className="p-1 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer transition-colors"
-                  title={t('datePicker.prevMonth')}
+                  onClick={() => applyPreset(p.id as any)}
+                  className="text-left px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg bg-slate-50 sm:bg-transparent border border-slate-200/70 sm:border-transparent text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  {p.label}
                 </button>
-                <div className="font-black text-sm text-slate-800">
-                  {months[month]} {formatDigits(year, lang)}
+              ))}
+            </div>
+
+            {/* Calendar Month & Grid */}
+            <div className="flex-1 flex flex-col justify-between">
+              <div>
+                {/* Header: Month & Year Navigator */}
+                <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
+                  <button
+                    type="button"
+                    onClick={prevMonth}
+                    className="p-2 sm:p-1 rounded-xl sm:rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer transition-colors"
+                    title={t('datePicker.prevMonth')}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <div className="font-black text-sm text-slate-800">
+                    {months[month]} {formatDigits(year, lang)}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={nextMonth}
+                    className="p-2 sm:p-1 rounded-xl sm:rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer transition-colors"
+                    title={t('datePicker.nextMonth')}
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={nextMonth}
-                  className="p-1 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer transition-colors"
-                  title={t('datePicker.nextMonth')}
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+
+                {/* Weekdays Row */}
+                <div className="grid grid-cols-7 text-center font-bold text-[11px] text-slate-400 mb-1.5">
+                  {weekdays.map(w => (
+                    <div key={w} className="py-1">{w}</div>
+                  ))}
+                </div>
+
+                {/* Days Grid */}
+                <div className="grid grid-cols-7 gap-y-1 text-center text-xs">
+                  {/* Previous month leading days */}
+                  {Array.from({ length: firstDayIndex }).map((_, idx) => {
+                    const d = daysInPrevMonth - firstDayIndex + idx + 1;
+                    return (
+                      <div key={`prev-${idx}`} className="py-2.5 sm:py-1.5 text-slate-300 font-medium select-none">
+                        {formatDigits(d, lang)}
+                      </div>
+                    );
+                  })}
+
+                  {/* Current month days */}
+                  {Array.from({ length: daysInMonth }).map((_, idx) => {
+                    const day = idx + 1;
+                    const pad = (n: number) => String(n).padStart(2, '0');
+                    const dayStr = `${year}-${pad(month + 1)}-${pad(day)}`;
+
+                    const isSelected = isSelectedRange(dayStr);
+                    const isStart = isEdgeStart(dayStr);
+                    const isEnd = isEdgeEnd(dayStr);
+
+                    return (
+                      <div
+                        key={dayStr}
+                        onClick={() => handleDateClick(dayStr)}
+                        onMouseEnter={() => {
+                          if (tempStart && !tempEnd) setHoverDate(dayStr);
+                        }}
+                        className={`py-2.5 sm:py-1.5 font-bold cursor-pointer transition-all select-none relative ${
+                          isSelected ? 'bg-blue-50 text-blue-900' : 'hover:bg-slate-100 active:bg-slate-200 text-slate-700'
+                        } ${isStart ? 'rounded-l-xl sm:rounded-l-lg bg-blue-600 text-white hover:bg-blue-700' : ''} ${
+                          isEnd ? 'rounded-r-xl sm:rounded-r-lg bg-blue-600 text-white hover:bg-blue-700' : ''
+                        } ${isStart && isEnd ? 'rounded-xl sm:rounded-lg' : ''}`}
+                      >
+                        {formatDigits(day, lang)}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Weekdays Row */}
-              <div className="grid grid-cols-7 text-center font-bold text-[11px] text-slate-400 mb-1.5">
-                {weekdays.map(w => (
-                  <div key={w} className="py-1">{w}</div>
-                ))}
+              {/* Footer Status & Actions */}
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div className="text-[11px] text-slate-500 font-bold truncate">
+                  {tempStart ? (
+                    <span>
+                      {formatBengaliDate(tempStart, lang)} {tempEnd ? `${isEn ? 'to' : 'থেকে'} ${formatBengaliDate(tempEnd, lang)}` : t('datePicker.selectEndDate')}
+                    </span>
+                  ) : (
+                    <span>{t('datePicker.noDateSelected')}</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    className="px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 text-xs cursor-pointer"
+                  >
+                    {t('datePicker.cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleApply}
+                    className="px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700 text-xs flex items-center gap-1 shadow-xs cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{t('datePicker.apply')}</span>
+                  </button>
+                </div>
               </div>
 
-              {/* Days Grid */}
-              <div className="grid grid-cols-7 gap-y-1 text-center text-xs">
-                {/* Previous month leading days */}
-                {Array.from({ length: firstDayIndex }).map((_, idx) => {
-                  const d = daysInPrevMonth - firstDayIndex + idx + 1;
-                  return (
-                    <div key={`prev-${idx}`} className="py-1.5 text-slate-300 font-medium select-none">
-                      {formatDigits(d, lang)}
-                    </div>
-                  );
-                })}
-
-                {/* Current month days */}
-                {Array.from({ length: daysInMonth }).map((_, idx) => {
-                  const day = idx + 1;
-                  const pad = (n: number) => String(n).padStart(2, '0');
-                  const dayStr = `${year}-${pad(month + 1)}-${pad(day)}`;
-
-                  const isSelected = isSelectedRange(dayStr);
-                  const isStart = isEdgeStart(dayStr);
-                  const isEnd = isEdgeEnd(dayStr);
-
-                  return (
-                    <div
-                      key={dayStr}
-                      onClick={() => handleDateClick(dayStr)}
-                      onMouseEnter={() => {
-                        if (tempStart && !tempEnd) setHoverDate(dayStr);
-                      }}
-                      className={`py-1.5 font-bold cursor-pointer transition-all select-none relative ${
-                        isSelected ? 'bg-blue-50 text-blue-900' : 'hover:bg-slate-100 text-slate-700'
-                      } ${isStart ? 'rounded-l-lg bg-blue-600 text-white hover:bg-blue-700' : ''} ${
-                        isEnd ? 'rounded-r-lg bg-blue-600 text-white hover:bg-blue-700' : ''
-                      } ${isStart && isEnd ? 'rounded-lg' : ''}`}
-                    >
-                      {formatDigits(day, lang)}
-                    </div>
-                  );
-                })}
-              </div>
             </div>
-
-            {/* Footer Status & Actions */}
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-              <div className="text-[11px] text-slate-500 font-bold truncate">
-                {tempStart ? (
-                  <span>
-                    {formatBengaliDate(tempStart, lang)} {tempEnd ? `${isEn ? 'to' : 'থেকে'} ${formatBengaliDate(tempEnd, lang)}` : t('datePicker.selectEndDate')}
-                  </span>
-                ) : (
-                  <span>{t('datePicker.noDateSelected')}</span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 text-xs cursor-pointer"
-                >
-                  {t('datePicker.cancel')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleApply}
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700 text-xs flex items-center gap-1 shadow-xs cursor-pointer"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{t('datePicker.apply')}</span>
-                </button>
-              </div>
-            </div>
-
           </div>
-        </div>
+        </>
       )}
     </div>
   );

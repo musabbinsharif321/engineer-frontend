@@ -23,6 +23,7 @@ export interface ShopSettingsData {
   sms_sender_id?: string;
   sms_custom_url?: string;
   sms_template?: string;
+  email_invoice_enabled?: boolean;
   weighted_average_cost_enabled?: boolean;
   default_language?: 'bn' | 'en';
   print_language?: 'follow_ui' | 'bn' | 'en';
@@ -588,6 +589,12 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ phone, message }),
       });
+    },
+    testEmail: async (email: string): Promise<{ success: boolean; detail: string; provider?: string }> => {
+      return request<{ success: boolean; detail: string; provider?: string }>('/settings/test-email/', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
     }
   },
 
@@ -822,7 +829,7 @@ export const api = {
         }))
       };
     },
-    create: async (data: TransactionData): Promise<TransactionData> => {
+    create: async (data: TransactionData & { defer_email?: boolean }): Promise<TransactionData> => {
       return request<TransactionData>('/transactions/', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -837,6 +844,21 @@ export const api = {
     approve: async (id: string | number): Promise<TransactionData> => {
       return request<TransactionData>(`/transactions/${id}/approve/`, {
         method: 'POST',
+      });
+    },
+    sendEmail: async (
+      id: string | number,
+      email?: string,
+      pdfBase64?: string,
+      pdfFilename?: string
+    ): Promise<{ success: boolean; detail: string; provider?: string; has_pdf?: boolean }> => {
+      const payload: Record<string, string> = {};
+      if (email) payload.email = email;
+      if (pdfBase64) payload.pdf_base64 = pdfBase64;
+      if (pdfFilename) payload.pdf_filename = pdfFilename;
+      return request<{ success: boolean; detail: string; provider?: string; has_pdf?: boolean }>(`/transactions/${id}/send-email/`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
       });
     },
     delete: async (id: string | number): Promise<void> => {

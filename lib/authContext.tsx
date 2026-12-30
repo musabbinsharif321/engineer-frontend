@@ -46,6 +46,10 @@ const DEV_BACKUP_TOKEN_KEY = 'dokan_dev_backup_token';
 const DEV_BACKUP_USER_KEY = 'dokan_dev_backup_user';
 const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes auto-logout
 
+const PUBLIC_ROUTES = ['/login', '/privacy-policy', '/support'];
+const isPublicRoute = (p: string | null) =>
+  Boolean(p && PUBLIC_ROUTES.some((route) => p === route || p.startsWith(`${route}/`)));
+
 function clearShopScopedCaches() {
   if (typeof window === 'undefined') return;
   const exactKeys = [
@@ -186,7 +190,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(null);
       setIsImpersonating(false);
       clearStoredAuth();
-      if (pathname !== '/login') {
+      if (!isPublicRoute(pathname)) {
         router.replace('/login');
       }
     };
@@ -252,9 +256,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!isInitialized) return;
 
+    // Allow anyone (logged in or logged out) to view public legal, support & app install pages
+    if (
+      pathname === '/privacy-policy' ||
+      pathname?.startsWith('/privacy-policy/') ||
+      pathname === '/support' ||
+      pathname?.startsWith('/support/') ||
+      pathname === '/install' ||
+      pathname?.startsWith('/install/')
+    ) {
+      return;
+    }
+
     const userIsPortal = !!user && (user.role === 'customer' || user.role === 'engineer');
 
-    if (!user && pathname !== '/login') {
+    if (!user && !isPublicRoute(pathname)) {
       router.replace('/login');
     } else if (userIsPortal) {
       if (!pathname.startsWith('/portal')) {
@@ -378,7 +394,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const canApproveInvoice = isAdmin || isDeveloper || isManager;
   const canModifyData = isAdmin || isDeveloper || isManager;
 
-  const isProtected = pathname !== '/login';
+  const isProtected = !isPublicRoute(pathname);
   const shouldShowLoader = !isInitialized || (isProtected && !user);
 
   return (

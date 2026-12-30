@@ -1104,20 +1104,20 @@ export default function PurchasesPage() {
           </div>
 
           {/* SUMMARY CARDS MATCHING SALES INVOICES PAGE */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-6">
             {[
               { label: t('purchases.statTotalPurchase'), value: `৳ ${formatDigits(totalPurchaseAmount.toLocaleString('en-IN'))}`, icon: Receipt, color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-100' },
               { label: t('purchases.statTotalPaid'), value: `৳ ${formatDigits(totalPaidAmount.toLocaleString('en-IN'))}`, icon: Banknote, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-100' },
               { label: t('purchases.statTotalDue'), value: `৳ ${formatDigits(totalDueAmount.toLocaleString('en-IN'))}`, icon: AlertCircle, color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-100' },
             ].map((s, i) => (
-              <Card key={i} className={cn("border-2 shadow-sm rounded-2xl md:rounded-md transition-all hover:shadow-md", i === 0 && "col-span-2 md:col-span-1", s.border, s.bg)}>
-                <CardContent className="p-3.5 md:p-6 flex items-center gap-3 md:gap-4 min-w-0">
-                  <div className={cn("w-9 h-9 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-white shadow-sm shrink-0", s.color)}>
-                    <s.icon className="w-4.5 h-4.5 md:w-6 md:h-6" />
+              <Card key={i} className={cn("border md:border-2 shadow-xs md:shadow-sm rounded-2xl md:rounded-md transition-all hover:shadow-md", i === 0 && "col-span-2 md:col-span-1", s.border, s.bg)}>
+                <CardContent className="p-2.5 md:p-6 flex items-center gap-2.5 md:gap-4 min-w-0">
+                  <div className={cn("w-8 h-8 md:w-12 md:h-12 rounded-xl md:rounded-md flex items-center justify-center bg-white shadow-xs md:shadow-sm shrink-0", s.color)}>
+                    <s.icon className="w-4 h-4 md:w-6 md:h-6" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[10px] md:text-[11px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 font-bengali opacity-80 truncate">{s.label}</p>
-                    <p className={cn("text-base md:text-2xl font-black font-bengali mt-0.5 truncate", s.color)}>{s.value}</p>
+                    <p className={cn("text-[15px] md:text-2xl font-black font-bengali mt-0.5 truncate", s.color)}>{s.value}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -1125,43 +1125,75 @@ export default function PurchasesPage() {
           </div>
 
           {/* COMPACT & EFFICIENT FILTER CARD MATCHING SALES INVOICES PAGE */}
-          <Card className="border border-slate-200/80 shadow-xs rounded-md bg-white p-4 font-bengali space-y-3">
+          <Card className="border border-slate-200/80 shadow-xs rounded-2xl md:rounded-md bg-white p-3 md:p-4 font-bengali space-y-2.5 md:space-y-3">
             {/* Top Row: Search + Date Range + Status Quick Pills + More Filter Toggle */}
-            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 md:gap-3">
               
-              {/* Unified Search Box */}
-              <div className="relative flex-1 min-w-[240px]">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  placeholder={t('purchases.searchPlaceholder')}
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
-                />
-                {search && (
-                  <button 
-                    onClick={() => setSearch('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              {/* Unified Search Box + Mobile Filter Trigger */}
+              <div className="flex items-center gap-2 flex-1 min-w-0 lg:min-w-[240px]">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input
+                    placeholder={t('purchases.searchPlaceholder')}
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    className="pl-10 h-10 rounded-xl md:rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
+                  />
+                  {search && (
+                    <button 
+                      onClick={() => setSearch('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                {/* Mobile Compact Filter & Reset */}
+                <div className="flex md:hidden items-center gap-1.5 shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsFilterExpanded(!isFilterExpanded)}
+                    className={cn(
+                      "h-10 px-3 rounded-xl border-slate-200 font-bold text-xs flex items-center gap-1.5",
+                      (isFilterExpanded || startDate || endDate || filterApprovalStatus !== 'all' || minBill || maxBill)
+                        ? "bg-indigo-50 border-indigo-200 text-indigo-700"
+                        : "text-slate-700 hover:bg-slate-50"
+                    )}
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                    <Filter className="w-3.5 h-3.5 text-indigo-600" />
+                    {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </Button>
+                  {(search || startDate || endDate || filterStatus !== 'all' || filterApprovalStatus !== 'all' || minBill || maxBill) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleResetFilters}
+                      className="h-10 px-2.5 rounded-xl text-rose-600 hover:bg-rose-50 font-bold text-xs"
+                      title={t('purchases.resetFiltersTitle')}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
+                </div>
               </div>
 
-              {/* Bengali Date Range Filter */}
-              <BengaliDateRangePicker
-                startDate={startDate}
-                endDate={endDate}
-                onChange={(start, end) => {
-                  setStartDate(start);
-                  setEndDate(end);
-                }}
-                placeholder={t('purchases.dateFilterPlaceholder')}
-                compact={false}
-              />
+              {/* Bengali Date Range Filter (Desktop Inline) */}
+              <div className="hidden md:block">
+                <BengaliDateRangePicker
+                  startDate={startDate}
+                  endDate={endDate}
+                  onChange={(start, end) => {
+                    setStartDate(start);
+                    setEndDate(end);
+                  }}
+                  placeholder={t('purchases.dateFilterPlaceholder')}
+                  compact={false}
+                />
+              </div>
 
-              {/* Approval Status Filter Dropdown */}
-              <div className="w-full sm:w-[155px] shrink-0">
+              {/* Approval Status Filter Dropdown (Desktop Inline) */}
+              <div className="hidden md:block w-full sm:w-[155px] shrink-0">
                 <Select value={filterApprovalStatus} onValueChange={(val) => setFilterApprovalStatus(val || 'all')}>
                   <SelectTrigger className="rounded-md h-10 bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-700">
                     <SelectValue placeholder={t('purchases.approvalAll')}>
@@ -1181,7 +1213,7 @@ export default function PurchasesPage() {
               </div>
 
               {/* Quick Status Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                 {[
                   { id: 'all' as const, label: t('purchases.filterAll') },
                   { id: 'paid' as const, label: t('purchases.filterPaid') },
@@ -1191,7 +1223,7 @@ export default function PurchasesPage() {
                     key={p.id}
                     onClick={() => setFilterStatus(p.id)}
                     className={cn(
-                      "px-3.5 py-1.5 rounded-md text-xs font-bold transition-all border whitespace-nowrap",
+                      "px-3.5 py-1.5 rounded-full md:rounded-md text-xs font-bold transition-all border whitespace-nowrap",
                       filterStatus === p.id
                         ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                         : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -1202,8 +1234,8 @@ export default function PurchasesPage() {
                 ))}
               </div>
 
-              {/* More Filters Toggle */}
-              <div className="flex items-center gap-2 shrink-0">
+              {/* More Filters Toggle (Desktop) */}
+              <div className="hidden md:flex items-center gap-2 shrink-0">
                 <Button
                   variant="outline"
                   size="sm"
@@ -1232,6 +1264,39 @@ export default function PurchasesPage() {
             {/* Secondary Collapsible Drawer */}
             {isFilterExpanded && (
               <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in duration-200">
+                {/* Mobile-only Date Range & Approval Status */}
+                <div className="md:hidden space-y-1">
+                  <Label className="text-[11px] font-bold text-slate-600">{t('purchases.dateFilterPlaceholder')}</Label>
+                  <BengaliDateRangePicker
+                    startDate={startDate}
+                    endDate={endDate}
+                    onChange={(start, end) => {
+                      setStartDate(start);
+                      setEndDate(end);
+                    }}
+                    placeholder={t('purchases.dateFilterPlaceholder')}
+                    compact={false}
+                  />
+                </div>
+                <div className="md:hidden space-y-1">
+                  <Label className="text-[11px] font-bold text-slate-600">{t('purchases.approvalAll')}</Label>
+                  <Select value={filterApprovalStatus} onValueChange={(val) => setFilterApprovalStatus(val || 'all')}>
+                    <SelectTrigger className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold text-slate-700">
+                      <SelectValue placeholder={t('purchases.approvalAll')}>
+                        {filterApprovalStatus === 'approved'
+                          ? t('purchases.approvalApproved')
+                          : filterApprovalStatus === 'pending'
+                          ? t('purchases.approvalPending')
+                          : t('purchases.approvalAll')}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent className="font-bengali text-xs font-bold">
+                      <SelectItem value="all">{t('purchases.approvalAll')}</SelectItem>
+                      <SelectItem value="approved">{t('purchases.approvalApproved')}</SelectItem>
+                      <SelectItem value="pending">{t('purchases.approvalPending')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 {/* Bill Amount Range */}
                 <div className="space-y-1">
                   <Label className="text-[11px] font-bold text-slate-600">{t('purchases.billRangeLabel')}</Label>
@@ -1256,13 +1321,13 @@ export default function PurchasesPage() {
           </Card>
 
           {/* PURCHASES DATA TABLE CARD MATCHING SALES INVOICES TABLE */}
-          <Card className="border border-slate-200/80 shadow-md rounded-md bg-white overflow-hidden">
+          <Card className="border-0 md:border md:border-slate-200/80 shadow-none md:shadow-md rounded-none md:rounded-md bg-transparent md:bg-white overflow-visible md:overflow-hidden">
             {/* Mobile Card List (md:hidden) */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden space-y-2.5 font-bengali">
               {loading ? (
-                <div className="text-center py-16 text-slate-400 font-bengali font-bold text-sm">{t('purchases.loading')}</div>
+                <div className="text-center py-16 text-slate-400 font-bengali font-bold text-sm bg-white rounded-2xl border border-slate-200/80">{t('purchases.loading')}</div>
               ) : filteredPurchases.length === 0 ? (
-                <div className="text-center py-16 text-slate-400">
+                <div className="text-center py-16 text-slate-400 bg-white rounded-2xl border border-slate-200/80">
                   <Receipt className="w-10 h-10 mx-auto mb-2 opacity-20" />
                   <p className="font-bengali font-bold text-sm">{t('purchases.noPurchasesFound')}</p>
                 </div>
@@ -1278,59 +1343,66 @@ export default function PurchasesPage() {
                     <div
                       key={p.id}
                       onClick={() => setSelectedPurchase(p)}
-                      className="p-3.5 space-y-2.5 active:bg-slate-50 transition-colors cursor-pointer"
+                      className={cn(
+                        "rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden active:scale-[0.99] transition-all cursor-pointer border-l-4",
+                        p.paymentStatus === 'পরিশোধিত' ? 'border-l-emerald-500' :
+                        p.paymentStatus === 'আংশিক' ? 'border-l-amber-500' : 'border-l-rose-500'
+                      )}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono font-bold text-slate-900 text-xs bg-slate-100 px-1.5 py-0.5 rounded">
+                      <div className="p-3.5 pb-2.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md text-[11px]">
                               {formatDigits(invNo)}
                             </span>
-                            <span className="text-[11px] text-slate-500 font-medium">{formatDate(p.createdAt)}</span>
+                            <span className="text-[11px] text-slate-400 font-medium truncate">{formatDate(p.createdAt)}</span>
                           </div>
-                          <p className="font-black text-slate-900 text-sm mt-1 truncate">{p.supplierName}</p>
-                          {p.supplierPhone && (
-                            <p className="text-[11px] text-slate-400 font-mono">{formatDigits(p.supplierPhone)}</p>
-                          )}
+
+                          <div className="flex items-center gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                            <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-black border",
+                              p.paymentStatus === 'পরিশোধিত' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                              p.paymentStatus === 'আংশিক' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                              'bg-rose-50 text-rose-700 border-rose-200'
+                            )}>
+                              {payStatusLabel}
+                            </span>
+                            <TableRowActionMenu
+                              onView={() => setSelectedPurchase(p)}
+                              onPrint={() => handleDirectPrintPurchase(p)}
+                              onEdit={() => handleEditPurchase(p)}
+                              onDelete={() => handleDeletePurchase(p)}
+                              onApprove={canApproveInvoice ? () => handleApprovePurchase(p) : undefined}
+                              isPending={p.status === 'pending' || p.status === 'draft' || p.status === 'অপেক্ষমান'}
+                              canEdit={canEditInvoice}
+                              canDelete={canDeleteInvoice}
+                            />
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
-                          <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-black border",
-                            p.paymentStatus === 'পরিশোধিত' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                            p.paymentStatus === 'আংশিক' ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                            'bg-rose-50 text-rose-700 border-rose-200'
-                          )}>
-                            {payStatusLabel}
-                          </span>
-                          <TableRowActionMenu
-                            onView={() => setSelectedPurchase(p)}
-                            onPrint={() => handleDirectPrintPurchase(p)}
-                            onEdit={() => handleEditPurchase(p)}
-                            onDelete={() => handleDeletePurchase(p)}
-                            onApprove={canApproveInvoice ? () => handleApprovePurchase(p) : undefined}
-                            isPending={p.status === 'pending' || p.status === 'draft' || p.status === 'অপেক্ষমান'}
-                            canEdit={canEditInvoice}
-                            canDelete={canDeleteInvoice}
-                          />
+                        <div className="min-w-0">
+                          <p className="font-black text-slate-900 text-[15px] truncate">{p.supplierName}</p>
+                          {p.supplierPhone && (
+                            <p className="text-[11px] text-slate-500 font-mono mt-0.5">{formatDigits(p.supplierPhone)}</p>
+                          )}
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
-                        <div>
-                          <span className="text-[10px] text-slate-400 block font-semibold">{t('purchases.mobileTotalBill')}</span>
-                          <span className="font-mono font-black text-slate-900">
+                      <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2.5 grid grid-cols-3 gap-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="text-[10px] text-slate-400 block font-bold">{t('purchases.mobileTotalBill')}</span>
+                          <span className="font-mono font-black text-slate-900 truncate block">
                             ৳ {formatDigits((p.totalAmount || 0).toLocaleString('en-IN'))}
                           </span>
                         </div>
-                        <div>
-                          <span className="text-[10px] text-slate-400 block font-semibold">{t('purchases.mobilePaid')}</span>
-                          <span className="font-mono font-bold text-emerald-600">
+                        <div className="min-w-0">
+                          <span className="text-[10px] text-slate-400 block font-bold">{t('purchases.mobilePaid')}</span>
+                          <span className="font-mono font-bold text-emerald-700 truncate block">
                             ৳ {formatDigits((p.paidAmount || 0).toLocaleString('en-IN'))}
                           </span>
                         </div>
-                        <div className="text-right">
-                          <span className="text-[10px] text-slate-400 block font-semibold">{t('purchases.mobileDue')}</span>
-                          <span className="font-mono font-black text-rose-600">
+                        <div className="text-right min-w-0">
+                          <span className="text-[10px] text-slate-400 block font-bold">{t('purchases.mobileDue')}</span>
+                          <span className={cn("font-mono font-black truncate block", (p.dueAmount || 0) > 0 ? "text-rose-600" : "text-slate-400")}>
                             ৳ {formatDigits((p.dueAmount || 0).toLocaleString('en-IN'))}
                           </span>
                         </div>
@@ -2805,24 +2877,28 @@ export default function PurchasesPage() {
 
             </div>
               {/* STICKY BOTTOM ACTION BAR INSIDE FRAME */}
-              <div className="bg-white border-t border-slate-300 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm font-bengali flex-shrink-0 mt-6 rounded-b-md">
-                <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
+              <div className="sticky bottom-0 md:static z-30 bg-white/95 md:bg-white backdrop-blur-sm md:backdrop-blur-none border-t border-slate-200 md:border-slate-300 px-3.5 py-3 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4 shadow-[0_-6px_20px_-6px_rgba(15,23,42,0.12)] md:shadow-sm font-bengali flex-shrink-0 mt-4 sm:mt-6 rounded-b-md">
+                <div className="hidden sm:flex items-center gap-2 text-slate-500 text-xs font-semibold">
                   <Lightbulb className="w-4 h-4 text-blue-600 flex-shrink-0" />
                   <span>{t('purchases.footerVerifyTip')}</span>
                 </div>
+                <div className="sm:hidden flex items-center justify-between text-xs pb-1 border-b border-slate-100">
+                  <span className="font-bold text-slate-500">{t('purchases.mobileTotalBill')}</span>
+                  <span className="font-mono font-black text-sm text-blue-700">৳ {formatDigits(cartSubtotal.toLocaleString('en-IN'))}</span>
+                </div>
 
-                <div className="flex items-center gap-3 w-full sm:w-auto">
+                <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
                   <Button 
                     type="button"
                     variant="outline" 
                     onClick={() => { setIsCreateOpen(false); resetForm(); }}
-                    className="rounded-md h-11 px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50"
+                    className="flex-1 sm:flex-initial rounded-xl sm:rounded-md h-11 px-4 sm:px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50"
                   >
                     {t('purchases.cancelBtn')}
                   </Button>
                   <Button 
                     type="submit" 
-                    className="bg-blue-600 hover:bg-blue-700 text-white rounded-md h-11 px-6 font-black shadow-md shadow-blue-600/20 active:scale-95 transition-all text-sm"
+                    className="flex-[2] sm:flex-initial bg-blue-600 hover:bg-blue-700 text-white rounded-xl sm:rounded-md h-11 px-5 sm:px-6 font-black shadow-md shadow-blue-600/20 active:scale-95 transition-all text-sm"
                   >
                     {t('purchases.completePurchaseBtn')}
                   </Button>
@@ -2836,9 +2912,9 @@ export default function PurchasesPage() {
       {/* PURCHASE INVOICE PRINT MEMO MODAL (MATCHING THE EXACT IMAGE DESIGN) */}
       <Dialog open={isPrintMemoOpen} onOpenChange={setIsPrintMemoOpen}>
         <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl p-0 border-none shadow-2xl custom-scrollbar font-bengali">
-          <div className="bg-slate-900 p-5 text-white flex justify-between items-center print:hidden rounded-t-2xl">
+          <div className="bg-slate-900 p-4 sm:p-5 text-white flex flex-wrap justify-between items-center gap-2 print:hidden rounded-t-2xl">
             <DialogHeader>
-              <DialogTitle className="text-xl font-black flex items-center gap-2">
+              <DialogTitle className="text-base sm:text-xl font-black flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-blue-400" /> {t('purchases.printModalTitle')}
               </DialogTitle>
               <p className="text-slate-400 font-mono text-xs mt-0.5">{t('purchases.printMemoNo', { id: selectedPurchase?.id?.toUpperCase() || '' })}</p>
@@ -2846,7 +2922,7 @@ export default function PurchasesPage() {
             <div className="flex gap-2">
               <Button 
                 onClick={() => printElement('printable-memo-wrapper')}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl px-5 h-10 shadow-md flex items-center gap-2"
+                className="bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl px-4 sm:px-5 h-10 shadow-md flex items-center gap-2"
               >
                 <Printer className="w-4 h-4" /> {t('purchases.printMemoBtn')}
               </Button>
@@ -2854,15 +2930,15 @@ export default function PurchasesPage() {
           </div>
 
           {selectedPurchase && (
-            <div className="p-6 bg-slate-100 max-h-[80vh] overflow-y-auto custom-scrollbar print:max-h-none print:overflow-visible print:p-0 print:bg-white">
+            <div className="p-3 sm:p-6 bg-slate-100 max-h-[80vh] overflow-y-auto custom-scrollbar print:max-h-none print:overflow-visible print:p-0 print:bg-white">
               <PurchaseInvoiceMemo invoice={selectedPurchase as any} type="purchase" showPrintButton={false} />
             </div>
           )}
-          <div className="p-4 bg-white border-t border-slate-200 flex justify-between items-center print:hidden rounded-b-2xl">
-            <div className="text-xs text-slate-500 font-bold">
+          <div className="p-3.5 sm:p-4 bg-white border-t border-slate-200 flex justify-between items-center gap-2 print:hidden rounded-b-2xl">
+            <div className="text-xs text-slate-500 font-bold truncate">
               {t('purchases.printFooterNote')}
             </div>
-            <Button variant="outline" onClick={() => setIsPrintMemoOpen(false)} className="rounded-xl font-bold text-slate-600 border-slate-200">
+            <Button variant="outline" onClick={() => setIsPrintMemoOpen(false)} className="rounded-xl font-bold text-slate-600 border-slate-200 shrink-0">
               {t('purchases.closeBtn')}
             </Button>
           </div>
@@ -2871,7 +2947,7 @@ export default function PurchasesPage() {
 
       {/* PURCHASE TYPE SELECTOR MODAL (ROD vs CEMENT) */}
       <Dialog open={isTypeModalOpen} onOpenChange={setIsTypeModalOpen}>
-        <DialogContent className="max-w-md bg-white rounded-2xl p-6 font-bengali shadow-2xl">
+        <DialogContent className="max-w-md bg-white rounded-2xl p-4 sm:p-6 font-bengali shadow-2xl">
           <DialogHeader className="text-center pb-2 border-b border-slate-100">
             <DialogTitle className="text-lg font-black text-slate-900 flex items-center justify-center gap-2">
               <Truck className="w-5 h-5 text-blue-600" /> {t('purchases.typeModalTitle')}

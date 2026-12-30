@@ -436,7 +436,7 @@ export default function SubscriptionPage() {
     <Shell>
       <div className="max-w-6xl mx-auto space-y-6 font-bengali animate-in fade-in duration-300">
         {/* Header Banner */}
-        <div className="rounded-3xl bg-gradient-to-br from-[#2d2410] via-[#4c3a12] to-[#745919] text-white p-5 sm:p-6 shadow-xl border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-3xl bg-gradient-to-br from-[#2d2410] via-[#4c3a12] to-[#745919] text-white p-4 sm:p-6 shadow-xl border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/30 text-amber-300 text-[11px] font-bold mb-2">
               <Sparkles className="w-3.5 h-3.5" />
@@ -647,7 +647,7 @@ export default function SubscriptionPage() {
                     </div>
                   ) : null}
 
-                  <CardContent className="p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-5">
+                  <CardContent className="p-4 sm:p-6 flex-1 flex flex-col justify-between space-y-4 sm:space-y-5">
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <h2 className="text-base font-black text-slate-900">{plan.title}</h2>
@@ -726,7 +726,7 @@ export default function SubscriptionPage() {
         {/* Recent Payments History & Invoices */}
         {fbUser && (
           <Card className="border border-slate-200 rounded-3xl bg-white shadow-xs">
-            <CardContent className="p-5 space-y-3">
+            <CardContent className="p-3.5 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
                   <FileText className="w-4 h-4 text-amber-600" />
@@ -742,7 +742,7 @@ export default function SubscriptionPage() {
                   {t('subscription.noPaymentsYet')}
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="space-y-2.5 sm:space-y-0 sm:divide-y sm:divide-slate-100">
                   {payments.map((pay) => {
                     const matchedInv = invoices.find((inv) => inv.paymentId === pay.id);
                     const payDate = pay.submittedAt?.toMillis?.()
@@ -753,10 +753,16 @@ export default function SubscriptionPage() {
                         }).format(new Date(pay.submittedAt.toMillis()))
                       : '—';
                     return (
-                      <div key={pay.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                      <div
+                        key={pay.id}
+                        className={cn(
+                          "rounded-2xl sm:rounded-none border sm:border-0 border-slate-200/80 border-l-4 sm:border-l-0 bg-slate-50/40 sm:bg-transparent p-3 sm:p-0 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs",
+                          pay.status === 'approved' ? "border-l-emerald-500" : pay.status === 'rejected' ? "border-l-rose-500" : "border-l-amber-500"
+                        )}
+                      >
                         <div className="min-w-0">
                           <p className="font-bold text-slate-900 truncate">{pay.serviceName}</p>
-                          <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                          <p className="text-[11px] text-slate-500 font-mono mt-0.5 break-all sm:break-normal">
                             {pay.method.toUpperCase()} • TrxID: {pay.trxId} • {pay.senderNumber} • {payDate}
                           </p>
                         </div>

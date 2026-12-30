@@ -798,67 +798,98 @@ export default function SalesReturnsPage() {
           {/* Summary Cards */}
           <div className="grid grid-cols-2 md:grid-cols-2 gap-2.5 md:gap-4">
             <Card className="border border-slate-200/80 shadow-2xs rounded-2xl md:rounded-md bg-white">
-              <CardContent className="p-3 md:p-4 flex items-center gap-2.5 md:gap-4 min-w-0">
-                <div className="w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-md flex items-center justify-center bg-blue-50 text-blue-600 shrink-0">
-                  <Package className="w-4.5 h-4.5 md:w-5 md:h-5" />
+              <CardContent className="p-2.5 md:p-4 flex items-center gap-2.5 md:gap-4 min-w-0">
+                <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl md:rounded-md flex items-center justify-center bg-blue-50 text-blue-600 shrink-0">
+                  <Package className="w-4 h-4 md:w-5 md:h-5" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 truncate">{t('salesReturns.totalReturnsLabel')}</p>
-                  <p className="text-base md:text-xl font-black mt-0.5 text-slate-900 truncate">{t('salesReturns.countTi', { count: formatDigits(returns.length) })}</p>
+                  <p className="text-[15px] md:text-xl font-black mt-0.5 text-slate-900 truncate">{t('salesReturns.countTi', { count: formatDigits(returns.length) })}</p>
                 </div>
               </CardContent>
             </Card>
 
             <Card className="border border-slate-200/80 shadow-2xs rounded-2xl md:rounded-md bg-white">
-              <CardContent className="p-3 md:p-4 flex items-center gap-2.5 md:gap-4 min-w-0">
-                <div className="w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-md flex items-center justify-center bg-rose-50 text-rose-600 shrink-0">
-                  <DollarSign className="w-4.5 h-4.5 md:w-5 md:h-5" />
+              <CardContent className="p-2.5 md:p-4 flex items-center gap-2.5 md:gap-4 min-w-0">
+                <div className="w-8 h-8 md:w-11 md:h-11 rounded-xl md:rounded-md flex items-center justify-center bg-rose-50 text-rose-600 shrink-0">
+                  <DollarSign className="w-4 h-4 md:w-5 md:h-5" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] uppercase tracking-wider md:tracking-widest font-black text-slate-500 truncate">{t('salesReturns.totalReturnValueLabel')}</p>
-                  <p className="text-base md:text-xl font-black mt-0.5 text-rose-600 truncate">৳ {formatDigits(totalRefundAmountSum.toLocaleString())}</p>
+                  <p className="text-[15px] md:text-xl font-black mt-0.5 text-rose-600 truncate">৳ {formatDigits(totalRefundAmountSum.toLocaleString())}</p>
                 </div>
               </CardContent>
             </Card>
           </div>
 
           {/* FILTER CARD */}
-          <Card className="border border-slate-200/80 shadow-2xs rounded-md bg-white p-4 font-bengali space-y-3">
-            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          <Card className="border border-slate-200/80 shadow-2xs rounded-2xl md:rounded-md bg-white p-3 md:p-4 font-bengali space-y-2.5 md:space-y-3">
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 md:gap-3">
               
-              {/* Unified Search Box */}
-              <div className="relative flex-1 min-w-[240px]">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  placeholder={t('salesReturns.searchPlaceholder')}
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  className="pl-10 h-10 rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
-                />
-                {search && (
-                  <button 
-                    onClick={() => setSearch('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              {/* Unified Search Box + Mobile Filter Trigger */}
+              <div className="flex items-center gap-2 flex-1 min-w-0 lg:min-w-[240px]">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input
+                    placeholder={t('salesReturns.searchPlaceholder')}
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    className="pl-10 h-10 rounded-xl md:rounded-md bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-900 focus:bg-white transition-all placeholder:text-slate-400"
+                  />
+                  {search && (
+                    <button 
+                      onClick={() => setSearch('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="flex md:hidden items-center gap-1.5 shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsFilterExpanded(!isFilterExpanded)}
+                    className={cn(
+                      "h-10 px-3 rounded-xl border-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer",
+                      (isFilterExpanded || startDate || endDate || filterApprovalStatus !== 'all' || minRefund || maxRefund)
+                        ? "bg-blue-50 border-blue-200 text-blue-700"
+                        : "text-slate-700 hover:bg-slate-50"
+                    )}
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                    <Filter className="w-3.5 h-3.5 text-blue-600" />
+                    {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </Button>
+                  {(search || startDate || endDate || filterType !== 'all' || filterApprovalStatus !== 'all' || minRefund || maxRefund) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleResetFilters}
+                      className="h-10 px-2.5 rounded-xl text-rose-600 hover:bg-rose-50 font-bold text-xs cursor-pointer"
+                      title={t('salesReturns.resetFiltersTitle')}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
+                </div>
               </div>
 
-              {/* Bengali Date Range Filter */}
-              <BengaliDateRangePicker
-                startDate={startDate}
-                endDate={endDate}
-                onChange={(start, end) => {
-                  setStartDate(start);
-                  setEndDate(end);
-                }}
-                placeholder={t('salesReturns.dateFilterPlaceholder')}
-                compact={false}
-              />
+              {/* Bengali Date Range Filter (Desktop Inline) */}
+              <div className="hidden md:block">
+                <BengaliDateRangePicker
+                  startDate={startDate}
+                  endDate={endDate}
+                  onChange={(start, end) => {
+                    setStartDate(start);
+                    setEndDate(end);
+                  }}
+                  placeholder={t('salesReturns.dateFilterPlaceholder')}
+                  compact={false}
+                />
+              </div>
 
-              {/* Approval Status Filter Dropdown */}
-              <div className="w-full sm:w-[155px] shrink-0">
+              {/* Approval Status Filter Dropdown (Desktop Inline) */}
+              <div className="hidden md:block w-full sm:w-[155px] shrink-0">
                 <Select value={filterApprovalStatus} onValueChange={(val) => setFilterApprovalStatus((val as any) || 'all')}>
                   <SelectTrigger className="rounded-md h-10 bg-slate-50/80 border-slate-200 text-xs font-bold text-slate-700">
                     <SelectValue placeholder={t('salesReturns.allApprovals')} />
@@ -872,7 +903,7 @@ export default function SalesReturnsPage() {
               </div>
 
               {/* Status Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                 {([
                   { id: 'all', label: t('salesReturns.filterAllReturns') },
                   { id: 'cash_refund', label: t('salesReturns.filterCashRefund') },
@@ -882,7 +913,7 @@ export default function SalesReturnsPage() {
                     key={p.id}
                     onClick={() => setFilterType(p.id)}
                     className={cn(
-                      "px-3.5 py-1.5 rounded-md text-xs font-bold transition-all border whitespace-nowrap cursor-pointer",
+                      "px-3.5 py-1.5 rounded-full md:rounded-md text-xs font-bold transition-all border whitespace-nowrap cursor-pointer",
                       filterType === p.id
                         ? "bg-blue-600 text-white border-blue-600 shadow-2xs"
                         : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -893,8 +924,8 @@ export default function SalesReturnsPage() {
                 ))}
               </div>
 
-              {/* More Filters Toggle */}
-              <div className="flex items-center gap-2 shrink-0">
+              {/* More Filters Toggle (Desktop) */}
+              <div className="hidden md:flex items-center gap-2 shrink-0">
                 <Button
                   variant="outline"
                   size="sm"
@@ -920,9 +951,35 @@ export default function SalesReturnsPage() {
               </div>
             </div>
 
-            {/* Collapsible Range */}
+            {/* Collapsible Range + Mobile Date/Approval */}
             {isFilterExpanded && (
               <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in duration-200">
+                <div className="md:hidden space-y-1">
+                  <Label className="text-[11px] font-bold text-slate-600">{t('salesReturns.dateFilterPlaceholder')}</Label>
+                  <BengaliDateRangePicker
+                    startDate={startDate}
+                    endDate={endDate}
+                    onChange={(start, end) => {
+                      setStartDate(start);
+                      setEndDate(end);
+                    }}
+                    placeholder={t('salesReturns.dateFilterPlaceholder')}
+                    compact={false}
+                  />
+                </div>
+                <div className="md:hidden space-y-1">
+                  <Label className="text-[11px] font-bold text-slate-600">{t('salesReturns.allApprovals')}</Label>
+                  <Select value={filterApprovalStatus} onValueChange={(val) => setFilterApprovalStatus((val as any) || 'all')}>
+                    <SelectTrigger className="rounded-md h-9 bg-slate-50/50 border-slate-200 text-xs font-bold text-slate-700">
+                      <SelectValue placeholder={t('salesReturns.allApprovals')} />
+                    </SelectTrigger>
+                    <SelectContent className="font-bengali text-xs font-bold">
+                      <SelectItem value="all">{t('salesReturns.allApprovals')}</SelectItem>
+                      <SelectItem value="approved">{t('salesReturns.statusApprovedOption')}</SelectItem>
+                      <SelectItem value="pending">{t('salesReturns.statusPendingOption')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div className="space-y-1">
                   <Label className="text-[11px] font-bold text-slate-600">{t('salesReturns.refundRangeLabel')}</Label>
                   <div className="flex items-center gap-1.5">
@@ -946,75 +1003,81 @@ export default function SalesReturnsPage() {
           </Card>
 
           {/* TABLE OF RETURNS */}
-          <Card className="border border-slate-200/80 shadow-2xs rounded-md bg-white overflow-hidden">
+          <Card className="border-0 md:border md:border-slate-200/80 shadow-none md:shadow-2xs rounded-none md:rounded-md bg-transparent md:bg-white overflow-visible md:overflow-hidden">
             <CardContent className="p-0">
               {/* Mobile Card List (md:hidden) */}
-              <div className="md:hidden divide-y divide-slate-100">
+              <div className="md:hidden space-y-2.5">
                 {loading ? (
-                  <div className="text-center py-12 text-slate-500 text-xs font-bold">
+                  <div className="text-center py-12 text-slate-500 text-xs font-bold bg-white rounded-2xl border border-slate-200/80">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
                     {t('salesReturns.loadingList')}
                   </div>
                 ) : filteredReturns.length === 0 ? (
-                  <div className="text-center py-12 text-slate-400 text-xs font-bold">
+                  <div className="text-center py-12 text-slate-400 text-xs font-bold bg-white rounded-2xl border border-slate-200/80">
                     {t('salesReturns.noRecordsFound')}
                   </div>
                 ) : (
-                  paginatedReturns.map((r) => (
+                  paginatedReturns.map((r) => {
+                    const isPendingStatus = r.status === 'pending' || r.status === 'draft' || r.status === 'অপেক্ষমান';
+                    return (
                     <div
                       key={r.id}
                       onClick={() => setSelectedReturn(r)}
-                      className="p-3.5 space-y-2.5 active:bg-blue-50/50 transition-colors cursor-pointer"
+                      className={cn(
+                        "rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden active:scale-[0.99] transition-all cursor-pointer border-l-4",
+                        isPendingStatus ? "border-l-amber-500" : "border-l-emerald-500"
+                      )}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono text-[10px] text-blue-600 font-bold bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                      <div className="p-3.5 pb-2.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono text-[11px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-md">
                               #{r.id.slice(0, 8).toUpperCase()}
                             </span>
-                            <span className="text-[11px] font-bold text-slate-500">{formatDate(r.createdAt)}</span>
+                            <span className="text-[11px] font-medium text-slate-400 truncate">{formatDate(r.createdAt)}</span>
                           </div>
-                          <p className="font-black text-slate-900 text-sm mt-1 truncate">{r.customerName}</p>
+
+                          <div className="flex items-center gap-1.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                            {isPendingStatus ? (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                {t('salesReturns.statusPending')}
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {t('salesReturns.statusApproved')}
+                              </span>
+                            )}
+                            <TableRowActionMenu
+                              onView={() => setSelectedReturn(r)}
+                              onPrint={() => handleDirectPrintReturn(r)}
+                              onEdit={() => handleEditReturn(r)}
+                              onDelete={() => { setDeletingReturn(r); setIsDeleteDialogOpen(true); }}
+                              onApprove={canApproveInvoice ? () => handleApproveReturn(r) : undefined}
+                              isPending={isPendingStatus}
+                              canEdit={canEditInvoice}
+                              canDelete={canDeleteInvoice}
+                            />
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                          {r.status === 'pending' || r.status === 'draft' || r.status === 'অপেক্ষমান' ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                              {t('salesReturns.statusPending')}
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              {t('salesReturns.statusApproved')}
-                            </span>
-                          )}
-                          <TableRowActionMenu
-                            onView={() => setSelectedReturn(r)}
-                            onPrint={() => handleDirectPrintReturn(r)}
-                            onEdit={() => handleEditReturn(r)}
-                            onDelete={() => { setDeletingReturn(r); setIsDeleteDialogOpen(true); }}
-                            onApprove={canApproveInvoice ? () => handleApproveReturn(r) : undefined}
-                            isPending={r.status === 'pending' || r.status === 'draft' || r.status === 'অপেক্ষমান'}
-                            canEdit={canEditInvoice}
-                            canDelete={canDeleteInvoice}
-                          />
+                        <p className="font-black text-slate-900 text-[15px] truncate">{r.customerName}</p>
+
+                        <div className="bg-slate-50/80 rounded-xl p-2.5 space-y-1 border border-slate-100">
+                          {r.returnedItems.map((item, idx) => (
+                            <div key={idx} className="text-xs font-bold text-rose-600">
+                              {t('salesReturns.mobileReturnPrefix')} {item.name} ({formatDigits(item.quantity)} {td(item.unit)})
+                            </div>
+                          ))}
+                          {r.newTakenItems && r.newTakenItems.length > 0 && r.newTakenItems.map((item, idx) => (
+                            <div key={idx} className="text-xs font-bold text-emerald-700">
+                              {t('salesReturns.mobileNewPrefix')} {item.name} ({formatDigits(item.quantity)} {td(item.unit)})
+                            </div>
+                          ))}
                         </div>
                       </div>
 
-                      <div className="bg-slate-50/80 rounded-xl p-2.5 space-y-1 border border-slate-100">
-                        {r.returnedItems.map((item, idx) => (
-                          <div key={idx} className="text-xs font-bold text-rose-600">
-                            {t('salesReturns.mobileReturnPrefix')} {item.name} ({formatDigits(item.quantity)} {td(item.unit)})
-                          </div>
-                        ))}
-                        {r.newTakenItems && r.newTakenItems.length > 0 && r.newTakenItems.map((item, idx) => (
-                          <div key={idx} className="text-xs font-bold text-emerald-700">
-                            {t('salesReturns.mobileNewPrefix')} {item.name} ({formatDigits(item.quantity)} {td(item.unit)})
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
-                        <div>
+                      <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0 truncate">
                           {r.dueAdjusted > 0 && (
                             <span className="font-bold text-blue-700 mr-2">{t('salesReturns.dueAdjustedLabel')} ৳ {formatDigits(r.dueAdjusted.toLocaleString())}</span>
                           )}
@@ -1025,12 +1088,13 @@ export default function SalesReturnsPage() {
                             <span className="font-bold text-emerald-600">{t('salesReturns.evenAdjustmentLabel')}</span>
                           )}
                         </div>
-                        <span className="font-black text-rose-600 text-sm">
+                        <span className="font-mono font-black text-rose-600 text-sm shrink-0">
                           ৳ {formatDigits((r.totalReturnValue || r.netRefundValue || 0).toLocaleString())}
                         </span>
                       </div>
                     </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 
@@ -1507,6 +1571,139 @@ export default function SalesReturnsPage() {
                           </span>
                         </div>
 
+                        {/* Mobile Returned Items Cart Cards */}
+                        <div className="md:hidden divide-y divide-slate-100">
+                          {returnCart.length === 0 ? (
+                            <div className="text-center py-8 px-4 text-slate-400">
+                              <Package className="w-6 h-6 mx-auto text-slate-300 mb-1" />
+                              <p className="font-bold text-slate-500 text-xs">{t('salesReturns.emptyReturnCartTitle')}</p>
+                              <p className="text-[11px] text-slate-400 mt-0.5">{t('salesReturns.emptyReturnCartHint')}</p>
+                            </div>
+                          ) : returnCart.map((item, idx) => (
+                            <div key={idx} className="p-3.5 space-y-2.5 bg-white">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="font-black text-slate-900 text-sm">{item.name}</p>
+                                  {item.invoiceNo && (
+                                    <span className="inline-block mt-0.5 text-[10px] text-blue-600 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded font-mono font-bold">
+                                      {t('salesReturns.memoTagPrefix', { invoiceNo: item.invoiceNo })}
+                                    </span>
+                                  )}
+                                </div>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    const updated = returnCart.filter((_, i) => i !== idx);
+                                    setReturnCart(updated);
+                                    toast.info(t('salesReturns.toastRemovedFromReturn', { name: item.name }));
+                                  }}
+                                  className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg shrink-0"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <span className="text-[10px] font-bold text-slate-500 block mb-1">{t('salesReturns.cartColCondition')}</span>
+                                  <select
+                                    value={item.condition || 'good'}
+                                    onChange={(e) => {
+                                      const updated = [...returnCart];
+                                      updated[idx].condition = e.target.value as 'good' | 'damaged';
+                                      setReturnCart(updated);
+                                    }}
+                                    className={cn(
+                                      "h-9 px-2 rounded-lg font-bold text-xs border outline-none w-full",
+                                      item.condition === 'damaged'
+                                        ? "bg-rose-50 text-rose-700 border-rose-200 font-black"
+                                        : "bg-emerald-50 text-emerald-700 border-emerald-200 font-black"
+                                    )}
+                                  >
+                                    <option value="good">{t('salesReturns.conditionGood')}</option>
+                                    <option value="damaged">{t('salesReturns.conditionDamaged')}</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <span className="text-[10px] font-bold text-slate-500 block mb-1">{t('salesReturns.cartColUnitPrice')}</span>
+                                  <Input
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    value={item.price}
+                                    onChange={(e) => {
+                                      const val = Math.max(0, Number(e.target.value) || 0);
+                                      const updated = [...returnCart];
+                                      updated[idx].price = val;
+                                      setReturnCart(updated);
+                                    }}
+                                    className="h-9 text-right font-black text-xs rounded-lg border-slate-300"
+                                  />
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (item.quantity > 1) {
+                                        const updated = [...returnCart];
+                                        updated[idx].quantity -= 1;
+                                        setReturnCart(updated);
+                                      }
+                                    }}
+                                    className="w-9 h-9 rounded-lg bg-slate-100 active:bg-slate-200 font-black text-sm flex items-center justify-center text-slate-700"
+                                  >-</button>
+                                  <Input
+                                    type="number"
+                                    step="any"
+                                    min="0.01"
+                                    max={item.maxQuantity}
+                                    value={item.quantity}
+                                    onChange={(e) => {
+                                      const entered = parseFloat(e.target.value);
+                                      const max = item.maxQuantity || Infinity;
+                                      if (!isNaN(entered) && entered > max) {
+                                        toast.warning(t('salesReturns.toastMaxReturnQty', { max: formatDigits(max), unit: td(item.unit) }));
+                                      }
+                                      const val = Math.min(Math.max(0.01, isNaN(entered) ? 0.01 : entered), max);
+                                      const updated = [...returnCart];
+                                      updated[idx].quantity = Math.round(val * 100) / 100;
+                                      setReturnCart(updated);
+                                    }}
+                                    className="w-16 h-9 text-center font-black text-xs rounded-lg border-slate-300 p-0"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={item.maxQuantity !== undefined && item.quantity >= item.maxQuantity}
+                                    onClick={() => {
+                                      const max = item.maxQuantity || Infinity;
+                                      if (item.quantity < max) {
+                                        const updated = [...returnCart];
+                                        updated[idx].quantity += 1;
+                                        setReturnCart(updated);
+                                      } else {
+                                        toast.warning(t('salesReturns.toastMaxReturnQty', { max: formatDigits(max), unit: td(item.unit) }));
+                                      }
+                                    }}
+                                    className={cn(
+                                      "w-9 h-9 rounded-lg font-black text-sm flex items-center justify-center",
+                                      item.maxQuantity !== undefined && item.quantity >= item.maxQuantity
+                                        ? "bg-slate-100 text-slate-300 cursor-not-allowed"
+                                        : "bg-slate-100 active:bg-slate-200 text-slate-700"
+                                    )}
+                                  >+</button>
+                                  <span className="text-[11px] text-slate-500 font-bold">{td(item.unit)}</span>
+                                </div>
+                                <span className="font-mono font-black text-rose-600 text-sm">
+                                  ৳ {formatDigits((item.quantity * item.price).toLocaleString('en-IN'))}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="hidden md:block">
                         <Table>
                           <TableHeader className="bg-slate-50/50 text-slate-700 text-xs">
                             <TableRow>
@@ -1678,6 +1875,7 @@ export default function SalesReturnsPage() {
                             )}
                           </TableBody>
                         </Table>
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
@@ -1790,8 +1988,94 @@ export default function SalesReturnsPage() {
                         </div>
                       </div>
 
-                      {/* New Taken Table */}
-                      <div className="border border-slate-200 rounded-md overflow-x-auto">
+                      {/* New Taken Table (Mobile Cards + Desktop Table) */}
+                      <div className="md:hidden border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+                        {newTakenCart.length === 0 ? (
+                          <div className="text-center py-6 px-4 text-slate-400 text-xs">
+                            {t('salesReturns.noNewProductsMsg')}
+                          </div>
+                        ) : newTakenCart.map((item, idx) => (
+                          <div key={idx} className="p-3.5 space-y-2.5 bg-white">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="font-black text-slate-900 text-sm">{item.name}</p>
+                                <p className="text-[11px] font-bold text-slate-500 mt-0.5">
+                                  ৳ {formatDigits(item.price.toLocaleString())} / {td(item.unit)}
+                                  {item.maxQuantity !== undefined && (
+                                    <span className="ml-1.5 text-slate-400">{t('salesReturns.stockInParen', { stock: formatDigits(item.maxQuantity), unit: td(item.unit) })}</span>
+                                  )}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setNewTakenCart(newTakenCart.filter((_, i) => i !== idx))}
+                                className="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (item.quantity > 1) {
+                                      const updated = [...newTakenCart];
+                                      updated[idx].quantity -= 1;
+                                      setNewTakenCart(updated);
+                                    }
+                                  }}
+                                  className="w-9 h-9 rounded-lg bg-slate-100 active:bg-slate-200 font-black text-sm flex items-center justify-center text-slate-700"
+                                >-</button>
+                                <Input
+                                  type="number"
+                                  step="any"
+                                  min="0.01"
+                                  max={item.maxQuantity}
+                                  value={item.quantity}
+                                  onChange={(e) => {
+                                    const entered = parseFloat(e.target.value);
+                                    const max = item.maxQuantity || Infinity;
+                                    if (!isNaN(entered) && entered > max) {
+                                      toast.warning(t('salesReturns.toastStockLimitWarning', { max: formatDigits(max), unit: td(item.unit) }));
+                                    }
+                                    const val = Math.min(Math.max(0.01, isNaN(entered) ? 0.01 : entered), max);
+                                    const updated = [...newTakenCart];
+                                    updated[idx].quantity = Math.round(val * 100) / 100;
+                                    setNewTakenCart(updated);
+                                  }}
+                                  className="w-16 h-9 text-center font-black text-xs rounded-lg border-slate-300 p-0"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={item.maxQuantity !== undefined && item.quantity >= item.maxQuantity}
+                                  onClick={() => {
+                                    const max = item.maxQuantity || Infinity;
+                                    if (item.quantity < max) {
+                                      const updated = [...newTakenCart];
+                                      updated[idx].quantity += 1;
+                                      setNewTakenCart(updated);
+                                    } else {
+                                      toast.warning(t('salesReturns.toastStockLimitWarning', { max: formatDigits(max), unit: td(item.unit) }));
+                                    }
+                                  }}
+                                  className={cn(
+                                    "w-9 h-9 rounded-lg font-black text-sm flex items-center justify-center",
+                                    item.maxQuantity !== undefined && item.quantity >= item.maxQuantity
+                                      ? "bg-slate-100 text-slate-300 cursor-not-allowed"
+                                      : "bg-slate-100 active:bg-slate-200 text-slate-700"
+                                  )}
+                                >+</button>
+                                <span className="text-[11px] text-slate-500 font-bold">{td(item.unit)}</span>
+                              </div>
+                              <span className="font-mono font-black text-emerald-600 text-sm">
+                                ৳ {formatDigits((item.quantity * item.price).toLocaleString())}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="hidden md:block border border-slate-200 rounded-md overflow-x-auto">
                         <Table>
                           <TableHeader className="bg-emerald-50/50 text-slate-700 text-xs">
                             <TableRow>
@@ -2282,25 +2566,29 @@ export default function SalesReturnsPage() {
               </div>
 
               {/* STICKY BOTTOM ACTION BAR */}
-              <div className="bg-white border-t border-slate-300 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm font-bengali flex-shrink-0 mt-6 rounded-b-md">
-                <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
+              <div className="sticky bottom-0 md:static z-30 bg-white/95 md:bg-white backdrop-blur-sm md:backdrop-blur-none border-t border-slate-200 md:border-slate-300 px-3.5 py-3 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4 shadow-[0_-6px_20px_-6px_rgba(15,23,42,0.12)] md:shadow-sm font-bengali flex-shrink-0 mt-4 sm:mt-6 rounded-b-md">
+                <div className="hidden sm:flex items-center gap-2 text-slate-500 text-xs font-semibold">
                   <Lightbulb className="w-4 h-4 text-blue-600 flex-shrink-0" />
                   <span>{t('salesReturns.footerTip')}</span>
                 </div>
+                <div className="sm:hidden flex items-center justify-between text-xs pb-1 border-b border-slate-100">
+                  <span className="font-bold text-slate-500">{t('salesReturns.colReturnedItems')}</span>
+                  <span className="font-black text-sm text-rose-600">{t('salesReturns.countTi', { count: formatDigits(returnCart.length) })}</span>
+                </div>
 
-                <div className="flex items-center gap-3 w-full sm:w-auto">
+                <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
                   <Button 
                     type="button" 
                     variant="outline"
                     onClick={() => setIsOpen(false)}
-                    className="rounded-md h-11 px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50 cursor-pointer"
+                    className="flex-1 sm:flex-initial rounded-xl sm:rounded-md h-11 px-4 sm:px-5 font-bold text-slate-600 border-slate-300 hover:bg-slate-50 cursor-pointer"
                   >
                     {t('salesReturns.cancelBtn')}
                   </Button>
                   <Button 
                     type="submit" 
                     disabled={returnCart.length === 0}
-                    className="bg-blue-600 hover:bg-blue-700 text-white rounded-md h-11 px-6 font-black shadow-md shadow-blue-600/20 active:scale-95 transition-all text-sm cursor-pointer"
+                    className="flex-[2] sm:flex-initial bg-blue-600 hover:bg-blue-700 text-white rounded-xl sm:rounded-md h-11 px-5 sm:px-6 font-black shadow-md shadow-blue-600/20 active:scale-95 transition-all text-sm cursor-pointer"
                   >
                     {t('salesReturns.submitReturnBtn')}
                   </Button>
@@ -2333,7 +2621,7 @@ export default function SalesReturnsPage() {
           </div>
 
           {selectedReturn && (
-            <div className="p-6 bg-slate-100 max-h-[78vh] overflow-y-auto custom-scrollbar space-y-6 print:max-h-none print:overflow-visible print:p-0 print:bg-white">
+            <div className="p-3 sm:p-6 bg-slate-100 max-h-[78vh] overflow-y-auto custom-scrollbar space-y-6 print:max-h-none print:overflow-visible print:p-0 print:bg-white">
               <ReturnInvoiceMemo
                 returnEntry={selectedReturn}
                 showPrintButton={false}
@@ -2341,11 +2629,11 @@ export default function SalesReturnsPage() {
             </div>
           )}
 
-          <div className="p-4 bg-white border-t border-slate-200 flex justify-between items-center print:hidden rounded-b-2xl">
-            <div className="text-xs text-slate-500 font-bold">
+          <div className="p-3.5 sm:p-4 bg-white border-t border-slate-200 flex justify-between items-center gap-2 print:hidden rounded-b-2xl">
+            <div className="text-xs text-slate-500 font-bold truncate">
               {t('salesReturns.printModalFooterNote')}
             </div>
-            <Button variant="outline" onClick={() => setIsPrintMemoOpen(false)} className="rounded-xl font-bold text-slate-600 border-slate-200 cursor-pointer">
+            <Button variant="outline" onClick={() => setIsPrintMemoOpen(false)} className="rounded-xl font-bold text-slate-600 border-slate-200 cursor-pointer shrink-0">
               {t('salesReturns.closeBtn')}
             </Button>
           </div>
@@ -2354,7 +2642,7 @@ export default function SalesReturnsPage() {
 
       {/* DELETE RETURN CONFIRMATION DIALOG */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent className="max-w-md rounded-md p-6 bg-white font-bengali">
+        <DialogContent className="max-w-md rounded-md p-4 sm:p-6 bg-white font-bengali">
           <DialogHeader className="text-center sm:text-left">
             <div className="mx-auto sm:mx-0 w-12 h-12 rounded-md bg-rose-100 text-rose-600 flex items-center justify-center mb-3">
               <AlertCircle className="w-6 h-6" />

@@ -2,13 +2,14 @@
 
 import React, { useState } from 'react';
 import { format } from 'date-fns';
-import { Printer, FileText, User, Truck, ClipboardList, CreditCard, Edit3 } from 'lucide-react';
+import { Printer, FileText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatDigits, numberToWords, parseProductDetails, cleanLegacyBengaliText } from '@/lib/bengaliUtils';
 import { printElement } from '@/lib/printUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
 import { useLanguage } from '@/lib/languageContext';
 import { translate, translateDomainValue, type TranslationKey, type TranslationParams } from '@/lib/i18n';
+import { MobileMemoPreviewScaler } from '@/components/MobileMemoPreviewScaler';
 
 export interface OrderItem {
   id?: string;
@@ -323,806 +324,440 @@ export const InvoiceMemo: React.FC<InvoiceMemoProps> = ({
         </div>
       )}
 
-      {/* --- SALES INVOICE SHEET --- */}
-      <div 
-        id="printable-memo-wrapper" 
+      {/* --- EDITORIAL MINIMALIST SALES INVOICE SHEET (EXACT REFERENCE MATCH) --- */}
+      <MobileMemoPreviewScaler baseWidth={760}>
+      <div
+        id="printable-memo-wrapper"
+        style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', var(--font-bengali), monospace" }}
         className={cn(
-          "w-full min-w-[680px] max-w-[850px] mx-auto bg-white text-slate-900 p-6 space-y-3 font-sans print:min-w-0 print:shadow-none print:border-none print:p-0 print:m-0 print:w-full print:max-w-none print:rounded-none min-h-[275mm] flex flex-col justify-between",
+          "w-full min-w-[680px] max-w-[820px] min-h-[1060px] mx-auto bg-[#FCFBF9] text-[#231F1A] px-14 py-12 flex flex-col print:bg-white print:min-w-0 print:min-h-[272mm] print:shadow-none print:border-none print:px-8 print:py-6 print:m-0 print:w-full print:max-w-none print:rounded-none",
           !showPrintButton && "rounded-2xl"
         )}
       >
-        {/* --- 1. HEADER (LOGO, SHOP DETAILS & INVOICE META BOX) --- */}
-        <div className="grid grid-cols-12 gap-2 items-center border-b pb-3 border-slate-300">
-          
-          {/* Shop Logo & Address */}
-          <div className="col-span-5 flex items-start gap-3">
-            {/* Building Icon Logo */}
-            <div className="shrink-0 pt-0.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img 
-                src="/logo.webp" 
-                alt={propShopInfo?.name || shopName} 
-                className="w-16 h-16 object-contain" 
-              />
+        {/* --- TOP & MIDDLE CONTENT --- */}
+        <div>
+          {/* --- 1. TOP HEADER --- */}
+          <div>
+            {/* Top row: Tagline pill + INVOICE label */}
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <span className="inline-block border border-[#231F1A] rounded-full px-4 py-1 text-[10px] uppercase tracking-[0.18em] text-[#231F1A]">
+                  {displayTagline || pt('printMemos.chalanTypeSale')}
+                </span>
+              </div>
+              <span className="text-[13px] uppercase tracking-[0.22em] text-[#231F1A]">
+                {pt('printMemos.salesTitle')}
+              </span>
             </div>
 
-            <div className="space-y-0.5 text-xs text-slate-700 font-medium">
-              <h1 className="text-xl font-black text-slate-900 tracking-tight leading-tight">
+            {/* Main title row: Pure Typographic Brand + Invoice Number */}
+            <div className="flex items-baseline justify-between gap-6 mt-4">
+              <h1
+                style={{ fontFamily: "Inter, var(--font-sans), var(--font-bengali), sans-serif" }}
+                className="text-[38px] font-medium tracking-[-0.02em] text-[#231F1A] leading-none truncate"
+              >
                 {propShopInfo?.name || shopName}
               </h1>
-              {displayTagline && (
-                <p className="text-[11px] font-bold text-[#8c6b1c]">
-                  {displayTagline}
-                </p>
-              )}
-              {displayAddress && (
-                <p className="pt-0.5 text-[11px] leading-tight">
-                  📍 {displayAddress}
-                </p>
-              )}
-              {displayPhone && (
-                <p className="text-[11px]">
-                  📞 {pDig(displayPhone)}
-                </p>
-              )}
-              {displayEmail && (
-                <p className="text-[11px] text-slate-600 font-mono">
-                  ✉️ {displayEmail}
-                </p>
-              )}
-              {displayWebsite && (
-                <p className="text-[11px] text-slate-600 font-mono">
-                  🌐 {displayWebsite}
-                </p>
-              )}
+              <div
+                style={{ fontFamily: "Inter, var(--font-sans), ui-monospace, sans-serif" }}
+                className="text-[30px] font-normal tracking-[-0.01em] text-[#231F1A] leading-none shrink-0"
+              >
+                #{pDig(invoiceNo)}
+              </div>
+            </div>
+
+            {/* Sub-meta row */}
+            <div className="flex items-center justify-between gap-4 text-[11px] text-[#8A8279] mt-2.5">
+              <p className="truncate">
+                &gt; {[displayAddress, displayPhone ? pDig(displayPhone) : ''].filter(Boolean).join(' • ') || (propShopInfo?.name || shopName)}
+              </p>
+              <p className="shrink-0">
+                {pt('printMemos.chalanDate')} {pDig(dateStr)}
+              </p>
+            </div>
+
+            {/* Signature Double Hairline Rule */}
+            <div className="mt-6 border-t border-[#231F1A] pt-[3px]">
+              <div className="border-t border-[#231F1A]" />
             </div>
           </div>
 
-          {/* Center Document Title */}
-          <div className="col-span-3 text-center">
-            <h2 className="text-3xl font-black text-slate-900 tracking-wide font-bengali">
-              {pt('printMemos.salesTitle')}
-            </h2>
-            <p className="text-xs font-bold text-orange-600 tracking-wider font-bengali mt-0.5">
-              {pt('printMemos.salesSubtitle')}
-            </p>
+          {/* --- 2. 3-COLUMN METADATA BLOCK (BILL TO | FROM | META) --- */}
+          {(() => {
+            const contactPersonVal = invoice.contactPerson || meta.contactPerson || '';
+            const engineerNameVal = invoice.engineerName || meta.engineerName || '';
+            const engineerPhoneVal = invoice.engineerPhone || meta.engineerPhone || '';
+            const tinVal = invoice.tin || meta.tin || '';
+            const binVal = invoice.bin || meta.bin || '';
+
+            const pmRaw = effectivePaymentMethodName || invoice.paymentMethod || 'Cash';
+            const pmLower = pmRaw.toLowerCase();
+            const pmLabel = (pmLower.includes('banktobank') || pmLower.includes('ব্যাংক-টু-ব্যাংক'))
+              ? pt('printMemos.pmBankToBank')
+              : (pmLower.includes('bank') || pmLower.includes('ব্যাংক'))
+                ? pt('printMemos.pmBank')
+                : (pmLower.includes('cheque') || pmLower.includes('check') || pmLower.includes('চেক'))
+                  ? pt('printMemos.pmCheque')
+                  : (pmLower.includes('split') || pmLower.includes('স্প্লিট'))
+                    ? pt('printMemos.pmSplit')
+                    : pmLower.includes('mobile')
+                      ? pt('printMemos.pmMobileBanking')
+                      : pt('printMemos.pmCash');
+
+            return (
+              <div className="grid grid-cols-12 gap-6 py-7 text-[11px] leading-[1.65]">
+                {/* Column 1: Bill To */}
+                <div className="col-span-4 space-y-0.5">
+                  <p className="text-[#8A8279] mb-1.5">{pt('printMemos.customerInfoTitle')}:</p>
+                  <p className="text-[13px] font-bold text-[#231F1A]">
+                    {invoice.customerName || pt('printMemos.retailCustomerFallback')}
+                  </p>
+                  {contactPersonVal && contactPersonVal !== invoice.customerName && (
+                    <p className="text-[#231F1A]">{contactPersonVal}</p>
+                  )}
+                  {invoice.customerAddress && (
+                    <p className="text-[#231F1A]">{invoice.customerAddress}</p>
+                  )}
+                  {effectiveSiteName && (
+                    <p className="text-[#231F1A]">{effectiveSiteName}</p>
+                  )}
+                  {invoice.customerPhone && (
+                    <p className="text-[#8A8279]">{pDig(invoice.customerPhone)}</p>
+                  )}
+                  {engineerNameVal && (
+                    <p className="text-[#8A8279]">
+                      {pt('printMemos.engineerLabel')}: {engineerNameVal}{engineerPhoneVal ? ` (${pDig(engineerPhoneVal)})` : ''}
+                    </p>
+                  )}
+                  {(tinVal || binVal) && (
+                    <p className="text-[#8A8279]">
+                      {[tinVal ? `TIN ${tinVal}` : '', binVal ? `BIN ${binVal}` : ''].filter(Boolean).join(' • ')}
+                    </p>
+                  )}
+                </div>
+
+                {/* Column 2: From */}
+                <div className="col-span-4 space-y-0.5">
+                  <p className="text-[#8A8279] mb-1.5">{pt('printMemos.deliveryFromLabel')}:</p>
+                  <p className="text-[13px] font-bold text-[#231F1A]">
+                    {propShopInfo?.name || shopName}
+                  </p>
+                  {displayAddress && <p className="text-[#231F1A]">{displayAddress}</p>}
+                  {displayPhone && <p className="text-[#231F1A]">{pDig(displayPhone)}</p>}
+                  {displayEmail && <p className="text-[#8A8279]">{displayEmail}</p>}
+                  {displayWebsite && <p className="text-[#8A8279]">{displayWebsite}</p>}
+                </div>
+
+                {/* Column 3: Compact Meta Key-Value Table */}
+                <div className="col-span-4 space-y-1">
+                  <div className="grid grid-cols-12 gap-2">
+                    <span className="col-span-5 text-[#8A8279]">{pt('printMemos.chalanDate')}</span>
+                    <span className="col-span-7 text-[#231F1A]">{pDig(dateStr)}</span>
+                  </div>
+                  <div className="grid grid-cols-12 gap-2">
+                    <span className="col-span-5 text-[#8A8279]">{pt('printMemos.paymentMethodLabel')}</span>
+                    <span className="col-span-7 text-[#231F1A]">{pmLabel}</span>
+                  </div>
+                  {invoice.id && invoice.id !== invoiceNo && (
+                    <div className="grid grid-cols-12 gap-2">
+                      <span className="col-span-5 text-[#8A8279]">{pt('printMemos.refOrderNo')}</span>
+                      <span className="col-span-7 text-[#231F1A] truncate">{pDig(invoice.id)}</span>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-12 gap-2">
+                    <span className="col-span-5 text-[#8A8279]">CCY</span>
+                    <span className="col-span-7 text-[#231F1A]">BDT</span>
+                  </div>
+                  <div className="grid grid-cols-12 gap-2 items-center">
+                    <span className="col-span-5 text-[#8A8279]">{pt('printMemos.paymentStatus')}</span>
+                    <span className="col-span-7 text-[#231F1A] flex items-center gap-1.5">
+                      <span className="text-[12px] leading-none">
+                        {isPaid ? '●' : isPartial ? '◐' : '○'}
+                      </span>
+                      <span>
+                        {isPaid ? pt('printMemos.statusPaid') : isPartial ? pt('printMemos.statusPartial') : pt('printMemos.statusUnpaid')}
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* --- 3. MINIMALIST ITEM TABLE (DASHED ROW DIVIDERS) --- */}
+          <div className="mt-2">
+            <table className="w-full text-[11.5px] border-collapse">
+              <thead>
+                <tr className="border-t border-b border-[#231F1A] text-[10px] uppercase tracking-[0.14em] text-[#8A8279]">
+                  <th className="py-3 pr-2 text-left font-normal w-[10%]">{pt('printMemos.colSl')}</th>
+                  <th className="py-3 px-2 text-left font-normal w-[46%]">{pt('printMemos.colProductDesc')}</th>
+                  <th className="py-3 px-2 text-right font-normal w-[12%]">{pt('printMemos.colQty')}</th>
+                  <th className="py-3 px-2 text-right font-normal w-[16%]">{pt('printMemos.colUnitPrice')}</th>
+                  <th className="py-3 pl-2 text-right font-normal w-[16%]">{pt('printMemos.colTotalPrice')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.length === 0 ? (
+                  <tr className="border-b border-dashed border-[#D6D1CA]">
+                    <td colSpan={5} className="py-8 text-center text-[#8A8279]">
+                      {pt('printMemos.noProductsFound')}
+                    </td>
+                  </tr>
+                ) : (
+                  items.map((item, idx) => {
+                    const itemPrice = Number(item.price || 0);
+                    const itemQty = Number(item.quantity || 0);
+                    const itemTotal = Number((itemPrice - Number(item.discount || 0)) * itemQty);
+
+                    const parsed = parseProductDetails(item);
+                    const isRing = parsed.categoryName === 'রিং' || (item.name || '').includes('রিং');
+                    const unitLabel = ptd(isRing ? 'কেজি' : (item.unit || 'পিস'));
+                    const bundleInfo = item.bundle
+                      ? pt('printMemos.bundleCountParen', { count: pDig(item.bundle) })
+                      : item.pieces
+                        ? pt('printMemos.piecesCountParen', { count: pDig(item.pieces) })
+                        : '';
+                    const metaParts = [
+                      item.brand || '',
+                      item.variant ? ptd(item.variant) : '',
+                      bundleInfo,
+                    ].filter(Boolean);
+
+                    return (
+                      <tr key={idx} className="border-b border-dashed border-[#D6D1CA] text-[#231F1A]">
+                        <td className="py-4 pr-2 text-left text-[11px] text-[#8A8279] align-top">
+                          {pDig(`000-${String(idx + 1).padStart(2, '0')}`)}
+                        </td>
+                        <td className="py-4 px-2 text-left align-top">
+                          <div className="text-[#231F1A] leading-snug">
+                            {cleanLegacyBengaliText(item.name)}
+                          </div>
+                          {metaParts.length > 0 && (
+                            <div className="text-[10.5px] text-[#8A8279] mt-0.5">
+                              {metaParts.join(' • ')}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-4 px-2 text-right whitespace-nowrap align-top">
+                          <span>{pDig(itemQty.toLocaleString('en-IN'))}</span>{' '}
+                          <span className="text-[10.5px] text-[#8A8279]">{unitLabel}</span>
+                        </td>
+                        <td className="py-4 px-2 text-right whitespace-nowrap align-top">
+                          ৳ {pCur(itemPrice)}
+                        </td>
+                        <td className="py-4 pl-2 text-right whitespace-nowrap align-top">
+                          ৳ {pCur(itemTotal)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
 
-          {/* Right Header Box */}
-          <div className="col-span-4 text-right">
-            <div className="border border-slate-400 rounded-lg p-2.5 bg-white text-xs font-bold text-slate-800 space-y-1 inline-block text-left w-full max-w-[240px] font-bengali">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-700">{pt('printMemos.salesChalanNo')}</span>
-                <span>: <span className="font-mono font-black text-slate-900">{pDig(invoiceNo)}</span></span>
+          {/* --- 4. NOTES (LEFT) & TOTALS LEDGER (RIGHT) --- */}
+          <div className="grid grid-cols-12 gap-10 pt-12 items-start keep-together">
+            {/* Left Column: Notes, In Words, Transport */}
+            <div className="col-span-6 space-y-2 text-[11px]">
+              <p className="text-[#8A8279]">{pt('printMemos.customerNoteLabel')}:</p>
+              <div className="space-y-1.5 text-[#231F1A] leading-relaxed">
+                <p>
+                  &gt; {pt('printMemos.totalInWords')}: {numberToWords(grandTotalPayable, pLang)}
+                </p>
+                {(effectiveVehicleNo || effectiveDriverName || effectiveDriverPhone) && (
+                  <p>
+                    &gt; {[
+                      effectiveVehicleNo ? `${pt('printMemos.vehicleNoLabel')}: ${pDig(effectiveVehicleNo)}` : '',
+                      effectiveDriverName ? `${pt('printMemos.driverNameLabel')}: ${effectiveDriverName}${effectiveDriverPhone ? ` (${pDig(effectiveDriverPhone)})` : ''}` : '',
+                    ].filter(Boolean).join(' • ')}
+                  </p>
+                )}
+                {(effectiveDeliveryAddress || effectiveSiteContact) && (
+                  <p>
+                    &gt; {[
+                      effectiveDeliveryAddress ? `${pt('printMemos.deliveryAddressLabel')}: ${effectiveDeliveryAddress}` : '',
+                      effectiveSiteContact ? `${pt('printMemos.siteContactReceiverLabel')}: ${effectiveSiteContact}` : '',
+                    ].filter(Boolean).join(' • ')}
+                  </p>
+                )}
+                {cleanUserNote && (
+                  <p>&gt; {cleanUserNote}</p>
+                )}
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-700">{pt('printMemos.chalanDate')}</span>
-                <span>: <span className="font-mono">{pDig(dateStr)}</span></span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-700">{pt('printMemos.chalanType')}</span>
-                <span>: <span className="font-bold text-slate-900">{pt('printMemos.chalanTypeSale')}</span></span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-700">{pt('printMemos.paymentStatus')}</span>
-                <span>: <span className={`font-bold ${isPaid ? 'text-emerald-700' : isPartial ? 'text-amber-700' : 'text-rose-700'}`}>{isPaid ? pt('printMemos.statusPaid') : isPartial ? pt('printMemos.statusPartial') : pt('printMemos.statusUnpaid')}</span></span>
-              </div>
-              {invoice.id && (
+            </div>
+
+            {/* Right Column: Clean Editorial Totals */}
+            <div className="col-span-6 text-[11.5px]">
+              <div className="space-y-2.5">
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-700">{pt('printMemos.refOrderNo')}</span>
-                  <span>: <span className="font-mono font-bold text-slate-900">{pDig(invoice.id)}</span></span>
+                  <span className="text-[#8A8279]">{pt('printMemos.subtotalProducts')}</span>
+                  <span className="text-[#231F1A]">৳ {pCur(subtotal)}</span>
                 </div>
-              )}
-            </div>
-          </div>
 
-        </div>
+                {(rodLaborCost > 0 || (effectiveLaborCost > 0 && cementUnloadingCost === 0 && rodUnloadingCost === 0)) && rodLoadingToCustomer && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#8A8279]">{pt('printMemos.rodLoadingLabor')}</span>
+                    <span className="text-[#231F1A]">৳ {pCur(rodLaborCost > 0 ? rodLaborCost : effectiveLaborCost)}</span>
+                  </div>
+                )}
 
-        {/* --- 2. CUSTOMER DETAILS & DELIVERY DETAILS (SIDE BY SIDE CARDS) --- */}
-        <div className="grid grid-cols-2 gap-3 text-xs">
-          
-          {/* Customer / Client Details Box */}
-          <div className="border border-slate-300 rounded-lg p-2.5 bg-white space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-orange-600 pb-1 border-b border-slate-200">
-              <User className="w-3.5 h-3.5 text-orange-600" />
-              <span>{pt('printMemos.customerInfoTitle')}</span>
-            </div>
-            
-            <div className="space-y-1 font-medium text-slate-800">
-              <div className="flex">
-                <span className="w-28 shrink-0 font-bold text-slate-900">{pt('printMemos.customerNameLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span className="font-bold text-slate-900">{invoice.customerName || pt('printMemos.retailCustomerFallback')}</span>
+                {rodUnloadingCost > 0 && rodUnloadingToCustomer && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#8A8279]">{pt('printMemos.rodUnloadingLabor')}</span>
+                    <span className="text-[#231F1A]">৳ {pCur(rodUnloadingCost)}</span>
+                  </div>
+                )}
+
+                {cementUnloadingCost > 0 && cementUnloadingToCustomer && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#8A8279]">{pt('printMemos.cementUnloadingLabor')}</span>
+                    <span className="text-[#231F1A]">৳ {pCur(cementUnloadingCost)}</span>
+                  </div>
+                )}
+
+                {cementLaborRate > 0 && cementBags > 0 && cementLoadingToCustomer && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#8A8279]">{pt('printMemos.cementLoadingLabor')}</span>
+                    <span className="text-[#231F1A]">৳ {pCur(cementLaborRate * cementBags)}</span>
+                  </div>
+                )}
+
+                {rawShippingCost > 0 && shippingCostToCustomer && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#8A8279]">{pt('printMemos.transportFreightCost')}</span>
+                    <span className="text-[#231F1A]">৳ {pCur(rawShippingCost)}</span>
+                  </div>
+                )}
+
+                {effectiveDiscount > 0 && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#8A8279]">{pt('printMemos.specialDiscount')}</span>
+                    <span className="text-[#231F1A]">৳ -{pCur(effectiveDiscount)}</span>
+                  </div>
+                )}
+
+                {advanceAdjusted > 0 && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#8A8279]">{pt('printMemos.advanceAdjusted')}</span>
+                    <span className="text-[#231F1A]">৳ -{pCur(advanceAdjusted)}</span>
+                  </div>
+                )}
+
+                {advanceAdjusted <= 0 && effectivePreviousBalance > 0 && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#8A8279]">{pt('printMemos.previousBalanceDue')}</span>
+                    <span className="text-[#231F1A]">৳ {pCur(effectivePreviousBalance)}</span>
+                  </div>
+                )}
               </div>
-              {effectiveSiteName && (
-                <div className="flex">
-                  <span className="w-28 shrink-0 font-bold text-orange-600">{pt('printMemos.projectSiteLabel')}</span>
-                  <span className="shrink-0 px-1">:</span>
-                  <span className="font-bold text-slate-900">{effectiveSiteName}</span>
-                </div>
-              )}
-              <div className="flex">
-                <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.contactPersonLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span>{invoice.siteContact || invoice.contactPerson || meta.contactPerson || '—'}</span>
-              </div>
-              <div className="flex">
-                <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.mobileNoLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span className="font-mono">{invoice.customerPhone ? pDig(invoice.customerPhone) : '—'}</span>
-              </div>
-              <div className="flex">
-                <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.addressLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span className="leading-tight">{invoice.customerAddress || '—'}</span>
-              </div>
-              {(invoice.engineerName || meta.engineerName) && (
-                <div className="flex">
-                  <span className="w-28 shrink-0 font-bold text-slate-700">{pt('printMemos.engineerLabel')}</span>
-                  <span className="shrink-0 px-1">:</span>
-                  <span className="font-bold text-slate-900">
-                    {invoice.engineerName || meta.engineerName}
-                    {(invoice.engineerPhone || meta.engineerPhone) ? ` (${pDig(invoice.engineerPhone || meta.engineerPhone)})` : ''}
+
+              {/* Solid Hairline Rule + Hero Total */}
+              <div className="border-t border-[#231F1A] mt-5 pt-6">
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="text-[12px] tracking-[0.2em] uppercase text-[#231F1A]">
+                    {pt('printMemos.grandTotalPayableWithDue')}
+                  </span>
+                  <span
+                    style={{ fontFamily: "Inter, var(--font-sans), ui-monospace, sans-serif" }}
+                    className="text-[32px] font-normal tracking-tight text-[#231F1A] leading-none"
+                  >
+                    ৳ {pCur(grandTotalPayable)}
                   </span>
                 </div>
-              )}
-              {(invoice.tin || meta.tin) && (
-                <div className="flex">
-                  <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.tinNoLabel')}</span>
-                  <span className="shrink-0 px-1">:</span>
-                  <span className="font-mono">{invoice.tin || meta.tin}</span>
+
+                <div className="mt-4 space-y-1 text-[11px]">
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#8A8279]">{pt('printMemos.todayPaidDeposit')}</span>
+                    <span className="text-[#231F1A]">৳ {pCur(paidAmount)}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#8A8279]">{pt('printMemos.finalRemainingDue')}</span>
+                    <span className={finalGrandDue > 0 ? 'font-bold text-[#9F1239]' : 'text-[#231F1A]'}>
+                      ৳ {pCur(finalGrandDue)}
+                    </span>
+                  </div>
                 </div>
-              )}
-              {(invoice.bin || meta.bin) && (
-                <div className="flex">
-                  <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.binNoLabel')}</span>
-                  <span className="shrink-0 px-1">:</span>
-                  <span className="font-mono">{invoice.bin || meta.bin}</span>
-                </div>
-              )}
-              {invoice.creditLimit !== undefined && (
-                <div className="flex">
-                  <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.creditLimitLabel')}</span>
-                  <span className="shrink-0 px-1">:</span>
-                  <span className="font-mono font-semibold">৳ {pCur(Number(invoice.creditLimit))}</span>
-                </div>
-              )}
-              <div className="flex">
-                <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.previousDueLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span className="font-mono font-bold text-slate-900">৳ {pCur(effectivePreviousBalance)}</span>
               </div>
             </div>
           </div>
-
-          {/* Delivery / Transport Details Box */}
-          <div className="border border-slate-300 rounded-lg p-2.5 bg-white space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-orange-600 pb-1 border-b border-slate-200">
-              <Truck className="w-3.5 h-3.5 text-orange-600" />
-              <span>{pt('printMemos.deliveryInfoTitle')}</span>
-            </div>
-            
-            <div className="space-y-1 font-medium text-slate-800">
-              <div className="flex">
-                <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.vehicleNoLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span className="font-bold text-slate-900">{effectiveVehicleNo ? pDig(effectiveVehicleNo) : '—'}</span>
-              </div>
-              <div className="flex">
-                <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.driverNameLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span>{effectiveDriverName || '—'}</span>
-              </div>
-              <div className="flex">
-                <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.driverPhoneLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span className="font-mono">{effectiveDriverPhone ? pDig(effectiveDriverPhone) : '—'}</span>
-              </div>
-              {effectiveDeliveryFrom && (
-                <div className="flex">
-                  <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.deliveryFromLabel')}</span>
-                  <span className="shrink-0 px-1">:</span>
-                  <span>{effectiveDeliveryFrom}</span>
-                </div>
-              )}
-              {effectiveDeliveryTo && (
-                <div className="flex">
-                  <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.deliveryToLabel')}</span>
-                  <span className="shrink-0 px-1">:</span>
-                  <span>{effectiveDeliveryTo}</span>
-                </div>
-              )}
-              {effectiveSiteName && (
-                <div className="flex">
-                  <span className="w-32 shrink-0 font-bold text-orange-600">{pt('printMemos.deliverySiteLabel')}</span>
-                  <span className="shrink-0 px-1">:</span>
-                  <span className="font-bold text-slate-900">{effectiveSiteName}</span>
-                </div>
-              )}
-              <div className="flex">
-                <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.deliveryAddressLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span>{effectiveDeliveryAddress || '—'}</span>
-              </div>
-              <div className="flex">
-                <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.deliveryDateLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span className="font-mono">{pDig(dateStr)}</span>
-              </div>
-              <div className="flex">
-                <span className="w-32 shrink-0 text-slate-700">{pt('printMemos.siteContactReceiverLabel')}</span>
-                <span className="shrink-0 px-1">:</span>
-                <span>{effectiveSiteContact || effectiveReceivedBy || '—'}</span>
-              </div>
-            </div>
-          </div>
-
         </div>
 
-        {/* --- 3. ITEM DETAILS TABLE --- */}
-        <div>
-          <div className="flex items-center gap-1.5 text-xs font-bold text-orange-600 py-1">
-            <ClipboardList className="w-3.5 h-3.5 text-orange-600" />
-            <span>{pt('printMemos.itemDetailsTitle')}</span>
-          </div>
+        {/* --- 5. PINNED BOTTOM 3-COLUMN EDITORIAL FOOTER --- */}
+        {(() => {
+          const pmRaw = effectivePaymentMethodName || invoice.paymentMethod || 'Cash';
+          const pmLower = pmRaw.toLowerCase();
+          const isBankToBank = pmLower.includes('banktobank') || pmLower.includes('ব্যাংক-টু-ব্যাংক');
+          const isBank = pmLower.includes('bank') || pmLower.includes('ব্যাংক');
+          const isCheque = pmLower.includes('cheque') || pmLower.includes('check') || pmLower.includes('চেক');
+          const isSplit = pmLower.includes('split') || pmLower.includes('স্প্লিট');
 
-          <table className="w-full text-xs border-collapse border border-slate-400">
-            <thead>
-              <tr className="bg-slate-100 font-bold border border-slate-400 text-slate-900 text-center">
-                <th className="border border-slate-400 py-1.5 px-1 w-[5%]">{pt('printMemos.colSl')}</th>
-                <th className="border border-slate-400 py-1.5 px-2 text-left w-[32%] font-bengali">{pt('printMemos.colProductDesc')}</th>
-                <th className="border border-slate-400 py-1.5 px-2 w-[14%]">{pt('printMemos.colBrand')}</th>
-                <th className="border border-slate-400 py-1.5 px-2 w-[15%]">{pt('printMemos.colGradeSize')}</th>
-                <th className="border border-slate-400 py-1.5 px-2 w-[12%] font-bengali">{pt('printMemos.colQty')}</th>
-                <th className="border border-slate-400 py-1.5 px-2 w-[8%] font-bengali">{pt('printMemos.colUnit')}</th>
-                <th className="border border-slate-400 py-1.5 px-2 text-right w-[10%] font-bengali">{pt('printMemos.colUnitPrice')}</th>
-                <th className="border border-slate-400 py-1.5 px-2 text-right w-[12%] font-bengali">{pt('printMemos.colTotalPrice')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-300">
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-4 text-center text-slate-400 font-bold">{pt('printMemos.noProductsFound')}</td>
-                </tr>
-              ) : (
-                items.map((item, idx) => {
-                  const itemPrice = Number(item.price || 0);
-                  const itemQty = Number(item.quantity || 0);
-                  const itemTotal = Number((itemPrice - Number(item.discount || 0)) * itemQty);
+          const shopBank = invoice.receiverShopBank || invoice.selectedShopBank || meta.selectedShopBank || meta.receiverShopBank || '';
+          const custBank = invoice.senderBankName || meta.senderBankName || invoice.bankName || meta.bankName || '';
+          const custAcc = invoice.senderAccountNo || meta.senderAccountNo || invoice.accountNo || meta.accountNo || '';
+          const txnRef = invoice.senderTxnRef || meta.senderTxnRef || invoice.transactionRef || meta.transactionRef || '';
+          const chqNo = invoice.chequeNo || meta.chequeNo || '';
+          const chqDate = invoice.chequeDate || meta.chequeDate || '';
+          const chqBank = invoice.bankName || meta.bankName || '';
 
-                  const parsed = parseProductDetails(item);
-                  const isRod = parsed.categoryName === 'রড' || (item.unit || '').includes('কেজি') || (item.unit || '').includes('টন') || (item.name || '').includes('রড') || (item.name || '').includes('মিলি');
-                  const isRing = parsed.categoryName === 'রিং' || (item.name || '').includes('রিং');
-                  const isCement = parsed.categoryName === 'সিমেন্ট' || (item.unit || '').includes('বস্তা') || (item.unit || '').includes('ব্যাগ') || (item.name || '').includes('সিমেন্ট');
+          const pmLabel = isBankToBank ? pt('printMemos.pmBankToBank') :
+            isBank ? pt('printMemos.pmBank') :
+            isCheque ? pt('printMemos.pmCheque') :
+            isSplit ? pt('printMemos.pmSplit') :
+            pmLower.includes('mobile') ? pt('printMemos.pmMobileBanking') :
+            pt('printMemos.pmCash');
 
-                  let itemExtraPerUnit = 0;
-                  if (isRod || isRing) {
-                    itemExtraPerUnit = rodUnitExtra;
-                  } else if (isCement) {
-                    itemExtraPerUnit = cementUnitExtra;
-                  }
-
-                  const bundleInfo = item.bundle ? pt('printMemos.bundleCountParen', { count: pDig(item.bundle) }) : item.pieces ? pt('printMemos.piecesCountParen', { count: pDig(item.pieces) }) : '';
-
-                  return (
-                    <tr key={idx} className="text-slate-900 font-medium">
-                      <td className="border border-slate-300 py-1.5 px-1 text-center font-mono">{pDig(idx + 1)}</td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-left font-bold">
-                        <span>{cleanLegacyBengaliText(item.name)}</span> <span className="text-slate-500 text-[11px] font-normal">{bundleInfo}</span>
-                      </td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-center">{item.brand || '—'}</td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-center">{item.variant ? ptd(item.variant) : '—'}</td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-center font-mono font-bold">{pDig(itemQty.toLocaleString('en-IN'))}</td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-center">{ptd(isRing ? 'কেজি' : (item.unit || 'পিস'))}</td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-right font-mono font-bold">
-                        ৳ {pCur(itemPrice)}
-                      </td>
-                      <td className="border border-slate-300 py-1.5 px-2 text-right font-mono font-black text-slate-900">
-                        ৳ {pCur(itemTotal)}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* --- 4. WORDS, PAYMENT INFO, REMARKS & CALCULATIONS TABLE --- */}
-        <div className="grid grid-cols-12 gap-3 items-start text-xs pt-1">
-          
-          {/* Left Column (Words + Payment Info + Remarks) */}
-          <div className="col-span-7 space-y-2">
-            
-            {/* Amount in words */}
-            <div className="font-bold text-xs text-slate-800 font-bengali">
-              {pt('printMemos.totalInWords')} <span className="font-black">{numberToWords(grandTotalPayable, pLang)}</span>
-            </div>
-
-            {/* Payment Information Box */}
-            <div className="border border-slate-300 rounded-lg p-2.5 bg-white space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-orange-600 pb-1 border-b border-slate-200">
-                <CreditCard className="w-3.5 h-3.5 text-orange-600" />
-                <span>{pt('printMemos.paymentDetailsTitle')}</span>
-              </div>
-              <div className="space-y-1 font-medium text-slate-800 pt-0.5">
-                {(() => {
-                  const pmRaw = effectivePaymentMethodName || invoice.paymentMethod || 'Cash';
-                  const pmLower = pmRaw.toLowerCase();
-                  const isBankToBank = pmLower.includes('banktobank') || pmLower.includes('ব্যাংক-টু-ব্যাংক');
-                  const isBank = pmLower.includes('bank') || pmLower.includes('ব্যাংক');
-                  const isCheque = pmLower.includes('cheque') || pmLower.includes('check') || pmLower.includes('চেক');
-                  const isSplit = pmLower.includes('split') || pmLower.includes('স্প্লিট');
-
-                  const shopBank = invoice.receiverShopBank || invoice.selectedShopBank || meta.selectedShopBank || meta.receiverShopBank || '';
-                  const custBank = invoice.senderBankName || meta.senderBankName || invoice.bankName || meta.bankName || '';
-                  const custAcc = invoice.senderAccountNo || meta.senderAccountNo || invoice.accountNo || meta.accountNo || '';
-                  const txnRef = invoice.senderTxnRef || meta.senderTxnRef || invoice.transactionRef || meta.transactionRef || '';
-                  const chqNo = invoice.chequeNo || meta.chequeNo || '';
-                  const chqDate = invoice.chequeDate || meta.chequeDate || '';
-                  const chqBank = invoice.bankName || meta.bankName || '';
-
-                  return (
-                    <>
-                      <div className="flex">
-                        <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.paymentMethodLabel')}</span>
-                        <span className="shrink-0 px-1">:</span>
-                        <span className="font-bold text-slate-900">
-                          {isBankToBank ? pt('printMemos.pmBankToBank') :
-                           isBank ? pt('printMemos.pmBank') :
-                           isCheque ? pt('printMemos.pmCheque') :
-                           isSplit ? pt('printMemos.pmSplit') :
-                           pmLower.includes('mobile') ? pt('printMemos.pmMobileBanking') :
-                           pt('printMemos.pmCash')}
-                        </span>
-                      </div>
-
-                      <div className="flex">
-                        <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.paidDepositLabel')}</span>
-                        <span className="shrink-0 px-1">:</span>
-                        <span className="font-mono font-bold text-slate-900">৳ {pCur(paidAmount)}</span>
-                      </div>
-
-                      <div className="flex">
-                        <span className="w-28 shrink-0 text-slate-700">{pt('printMemos.paymentDateLabel')}</span>
-                        <span className="shrink-0 px-1">:</span>
-                        <span className="font-mono">{pDig(dateStr)}</span>
-                      </div>
-
-                      {/* BANK-TO-BANK TRANSFER DETAILS */}
-                      {isBankToBank && (
-                        <div className="mt-1 p-2 bg-indigo-50/70 border border-indigo-200 rounded-md text-[11px] font-medium space-y-1 text-slate-800">
-                          {shopBank && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-indigo-950">{pt('printMemos.receiverShopBankBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-bold text-slate-900 font-mono">{shopBank}</span>
-                            </div>
-                          )}
-                          {(custBank || custAcc) && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.senderCustomerBankBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-bold text-slate-900 font-mono">{custBank} {custAcc ? pt('printMemos.accNoParen', { acc: pDig(custAcc) }) : ''}</span>
-                            </div>
-                          )}
-                          {txnRef && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.txnRefNoBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-bold text-slate-900">{pDig(txnRef)}</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* SINGLE BANK TRANSFER DETAILS */}
-                      {isBank && !isBankToBank && (
-                        <div className="mt-1 p-2 bg-blue-50/70 border border-blue-200 rounded-md text-[11px] font-medium space-y-1 text-slate-800">
-                          {(shopBank || custBank) && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-blue-950">{pt('printMemos.bankAccountBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-bold text-slate-900 font-mono">{shopBank || custBank}</span>
-                            </div>
-                          )}
-                          {custAcc && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.accountNumberBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-bold text-slate-900">{pDig(custAcc)}</span>
-                            </div>
-                          )}
-                          {txnRef && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.referenceIdBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-bold text-slate-900">{pDig(txnRef)}</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* CHEQUE DETAILS */}
-                      {isCheque && (
-                        <div className="mt-1 p-2 bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium space-y-1 text-slate-800">
-                          {chqNo && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.chequeNoBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-black text-slate-900">{pDig(chqNo)}</span>
-                            </div>
-                          )}
-                          {chqBank && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.issuingBankBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-bold text-slate-900">{chqBank}</span>
-                            </div>
-                          )}
-                          {chqDate && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.chequeDateBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-bold text-slate-900">{pDig(chqDate)}</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* SPLIT PAYMENT DETAILS */}
-                      {isSplit && (
-                        <div className="mt-1 p-2 bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium space-y-1 text-slate-800">
-                          <div className="flex">
-                            <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.cashDepositBullet')}</span>
-                            <span className="shrink-0 px-1">:</span>
-                            <span className="font-mono font-bold text-emerald-700">৳ {pCur(Number(invoice.cashPaidAmount || 0))}</span>
-                          </div>
-                          <div className="flex">
-                            <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.chequePaymentBullet')}</span>
-                            <span className="shrink-0 px-1">:</span>
-                            <span className="font-mono font-bold text-indigo-700">৳ {pCur(Number(invoice.chequePaidAmount || 0))}</span>
-                          </div>
-                          {chqNo && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.chequeNoBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-mono font-bold text-slate-900">{pDig(chqNo)}</span>
-                            </div>
-                          )}
-                          {chqBank && (
-                            <div className="flex">
-                              <span className="w-32 shrink-0 font-bold text-slate-900">{pt('printMemos.bankBullet')}</span>
-                              <span className="shrink-0 px-1">:</span>
-                              <span className="font-bold text-slate-900">{chqBank}</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {cleanUserNote && (
-                        <div className="flex items-start pt-1 border-t border-slate-200 mt-1">
-                          <span className="w-28 shrink-0 font-bold text-slate-900">{pt('printMemos.customerNoteLabel')}</span>
-                          <span className="shrink-0 px-1">:</span>
-                          <span className="font-bengali text-slate-800 leading-tight">
-                            {cleanUserNote}
-                          </span>
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
-
-          </div>
-
-          {/* Right Column (Calculations Grid Table) */}
-          <div className="col-span-5">
-            <div className="border border-slate-400 font-bold text-xs divide-y divide-slate-300 bg-white font-bengali">
-              
-              <div className="flex justify-between items-center p-1.5 px-2">
-                <span className="text-slate-800 font-medium">{pt('printMemos.subtotalProducts')}</span>
-                <span className="font-mono">৳ {pCur(subtotal)}</span>
-              </div>
-
-              {(rodLaborCost > 0 || (effectiveLaborCost > 0 && cementUnloadingCost === 0 && rodUnloadingCost === 0)) && (
-                rodLoadingToCustomer ? (
-                  <div className="flex justify-between items-center p-1.5 px-2">
-                    <div className="flex flex-col text-left">
-                      <span className="text-slate-800 font-medium">{pt('printMemos.rodLoadingLabor')}</span>
-                      {rodLaborRate > 0 && (
-                        <span className="text-[9px] text-slate-500 font-normal">
-                          {pt('printMemos.rodRatePerKg', { rate: pDig(rodLaborRate) })}
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-mono">+ ৳ {pCur(rodLaborCost > 0 ? rodLaborCost : effectiveLaborCost)}</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between items-center p-1.5 px-2 bg-sky-50/40 text-[11px]">
-                    <div className="flex flex-col text-left">
-                      <span className="text-sky-900 font-medium">{pt('printMemos.rodLoadingShopPays')}</span>
-                      {rodLaborRate > 0 && (
-                        <span className="text-[9px] text-slate-500 font-normal">
-                          {pt('printMemos.rodWeightRateNotCharged', { weight: pDig(rodRingWeight), rate: pDig(rodLaborRate) })}
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-mono text-sky-700 font-bold">{pt('printMemos.shopBearsCost')}</span>
-                  </div>
-                )
-              )}
-
-              {rodUnloadingCost > 0 && (
-                rodUnloadingToCustomer ? (
-                  <div className="flex justify-between items-center p-1.5 px-2">
-                    <div className="flex flex-col text-left">
-                      <span className="text-slate-800 font-medium">{pt('printMemos.rodUnloadingLabor')}</span>
-                      {rodUnloadingRate > 0 && (
-                        <span className="text-[9px] text-slate-500 font-normal">
-                          {pt('printMemos.rodWeightRate', { weight: pDig(rodRingWeight), rate: pDig(rodUnloadingRate) })}
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-mono">+ ৳ {pCur(rodUnloadingCost)}</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between items-center p-1.5 px-2 bg-teal-50/40 text-[11px]">
-                    <div className="flex flex-col text-left">
-                      <span className="text-teal-900 font-medium">{pt('printMemos.rodUnloadingShopPays')}</span>
-                      {rodUnloadingRate > 0 && (
-                        <span className="text-[9px] text-slate-500 font-normal">
-                          {pt('printMemos.rodWeightRateNotCharged', { weight: pDig(rodRingWeight), rate: pDig(rodUnloadingRate) })}
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-mono text-teal-700 font-bold">{pt('printMemos.shopBearsCost')}</span>
-                  </div>
-                )
-              )}
-
-              {cementUnloadingCost > 0 && (
-                cementUnloadingToCustomer ? (
-                  <div className="flex justify-between items-center p-1.5 px-2">
-                    <div className="flex flex-col text-left">
-                      <span className="text-slate-800 font-medium">{pt('printMemos.cementUnloadingLabor')}</span>
-                      {cementUnloadingRate > 0 && (
-                        <span className="text-[9px] text-slate-500 font-normal">
-                          {pt('printMemos.cementBagsRate', { bags: pDig(cementBags), rate: pDig(cementUnloadingRate) })}
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-mono">+ ৳ {pCur(cementUnloadingCost)}</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between items-center p-1.5 px-2 bg-emerald-50/40 text-[11px]">
-                    <div className="flex flex-col text-left">
-                      <span className="text-emerald-900 font-medium">{pt('printMemos.cementUnloadingShopPays')}</span>
-                      {cementUnloadingRate > 0 && (
-                        <span className="text-[9px] text-slate-500 font-normal">
-                          {pt('printMemos.cementBagsRateNotCharged', { bags: pDig(cementBags), rate: pDig(cementUnloadingRate) })}
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-mono text-emerald-700 font-bold">{pt('printMemos.shopBearsCost')}</span>
-                  </div>
-                )
-              )}
-
-              {cementLaborRate > 0 && cementBags > 0 && (
-                cementLoadingToCustomer ? (
-                  <div className="flex justify-between items-center p-1.5 px-2">
-                    <div className="flex flex-col text-left">
-                      <span className="text-slate-800 font-medium">{pt('printMemos.cementLoadingLabor')}</span>
-                      <span className="text-[9px] text-slate-500 font-normal">
-                        {pt('printMemos.cementBagsRate', { bags: pDig(cementBags), rate: pDig(cementLaborRate) })}
-                      </span>
-                    </div>
-                    <span className="font-mono">+ ৳ {pCur(cementLaborRate * cementBags)}</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between items-center p-1.5 px-2 bg-amber-50/40 text-[11px]">
-                    <div className="flex flex-col text-left">
-                      <span className="text-amber-900 font-medium">{pt('printMemos.cementLoadingShopPays')}</span>
-                      <span className="text-[9px] text-slate-500 font-normal">
-                        {pt('printMemos.cementBagsRateNotCharged', { bags: pDig(cementBags), rate: pDig(cementLaborRate) })}
-                      </span>
-                    </div>
-                    <span className="font-mono text-amber-700 font-bold">{pt('printMemos.shopBearsCost')}</span>
-                  </div>
-                )
-              )}
-
-              {rawShippingCost > 0 && (
-                shippingCostToCustomer ? (
-                  <div className="flex justify-between items-center p-1.5 px-2">
-                    <div className="flex flex-col text-left">
-                      <span className="text-slate-800 font-medium">{pt('printMemos.transportFreightCost')}</span>
-                      {(rodShippingRate > 0 || cementShippingRate > 0) && (
-                        <span className="text-[9px] text-slate-500 font-normal">
-                          {rodShippingRate > 0 ? `${pt('printMemos.rodRatePerKg', { rate: pDig(rodShippingRate) })} ` : ''}
-                          {cementShippingRate > 0 ? pt('printMemos.cementRatePerBag', { rate: pDig(cementShippingRate) }) : ''}
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-mono">+ ৳ {pCur(rawShippingCost)}</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between items-center p-1.5 px-2 bg-blue-50/40 text-[11px]">
-                    <div className="flex flex-col text-left">
-                      <span className="text-blue-900 font-medium">{pt('printMemos.transportShopPays')}</span>
-                      <span className="text-[9px] text-slate-500 font-normal">
-                        {pt('printMemos.totalNotInBill', { amount: pCur(rawShippingCost) })}
-                      </span>
-                    </div>
-                    <span className="font-mono text-blue-700 font-bold">{pt('printMemos.shopBearsCost')}</span>
-                  </div>
-                )
-              )}
-
-              {effectiveDiscount > 0 && (
-                <div className="flex justify-between items-center p-1.5 px-2">
-                  <span className="text-slate-800 font-medium">{pt('printMemos.specialDiscount')}</span>
-                  <span className="font-mono text-slate-900">- ৳ {pCur(effectiveDiscount)}</span>
+          return (
+            <div
+              data-has-dev-footer="true"
+              className="mt-auto pt-12 keep-together select-none"
+            >
+              <div className="border-t border-[#231F1A] pt-5 grid grid-cols-12 gap-6 items-start text-[10.5px] leading-[1.65]">
+                {/* Left: Payment Info */}
+                <div className="col-span-4 space-y-0.5 text-[#231F1A]">
+                  <p className="text-[#8A8279]">{pt('printMemos.paymentDetailsTitle')}:</p>
+                  <p>{pmLabel}</p>
+                  {(isBank || isBankToBank) && (shopBank || custBank) && (
+                    <p className="truncate">{shopBank || custBank}</p>
+                  )}
+                  {(isBank || isBankToBank) && custAcc && (
+                    <p>Acc {pDig(custAcc)}</p>
+                  )}
+                  {(isBank || isBankToBank) && txnRef && (
+                    <p>Ref {pDig(txnRef)}</p>
+                  )}
+                  {(isCheque || isSplit) && chqNo && (
+                    <p>Chq {pDig(chqNo)}{chqBank ? ` • ${chqBank}` : ''}</p>
+                  )}
+                  {isCheque && chqDate && (
+                    <p>Date {pDig(chqDate)}</p>
+                  )}
+                  {isSplit && (
+                    <p>Cash ৳{pCur(Number(invoice.cashPaidAmount || 0))} / Chq ৳{pCur(Number(invoice.chequePaidAmount || 0))}</p>
+                  )}
                 </div>
-              )}
 
-              <div className="flex justify-between items-center p-1.5 px-2 bg-slate-50 font-bold text-slate-900">
-                <span>{pt('printMemos.grandInvoiceBill')}</span>
-                <span className="font-mono">৳ {pCur(totalAmount)}</span>
-              </div>
-
-              {advanceAdjusted > 0 ? (
-                <div className="flex justify-between items-center p-1.5 px-2 text-emerald-700">
-                  <span className="font-medium">{pt('printMemos.advanceAdjusted')}</span>
-                  <span className="font-mono font-bold">- ৳ {pCur(advanceAdjusted)}</span>
+                {/* Center: Software / Support Info */}
+                <div className="col-span-4 space-y-0.5 text-[#231F1A]">
+                  <p className="text-[#8A8279]">{pt('printMemos.poweredBy')}:</p>
+                  <p>{shop.softwareCompany || shop.software || 'Hasanah Tech Solution'}</p>
+                  {shop.softwarePhone && <p>Tel: {pDig(shop.softwarePhone)}</p>}
+                  {shop.softwareWebsite && <p className="text-[#8A8279]">{shop.softwareWebsite}</p>}
                 </div>
-              ) : (
-                <div className="flex justify-between items-center p-1.5 px-2 text-rose-700">
-                  <span className="font-medium">{pt('printMemos.previousBalanceDue')}</span>
-                  <span className="font-mono font-bold">+ ৳ {pCur(effectivePreviousBalance)}</span>
+
+                {/* Right: Thank You */}
+                <div className="col-span-4 text-right space-y-1">
+                  <p className="text-[#8A8279]">{pt('printMemos.thankYouShort')}</p>
+                  <p className="text-[15px] text-[#231F1A] leading-snug">
+                    {pt('printMemos.thankYouStaying')}
+                  </p>
                 </div>
-              )}
-
-              <div className="flex justify-between items-center p-2 px-2 text-xs bg-orange-50 font-black text-orange-950 border-t border-orange-200">
-                <span>{advanceAdjusted > 0 ? pt('printMemos.payableAfterAdvance') : pt('printMemos.grandTotalPayableWithDue')}</span>
-                <span className="font-mono text-sm">৳ {pCur(grandTotalPayable)}</span>
               </div>
-
-              <div className="flex justify-between items-center p-2 px-2 text-xs text-emerald-700 font-black">
-                <span>{pt('printMemos.todayPaidDeposit')}</span>
-                <span className="font-mono">৳ {pCur(paidAmount)}</span>
-              </div>
-
-              <div className="flex justify-between items-center p-2 px-2 text-sm text-rose-600 font-black">
-                <span>{pt('printMemos.finalRemainingDue')}</span>
-                <span className="font-mono">৳ {pCur(finalGrandDue)}</span>
-              </div>
-
             </div>
-          </div>
-
-        </div>
-
-        {/* --- 5. SIGNATURES (4 EQUAL COLUMNS) --- */}
-        <div className="grid grid-cols-4 gap-2 text-center text-xs font-bold pt-3 pb-1 border-t border-slate-300 mt-2 keep-together">
-          
-          <div>
-            <p className="font-bold text-slate-900 font-bengali">{pt('printMemos.preparedBySig')}</p>
-            <p className="text-[10px] text-slate-500 font-bengali font-semibold">{pt('printMemos.recorderSub')}</p>
-            <div className="w-28 mx-auto border-b border-dashed border-slate-400 my-2" />
-            <p className="font-bold text-slate-800 font-bengali">{effectivePreparedBy || '—'}</p>
-            <p className="text-[10px] text-slate-600 font-mono font-medium mt-0.5">{pt('printMemos.dateLabel')} {pDig(dateStr)}</p>
-          </div>
-
-          <div>
-            <p className="font-bold text-slate-900 font-bengali">{pt('printMemos.accountantSig')}</p>
-            <p className="text-[10px] text-slate-500 font-bengali font-semibold">{pt('printMemos.verifiedSub')}</p>
-            <div className="w-28 mx-auto border-b border-dashed border-slate-400 my-2" />
-            <p className="font-bold text-slate-800 font-bengali">{effectiveAuthorizedBy || '—'}</p>
-            <p className="text-[10px] text-slate-600 font-mono font-medium mt-0.5">{pt('printMemos.dateLabel')} {pDig(dateStr)}</p>
-          </div>
-
-          <div>
-            <p className="font-bold text-slate-900 font-bengali">{pt('printMemos.managerSig')}</p>
-            <p className="text-[10px] text-slate-500 font-bengali font-semibold">{pt('printMemos.authorizedSub')}</p>
-            <div className="w-28 mx-auto border-b border-dashed border-slate-400 my-2" />
-            <p className="font-bold text-slate-800 font-bengali">{shop.proprietor || '—'}</p>
-            <p className="text-[10px] text-slate-600 font-mono font-medium mt-0.5">{pt('printMemos.dateLabel')} {pDig(dateStr)}</p>
-          </div>
-
-          <div>
-            <p className="font-bold text-slate-900 font-bengali">{pt('printMemos.customerSig')}</p>
-            <p className="text-[10px] text-slate-500 font-bengali font-semibold">{pt('printMemos.receiverSignSub')}</p>
-            <div className="w-28 mx-auto border-b border-slate-400 my-2" />
-            <p className="text-[10px] text-slate-600 font-mono font-medium mt-2">{pt('printMemos.signatureDateBlank')}</p>
-          </div>
-
-        </div>
-
-        {/* --- 6. FOOTER (QR CODE, SOFTWARE BRANDING & BARCODE) --- */}
-        <div data-has-dev-footer="true" className="border-t border-slate-200/90 pt-2.5 flex items-center justify-between text-[10px] text-slate-500 keep-together mt-auto select-none">
-          
-          {/* Left QR Code & Thank You */}
-          <div className="flex items-center gap-2">
-            {/* SVG QR Code */}
-            <svg className="w-9 h-9 shrink-0 border border-slate-200 p-0.5 rounded opacity-75" viewBox="0 0 32 32" fill="currentColor">
-              <rect x="2" y="2" width="10" height="10" fill="#000" />
-              <rect x="4" y="4" width="6" height="6" fill="#fff" />
-              <rect x="5" y="5" width="4" height="4" fill="#000" />
-              <rect x="20" y="2" width="10" height="10" fill="#000" />
-              <rect x="22" y="4" width="6" height="6" fill="#fff" />
-              <rect x="23" y="5" width="4" height="4" fill="#000" />
-              <rect x="2" y="20" width="10" height="10" fill="#000" />
-              <rect x="4" y="22" width="6" height="6" fill="#fff" />
-              <rect x="5" y="23" width="4" height="4" fill="#000" />
-              <rect x="14" y="2" width="4" height="4" fill="#000" />
-              <rect x="14" y="8" width="4" height="4" fill="#000" />
-              <rect x="14" y="14" width="4" height="4" fill="#000" />
-              <rect x="2" y="14" width="4" height="4" fill="#000" />
-              <rect x="20" y="14" width="4" height="4" fill="#000" />
-              <rect x="26" y="14" width="4" height="4" fill="#000" />
-              <rect x="14" y="20" width="4" height="4" fill="#000" />
-              <rect x="20" y="20" width="10" height="4" fill="#000" />
-              <rect x="14" y="26" width="6" height="4" fill="#000" />
-              <rect x="22" y="26" width="8" height="4" fill="#000" />
-            </svg>
-            <div className="font-bengali text-[9.5px] text-slate-500 leading-tight">
-              <p>{pt('printMemos.thankYouStaying')}</p>
-              <p className="text-slate-400">{pt('printMemos.businessAgain')}</p>
-            </div>
-          </div>
-
-          {/* Center Software Contact */}
-          <div className="text-center text-[9px] text-slate-400 space-y-0.5">
-            <p className="text-slate-500">{pt('printMemos.poweredBy')} <strong className="font-semibold text-slate-600">{shop.softwareCompany || shop.software || 'Hasanah Tech Solution'}</strong></p>
-            <p className="text-slate-400 font-mono text-[8.5px]">
-              {shop.softwarePhone && <span>{pt('printMemos.hotline')} <strong className="font-semibold text-slate-600">{pDig(shop.softwarePhone)}</strong></span>}
-              {shop.softwareWebsite && <span> • {shop.softwareWebsite}</span>}
-            </p>
-          </div>
-
-          {/* Right Barcode */}
-          <div className="text-right shrink-0 space-y-0.5">
-            <svg className="h-7 w-36 ml-auto" viewBox="0 0 140 30" fill="currentColor">
-              <rect x="0" y="0" width="3" height="30" />
-              <rect x="5" y="0" width="2" height="30" />
-              <rect x="10" y="0" width="4" height="30" />
-              <rect x="16" y="0" width="1" height="30" />
-              <rect x="19" y="0" width="3" height="30" />
-              <rect x="24" y="0" width="2" height="30" />
-              <rect x="28" y="0" width="5" height="30" />
-              <rect x="35" y="0" width="2" height="30" />
-              <rect x="39" y="0" width="1" height="30" />
-              <rect x="42" y="0" width="4" height="30" />
-              <rect x="48" y="0" width="2" height="30" />
-              <rect x="52" y="0" width="3" height="30" />
-              <rect x="57" y="0" width="1" height="30" />
-              <rect x="60" y="0" width="4" height="30" />
-              <rect x="66" y="0" width="2" height="30" />
-              <rect x="70" y="0" width="3" height="30" />
-              <rect x="75" y="0" width="5" height="30" />
-              <rect x="82" y="0" width="1" height="30" />
-              <rect x="85" y="0" width="3" height="30" />
-              <rect x="90" y="0" width="2" height="30" />
-              <rect x="94" y="0" width="4" height="30" />
-              <rect x="100" y="0" width="1" height="30" />
-              <rect x="103" y="0" width="3" height="30" />
-              <rect x="108" y="0" width="2" height="30" />
-              <rect x="112" y="0" width="5" height="30" />
-              <rect x="119" y="0" width="2" height="30" />
-              <rect x="123" y="0" width="1" height="30" />
-              <rect x="126" y="0" width="4" height="30" />
-              <rect x="132" y="0" width="2" height="30" />
-              <rect x="136" y="0" width="3" height="30" />
-            </svg>
-            <p className="font-mono text-[10px] font-bold tracking-widest text-slate-800 text-center">{invoiceNo}</p>
-          </div>
-
-        </div>
-
+          );
+        })()}
       </div>
+      </MobileMemoPreviewScaler>
     </div>
   );
 };

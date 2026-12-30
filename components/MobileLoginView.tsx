@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Mail,
   Lock,
@@ -694,7 +695,17 @@ export function MobileLoginView({
           </svg>
           <span>{t.supported}</span>
         </button>
-        <p className="text-[11px] font-medium text-slate-500">© {lang === 'en' ? '2026' : '২০২৬'} {shopName}. All rights reserved.</p>
+        <p className="text-[11px] font-medium text-slate-500">
+          © {lang === 'en' ? '2026' : '২০২৬'} {shopName}. All rights reserved.{' '}
+          <span className="mx-1 text-slate-400">•</span>{' '}
+          <Link href="/privacy-policy" className="text-[#8A5A00] underline underline-offset-2">
+            {lang === 'en' ? 'Privacy Policy' : 'প্রাইভেসি পলিসি'}
+          </Link>
+          <span className="mx-1 text-slate-400">•</span>
+          <Link href="/support" className="text-[#8A5A00] underline underline-offset-2">
+            {lang === 'en' ? 'Support' : 'সাপোর্ট'}
+          </Link>
+        </p>
       </footer>
     </div>
   );

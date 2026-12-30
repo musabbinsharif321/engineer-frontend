@@ -10,6 +10,7 @@ import { computeSiteAdvanceAdjustments } from '@/lib/ledgerUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
 import { useLanguage } from '@/lib/languageContext';
 import { translate, type AppLanguage, type TranslationKey, type TranslationParams } from '@/lib/i18n';
+import { MobileMemoPreviewScaler } from '@/components/MobileMemoPreviewScaler';
 
 export interface PrintLedgerRow {
   date: string;
@@ -730,6 +731,7 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
   const managerName = (settings as any)?.manager;
 
   return (
+    <MobileMemoPreviewScaler baseWidth={760}>
     <div className="w-full overflow-x-auto print:overflow-visible">
     <div 
       id="printable-memo-wrapper" 
@@ -937,5 +939,6 @@ export const PartyLedgerPrintMemo: React.FC<PartyLedgerPrintMemoProps> = ({
       </div>
     </div>
     </div>
+    </MobileMemoPreviewScaler>
   );
 };

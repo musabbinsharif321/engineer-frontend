@@ -330,51 +330,51 @@ export function CustomerPortalView({
           </div>
 
           {/* 4 KPI Summary Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white rounded-2xl border border-[#e6dcc8] p-4 shadow-2xs flex items-start justify-between gap-2">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="bg-white rounded-2xl border border-[#e6dcc8] p-3 sm:p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#7a6751]">{t('portal.totalPurchasesLabel')}</p>
-                <p className="text-lg sm:text-xl font-black text-[#0f293a] mt-1 truncate">
+                <p className="text-[10px] sm:text-[11px] font-bold text-[#7a6751] truncate">{t('portal.totalPurchasesLabel')}</p>
+                <p className="text-base sm:text-xl font-black text-[#0f293a] mt-1 truncate">
                   {fmtTaka(profile.summary.total_sales, c)}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-[#0f293a]/10 text-[#0f293a] flex items-center justify-center flex-shrink-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#0f293a]/10 text-[#0f293a] flex items-center justify-center flex-shrink-0">
                 <Receipt className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-2xs flex items-start justify-between gap-2">
+            <div className="bg-white rounded-2xl border border-emerald-200/80 p-3 sm:p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-emerald-800">{t('portal.totalPaidLabel')}</p>
-                <p className="text-lg sm:text-xl font-black text-emerald-700 mt-1 truncate">
+                <p className="text-[10px] sm:text-[11px] font-bold text-emerald-800 truncate">{t('portal.totalPaidLabel')}</p>
+                <p className="text-base sm:text-xl font-black text-emerald-700 mt-1 truncate">
                   {fmtTaka(profile.summary.total_paid, c)}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
                 <CheckCircle2 className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-rose-200/90 p-4 shadow-2xs flex items-start justify-between gap-2">
+            <div className="bg-white rounded-2xl border border-rose-200/90 p-3 sm:p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-rose-700">{t('portal.currentDueLabel')}</p>
-                <p className="text-lg sm:text-xl font-black text-rose-600 mt-1 truncate">
+                <p className="text-[10px] sm:text-[11px] font-bold text-rose-700 truncate">{t('portal.currentDueLabel')}</p>
+                <p className="text-base sm:text-xl font-black text-rose-600 mt-1 truncate">
                   {fmtTaka(profile.summary.total_due, c)}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center flex-shrink-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center flex-shrink-0">
                 <Wallet className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-[#e6dcc8] p-4 shadow-2xs flex items-start justify-between gap-2">
+            <div className="bg-white rounded-2xl border border-[#e6dcc8] p-3 sm:p-4 shadow-2xs flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#8c6b1c]">{t('portal.advanceBalanceLabel')}</p>
-                <p className="text-lg sm:text-xl font-black text-[#b88e2d] mt-1 truncate">
+                <p className="text-[10px] sm:text-[11px] font-bold text-[#8c6b1c] truncate">{t('portal.advanceBalanceLabel')}</p>
+                <p className="text-base sm:text-xl font-black text-[#b88e2d] mt-1 truncate">
                   {fmtTaka(profile.summary.advance_balance, c)}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-amber-100 text-[#9a741c] flex items-center justify-center flex-shrink-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-100 text-[#9a741c] flex items-center justify-center flex-shrink-0">
                 <Landmark className="w-4 h-4" />
               </div>
             </div>
@@ -667,7 +667,7 @@ export function CustomerPortalView({
             </div>
 
             {/* Type Pills */}
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {(
                 [
                   { id: 'all', label: t('portal.allTransactionsTab') },
@@ -679,7 +679,7 @@ export function CustomerPortalView({
                 <button
                   key={tab.id}
                   onClick={() => setTxTypeFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                     txTypeFilter === tab.id
                       ? 'bg-[#0f293a] text-white border-[#0f293a]'
                       : 'bg-[#faf8f5] text-[#4a3b2c] border-[#e6dcc8] hover:border-[#b88e2d]'
@@ -842,64 +842,71 @@ export function CustomerPortalView({
                 </div>
 
                 {/* Mobile Stacked Cards */}
-                <div className="md:hidden divide-y divide-[#f2eadc]">
+                <div className="md:hidden p-3 space-y-2.5 bg-[#faf8f5]/70">
                   {filteredTxs.map((tx) => {
                     const isExpanded = !!expandedTxIds[tx.id];
                     const hasItems = tx.items && tx.items.length > 0;
+                    const borderAccent = tx.transaction_type === 'payment_in'
+                      ? 'border-l-emerald-500'
+                      : tx.transaction_type === 'sale_return'
+                      ? 'border-l-amber-500'
+                      : 'border-l-[#0f293a]';
                     return (
-                      <div key={tx.id} className="p-4 space-y-2.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs font-extrabold text-[#0f293a]">
-                                {tx.invoice_no}
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                  tx.transaction_type === 'payment_in'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : tx.transaction_type === 'sale_return'
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-slate-100 text-slate-700'
-                                }`}
-                              >
-                                {txTypeLabel(tx.transaction_type, lang)}
-                              </span>
+                      <div key={tx.id} className={`rounded-2xl bg-white border border-[#e6dcc8] border-l-4 ${borderAccent} shadow-xs overflow-hidden`}>
+                        <div className="p-3.5 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs font-extrabold text-[#0f293a]">
+                                  {tx.invoice_no}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    tx.transaction_type === 'payment_in'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : tx.transaction_type === 'sale_return'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-slate-100 text-slate-700'
+                                  }`}
+                                >
+                                  {txTypeLabel(tx.transaction_type, lang)}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#7a6751]">
+                                {tx.date} • {paymentMethodLabel(tx.payment_method, lang)}
+                              </p>
+                              {tx.site_name && (
+                                <p className="text-[11px] text-[#8c6b1c] font-semibold flex items-center gap-1">
+                                  <MapPin className="w-3 h-3" /> {tx.site_name}
+                                </p>
+                              )}
                             </div>
-                            <p className="text-[11px] text-[#7a6751]">
-                              {tx.date} • {paymentMethodLabel(tx.payment_method, lang)}
-                            </p>
-                            {tx.site_name && (
-                              <p className="text-[11px] text-[#8c6b1c] font-semibold flex items-center gap-1">
-                                <MapPin className="w-3 h-3" /> {tx.site_name}
-                              </p>
-                            )}
-                          </div>
 
-                          <div className="text-right flex-shrink-0">
-                            {tx.transaction_type === 'payment_in' ? (
-                              <p className="text-sm font-black text-emerald-700">
-                                + {fmtTaka(tx.paid_amount, c)}
-                              </p>
-                            ) : (
-                              <>
-                                <p className="text-sm font-black text-[#2e2316]">
-                                  {fmtTaka(tx.total_amount, c)}
+                            <div className="text-right flex-shrink-0">
+                              {tx.transaction_type === 'payment_in' ? (
+                                <p className="text-sm font-black text-emerald-700">
+                                  + {fmtTaka(tx.paid_amount, c)}
                                 </p>
-                                <p className="text-[11px] text-[#6b583e]">
-                                  {t('portal.depositColon')} <span className="font-bold text-emerald-700">{fmtTaka(tx.paid_amount, c)}</span>
-                                  {tx.due_amount > 0 && (
-                                    <> • {t('portal.dueColon')} <span className="font-bold text-rose-600">{fmtTaka(tx.due_amount, c)}</span></>
-                                  )}
-                                </p>
-                              </>
-                            )}
+                              ) : (
+                                <>
+                                  <p className="text-sm font-black text-[#2e2316]">
+                                    {fmtTaka(tx.total_amount, c)}
+                                  </p>
+                                  <p className="text-[11px] text-[#6b583e]">
+                                    {t('portal.depositColon')} <span className="font-bold text-emerald-700">{fmtTaka(tx.paid_amount, c)}</span>
+                                    {tx.due_amount > 0 && (
+                                      <> • {t('portal.dueColon')} <span className="font-bold text-rose-600">{fmtTaka(tx.due_amount, c)}</span></>
+                                    )}
+                                  </p>
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between pt-1">
+                        <div className="bg-[#faf8f5] border-t border-[#efe6d6] px-3.5 py-2 flex items-center justify-between gap-2">
                           {typeof tx.running_balance === 'number' ? (
-                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-[#faf8f5] border border-[#ece2d0] text-[#0f293a]">
+                            <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white border border-[#ece2d0] text-[#0f293a]">
                               {t('portal.balancePrefix')} {fmtTaka(tx.running_balance, c)}
                             </span>
                           ) : (
@@ -908,14 +915,14 @@ export function CustomerPortalView({
                           <div className="flex items-center gap-1.5">
                             <button
                               onClick={() => setReceiptTx(tx)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0f293a] text-white text-[11px] font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1 h-8 px-3 rounded-xl bg-[#0f293a] text-white text-[11px] font-bold cursor-pointer active:scale-95"
                             >
-                              <Eye className="w-3 h-3" /> {t('portal.receiptPdfBtn')}
+                              <Eye className="w-3.5 h-3.5" /> {t('portal.receiptPdfBtn')}
                             </button>
                             {hasItems && (
                               <button
                                 onClick={() => toggleExpandTx(tx.id)}
-                                className="p-1.5 rounded-lg border border-[#e6dcc8] bg-[#faf8f5] cursor-pointer"
+                                className="h-8 w-8 flex items-center justify-center rounded-xl border border-[#e6dcc8] bg-white cursor-pointer"
                                 aria-label={t('portal.productListAria')}
                               >
                                 {isExpanded ? (

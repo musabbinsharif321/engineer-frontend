@@ -383,7 +383,7 @@ export default function LoadingChargesPage() {
 
   return (
     <Shell>
-      <div className={cn("space-y-6 p-4 sm:p-6 max-w-7xl mx-auto", fontClass)}>
+      <div className={cn("space-y-4 sm:space-y-6 p-3 sm:p-6 max-w-7xl mx-auto", fontClass)}>
         
         {/* 1. TOP HEADER & BREADCRUMB */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
@@ -420,11 +420,11 @@ export default function LoadingChargesPage() {
         </div>
 
         {/* 2. KPI SUMMARY CARDS */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
           
           {/* Total Loading Bills */}
           <Card className="bg-white border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
-            <CardContent className="p-3 sm:p-4 flex items-center justify-between gap-2">
+            <CardContent className="p-2.5 sm:p-4 flex items-center justify-between gap-2">
               <div className="space-y-0.5 sm:space-y-1 min-w-0">
                 <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 block truncate">{t('loadingCharges.kpiTotalBill')}</span>
                 <span className="text-base sm:text-xl font-black text-slate-900 block font-mono truncate">
@@ -498,16 +498,16 @@ export default function LoadingChargesPage() {
 
         {/* 3. FILTER & SEARCH CONTROL BAR */}
         <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs">
-          <CardContent className="p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardContent className="p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               
               {/* Status Tabs */}
-              <div className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl">
+              <div className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl w-full sm:w-auto overflow-x-auto no-scrollbar">
                 <button
                   type="button"
                   onClick={() => setStatusFilter('all')}
                   className={cn(
-                    "px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                    "flex-1 sm:flex-initial px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
                     statusFilter === 'all' ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
                   )}
                 >
@@ -517,7 +517,7 @@ export default function LoadingChargesPage() {
                   type="button"
                   onClick={() => setStatusFilter('pending')}
                   className={cn(
-                    "px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                    "flex-1 sm:flex-initial px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
                     statusFilter === 'pending' ? "bg-amber-500 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"
                   )}
                 >
@@ -527,7 +527,7 @@ export default function LoadingChargesPage() {
                   type="button"
                   onClick={() => setStatusFilter('paid')}
                   className={cn(
-                    "px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                    "flex-1 sm:flex-initial px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
                     statusFilter === 'paid' ? "bg-emerald-600 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"
                   )}
                 >
@@ -536,30 +536,32 @@ export default function LoadingChargesPage() {
               </div>
 
               {/* Search & Date Controls */}
-              <div className="flex flex-wrap items-center gap-2.5 flex-1 justify-end">
-                <div className="relative min-w-[200px] max-w-xs w-full">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 flex-1 justify-end w-full sm:w-auto">
+                <div className="relative min-w-0 sm:min-w-[200px] sm:max-w-xs w-full">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <Input
                     placeholder={t('loadingCharges.searchPlaceholder')}
                     value={search}
                     onChange={e => setSearch(e.target.value)}
-                    className="pl-9 h-9 text-xs rounded-xl bg-slate-50 border-slate-200"
+                    className="pl-9 h-10 sm:h-9 text-xs rounded-xl bg-slate-50 border-slate-200"
                   />
                 </div>
 
-                <BengaliDatePicker
-                  value={startDate}
-                  onChange={setStartDate}
-                  placeholder={t('loadingCharges.startDatePlaceholder')}
-                  className="w-36"
-                />
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+                  <BengaliDatePicker
+                    value={startDate}
+                    onChange={setStartDate}
+                    placeholder={t('loadingCharges.startDatePlaceholder')}
+                    className="w-full sm:w-36"
+                  />
 
-                <BengaliDatePicker
-                  value={endDate}
-                  onChange={setEndDate}
-                  placeholder={t('loadingCharges.endDatePlaceholder')}
-                  className="w-36"
-                />
+                  <BengaliDatePicker
+                    value={endDate}
+                    onChange={setEndDate}
+                    placeholder={t('loadingCharges.endDatePlaceholder')}
+                    className="w-full sm:w-36"
+                  />
+                </div>
 
                 {(search || startDate || endDate || statusFilter !== 'all') && (
                   <Button
@@ -583,35 +585,41 @@ export default function LoadingChargesPage() {
         </Card>
 
         {/* 4. MAIN LOADING CHARGES TABLE */}
-        <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
+        <Card className="bg-transparent md:bg-white border-0 md:border md:border-slate-200/80 rounded-none md:rounded-2xl shadow-none md:shadow-xs overflow-visible md:overflow-hidden">
           {/* Mobile Card List (md:hidden) */}
-          <div className="md:hidden divide-y divide-slate-100">
+          <div className="md:hidden space-y-2.5">
             {loading ? (
-              <div className="py-12 text-center text-slate-400 font-bold text-xs flex items-center justify-center gap-2">
+              <div className="py-12 text-center text-slate-400 font-bold text-xs flex items-center justify-center gap-2 bg-white rounded-2xl border border-slate-200/80">
                 <RefreshCw className="w-4 h-4 animate-spin text-amber-600" />
                 <span>{t('loadingCharges.loadingRecords')}</span>
               </div>
             ) : filteredEntries.length > 0 ? (
               filteredEntries.map(entry => (
-                <div key={entry.id} className="p-3.5 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
+                <div
+                  key={entry.id}
+                  className={cn(
+                    "rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden border-l-4",
+                    entry.isPaid ? "border-l-emerald-500" : "border-l-amber-500"
+                  )}
+                >
+                  <div className="p-3.5 pb-2.5 flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <button
                           type="button"
                           onClick={() => setViewInvoice(entry.rawTx)}
-                          className="font-mono font-black text-blue-600 text-xs flex items-center gap-1"
+                          className="font-mono font-black text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md text-[11px] flex items-center gap-1"
                         >
-                          <FileText className="w-3.5 h-3.5 text-blue-500" />
+                          <FileText className="w-3 h-3 text-blue-500" />
                           <span>{entry.invoiceNo}</span>
                         </button>
-                        <span className="text-[11px] text-slate-500 font-medium">
+                        <span className="text-[11px] text-slate-400 font-medium">
                           {formatDigits(format(new Date(entry.date), 'dd MMMM yyyy', { locale: lang === 'en' ? enUS : bn }))}
                         </span>
                       </div>
-                      <p className="font-black text-slate-900 text-sm mt-1 truncate">{entry.customerName}</p>
+                      <p className="font-black text-slate-900 text-[15px] mt-1.5 truncate">{entry.customerName}</p>
                       {entry.deliveryAddress && (
-                        <p className="text-[11px] text-slate-400 truncate">{entry.deliveryAddress}</p>
+                        <p className="text-[11px] text-slate-400 truncate mt-0.5">{entry.deliveryAddress}</p>
                       )}
                     </div>
 
@@ -619,21 +627,21 @@ export default function LoadingChargesPage() {
                       <span className="font-black text-amber-900 font-mono text-sm block">
                         ৳ {formatDigits(entry.loadingAmount.toLocaleString('en-IN'))}
                       </span>
-                      <span className="text-[10px] font-mono text-slate-500">
+                      <span className="text-[10px] font-mono font-bold text-slate-500">
                         {formatDigits(entry.cementBags)} {t('loadingCharges.bagsUnit')}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                  <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2.5 flex items-center justify-between gap-2">
                     <div>
                       {entry.isPaid ? (
-                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 font-black text-[10px] px-2.5 py-0.5 rounded-full border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 font-black text-[10px] px-2.5 py-1 rounded-full border border-emerald-200">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           {t('loadingCharges.statusPaid')}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 font-black text-[10px] px-2.5 py-0.5 rounded-full border border-amber-300">
+                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 font-black text-[10px] px-2.5 py-1 rounded-full border border-amber-300">
                           <Clock className="w-3 h-3 text-amber-700" />
                           {t('loadingCharges.statusPending')}
                         </span>
@@ -645,7 +653,7 @@ export default function LoadingChargesPage() {
                         <Button
                           onClick={() => openPayModal(entry)}
                           size="sm"
-                          className="h-7 px-3 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg flex items-center gap-1 cursor-pointer"
+                          className="h-9 px-3.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl flex items-center gap-1 cursor-pointer"
                         >
                           <DollarSign className="w-3.5 h-3.5" />
                           <span>{t('loadingCharges.payShort')}</span>
@@ -655,27 +663,27 @@ export default function LoadingChargesPage() {
                           onClick={() => handlePrintSlip(entry)}
                           variant="outline"
                           size="sm"
-                          className="h-7 px-2.5 border-slate-200 text-slate-700 font-bold text-[11px] rounded-lg flex items-center gap-1"
+                          className="h-9 px-3 border-slate-200 bg-white text-slate-700 font-bold text-xs rounded-xl flex items-center gap-1"
                         >
-                          <Printer className="w-3 h-3 text-slate-500" />
+                          <Printer className="w-3.5 h-3.5 text-slate-500" />
                           <span>{t('loadingCharges.receiptBtn')}</span>
                         </Button>
                       )}
                       <Button
                         onClick={() => setViewInvoice(entry.rawTx)}
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
-                        className="h-7 w-7 p-0 text-slate-500 hover:text-slate-700 rounded-lg"
+                        className="h-9 w-9 p-0 border-slate-200 bg-white text-slate-600 hover:text-slate-900 rounded-xl"
                         title={t('loadingCharges.viewInvoiceTitle')}
                       >
-                        <Eye className="w-3.5 h-3.5" />
+                        <Eye className="w-4 h-4" />
                       </Button>
                     </div>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="text-center py-12 text-slate-400 font-bold text-xs">
+              <div className="text-center py-12 text-slate-400 font-bold text-xs bg-white rounded-2xl border border-slate-200/80">
                 {t('loadingCharges.noRecords')}
               </div>
             )}
@@ -895,7 +903,7 @@ export default function LoadingChargesPage() {
                 </div>
 
                 {/* Payment Method & Date */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold text-slate-700">{t('loadingCharges.paymentMethodLabel')}</Label>
                     <Select value={payMethod} onValueChange={(val: any) => setPayMethod(val)}>
@@ -954,14 +962,14 @@ export default function LoadingChargesPage() {
                     type="button"
                     variant="outline"
                     onClick={() => setIsPayModalOpen(false)}
-                    className="rounded-xl h-9 text-xs font-bold"
+                    className="flex-1 sm:flex-initial rounded-xl h-10 sm:h-9 text-xs font-bold"
                   >
                     {t('loadingCharges.cancel')}
                   </Button>
                   <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="rounded-xl h-9 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs px-5 shadow-md flex items-center gap-1.5"
+                    className="flex-[2] sm:flex-initial rounded-xl h-10 sm:h-9 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs px-5 shadow-md flex items-center justify-center gap-1.5"
                   >
                     {isSubmitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-4 h-4" />}
                     <span>{t('loadingCharges.confirmPayBtn')}</span>

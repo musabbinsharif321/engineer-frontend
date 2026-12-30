@@ -311,7 +311,7 @@ export default function PortalPage() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-5xl mx-auto px-4 pt-5 space-y-4">
+      <main className="max-w-5xl mx-auto px-3 sm:px-4 pt-4 sm:pt-5 pb-24 md:pb-8 space-y-4">
         {/* Password Security Reminder Banner */}
         {showPwdBanner && activeProfile && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -427,7 +427,7 @@ export default function PortalPage() {
       {activeProfile && (
         <nav
           aria-label={t('portal.portalNavAria')}
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#e6dcc8] shadow-[0_-4px_20px_rgba(15,41,58,0.08)]"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#e6dcc8] shadow-[0_-4px_20px_rgba(15,41,58,0.08)] pb-[env(safe-area-inset-bottom)]"
         >
           <div className="grid grid-cols-4 max-w-lg mx-auto">
             {activeProfile.portal_type === 'customer'
@@ -491,7 +491,7 @@ export default function PortalPage() {
           onClick={() => setPwdModalOpen(false)}
         >
           <div
-            className="bg-white rounded-3xl border border-[#e6dcc8] shadow-2xl w-full max-w-md p-5 space-y-4"
+            className="bg-white rounded-3xl border border-[#e6dcc8] shadow-2xl w-full max-w-md p-4 sm:p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -554,14 +554,14 @@ export default function PortalPage() {
                 <button
                   type="button"
                   onClick={() => setPwdModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-[#e6dcc8] text-xs font-bold text-[#5c4c3a] cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 rounded-xl border border-[#e6dcc8] text-xs font-bold text-[#5c4c3a] cursor-pointer"
                 >
                   {t('portal.cancelBtn')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingPwd}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#b88e2d] to-[#d4af37] text-white text-xs font-bold shadow cursor-pointer disabled:opacity-60"
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#b88e2d] to-[#d4af37] text-white text-xs font-bold shadow cursor-pointer disabled:opacity-60"
                 >
                   {savingPwd ? t('portal.savingBtn') : t('portal.savePasswordBtn')}
                 </button>

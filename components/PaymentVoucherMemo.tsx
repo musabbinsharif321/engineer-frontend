@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { formatDigits, numberToWords } from '@/lib/bengaliUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
 import { printElement } from '@/lib/printUtils';
+import { MobileMemoPreviewScaler } from '@/components/MobileMemoPreviewScaler';
 import { useLanguage } from '@/lib/languageContext';
 import { translate, translateDomainValue, type TranslationKey, type TranslationParams } from '@/lib/i18n';
 
@@ -270,6 +271,7 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
       )}
 
       {/* --- EXACT REPLICA PAYMENT VOUCHER / MONEY RECEIPT SHEET --- */}
+      <MobileMemoPreviewScaler baseWidth={760}>
       <div 
         id="printable-memo-wrapper" 
         className="w-full min-w-[680px] max-w-[210mm] mx-auto bg-white p-6 md:p-8 space-y-4 text-slate-800 border border-slate-300 shadow-xl print:min-w-0 print:shadow-none print:border-none print:m-0 print:p-4 text-xs min-h-[275mm] flex flex-col justify-between"
@@ -605,6 +607,7 @@ export const PaymentVoucherMemo: React.FC<PaymentVoucherMemoProps> = ({
         </div>
 
       </div>
+      </MobileMemoPreviewScaler>
     </div>
   );
 };

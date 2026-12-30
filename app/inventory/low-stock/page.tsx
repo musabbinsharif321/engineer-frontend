@@ -36,12 +36,12 @@ export default function LowStockPage() {
 
   return (
     <Shell>
-      <div className={cn("space-y-6", fontClass)}>
+      <div className={cn("space-y-4 sm:space-y-6", fontClass)}>
         <div>
-          <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <AlertTriangle className="w-6 h-6 text-rose-500" />{t('lowStock.title')}
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6 text-rose-500 shrink-0" />{t('lowStock.title')}
           </h2>
-          <p className="text-slate-500 mt-1">{t('lowStock.subtitle')}</p>
+          <p className="text-xs sm:text-base text-slate-500 mt-0.5 sm:mt-1">{t('lowStock.subtitle')}</p>
         </div>
 
         {loading ? (
@@ -53,9 +53,9 @@ export default function LowStockPage() {
             <p className="text-slate-400 mt-2">{t('lowStock.noAlerts')}</p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2.5 sm:space-y-3">
             {products.map(p => (
-              <div key={p.id} className="bg-white border-2 border-rose-200 rounded-2xl p-3.5 sm:p-5 flex items-center gap-3 sm:gap-4">
+              <div key={p.id} className="bg-white border sm:border-2 border-rose-200 border-l-4 sm:border-l-2 border-l-rose-500 sm:border-l-rose-200 shadow-xs sm:shadow-none rounded-2xl p-3.5 sm:p-5 flex items-center gap-3 sm:gap-4">
                 <div className="w-10 h-10 sm:w-12 sm:h-12 bg-rose-100 rounded-xl flex items-center justify-center flex-shrink-0">
                   <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6 text-rose-600" />
                 </div>

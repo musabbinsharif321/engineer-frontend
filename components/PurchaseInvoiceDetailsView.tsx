@@ -210,9 +210,9 @@ export const PurchaseInvoiceDetailsView: React.FC<PurchaseInvoiceDetailsViewProp
               <span>{t('detailsViews.backBtn')}</span>
             </Button>
           )}
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black text-slate-900 tracking-tight">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h1 className="text-base sm:text-xl font-black text-slate-900 tracking-tight">
                 {t('detailsViews.purchaseDetailsTitle')}
               </h1>
               <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
@@ -233,11 +233,11 @@ export const PurchaseInvoiceDetailsView: React.FC<PurchaseInvoiceDetailsViewProp
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           
           <Button
             onClick={() => onPrint ? onPrint(invoice) : printElement('printable-memo-wrapper', effectivePrintLang)}
-            className="rounded-lg h-9 px-3.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="col-span-2 sm:col-span-1 rounded-xl sm:rounded-lg h-10 sm:h-9 px-3.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>{t('detailsViews.printPurchaseMemoBtn')}</span>
@@ -454,7 +454,71 @@ export const PurchaseInvoiceDetailsView: React.FC<PurchaseInvoiceDetailsViewProp
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Purchased Item Cards (< md) */}
+        <div className="md:hidden space-y-2.5">
+          {items.length === 0 ? (
+            <div className="py-6 text-center text-slate-400 font-bold text-xs">{t('printMemos.noProductsFound')}</div>
+          ) : (
+            items.map((item: any, idx: number) => {
+              const storedPrice = Number(item.price || item.buyPrice || 0);
+              const itemQty = Number(item.quantity || 0);
+              const baseUnitPrice = isStoredAsLandedCost ? Math.max(0, storedPrice - extraPerUnit) : storedPrice;
+              const landedUnitPrice = isStoredAsLandedCost ? storedPrice : baseUnitPrice + extraPerUnit;
+              const baseItemTotal = baseUnitPrice * itemQty;
+              const landedItemTotal = landedUnitPrice * itemQty;
+              const v = item.variant || parseProductDetails(item).sizeName;
+
+              return (
+                <div key={idx} className="rounded-2xl border border-[#e8dfd0] bg-[#faf8f5]/60 p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-slate-900 leading-snug">
+                        {formatDigits(idx + 1)}. {item.name}
+                      </p>
+                      {item.bundle && (
+                        <p className="text-[11px] text-slate-500">{t('printMemos.bundleCountParen', { count: formatDigits(item.bundle) })}</p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        {item.brand && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 text-[10px] font-bold">
+                            {item.brand}
+                          </span>
+                        )}
+                        {v && (
+                          <span className={v === 'OPC' ? 'px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-100 text-blue-800 border border-blue-200' : v === 'PCC' ? 'px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200' : 'px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold'}>
+                            {v === 'OPC' || v === 'PCC' ? v : td(v)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-mono font-black text-slate-900 text-sm whitespace-nowrap">
+                        ৳ {formatDigits(baseItemTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                      </p>
+                      {showLandedBreakdown && (
+                        <p className="text-[10px] font-mono text-blue-700 font-extrabold">
+                          {t('printMemos.withCostAmount', { amount: formatDigits(landedItemTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })) })}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl px-2.5 py-1.5 border border-slate-100 text-[11px]">
+                    <span className="font-mono font-bold text-slate-700">
+                      {formatDigits(itemQty.toLocaleString('en-IN'))} {td(item.unit || 'পিস')}
+                    </span>
+                    <span className="font-mono font-bold text-slate-600">
+                      @ ৳ {formatDigits(baseUnitPrice.toLocaleString('en-IN', { minimumFractionDigits: 2 }))}
+                    </span>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table (>= md, unchanged) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-black">

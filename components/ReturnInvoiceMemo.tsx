@@ -9,6 +9,7 @@ import { printElement } from '@/lib/printUtils';
 import { useShopSettings } from '@/lib/shopSettingsContext';
 import { useLanguage } from '@/lib/languageContext';
 import { translate, translateDomainValue, type TranslationKey, type TranslationParams } from '@/lib/i18n';
+import { MobileMemoPreviewScaler } from '@/components/MobileMemoPreviewScaler';
 
 export interface ReturnItem {
   id?: string;
@@ -196,6 +197,7 @@ export const ReturnInvoiceMemo: React.FC<ReturnInvoiceMemoProps> = ({
       )}
 
       {/* --- MINIMALIST CLEAN INVOICE SHEET --- */}
+      <MobileMemoPreviewScaler baseWidth={760}>
       <div 
         id="printable-memo-wrapper" 
         className={cn(
@@ -442,6 +444,7 @@ export const ReturnInvoiceMemo: React.FC<ReturnInvoiceMemoProps> = ({
           </div>
         </div>
       </div>
+      </MobileMemoPreviewScaler>
     </div>
   );
 };

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -1063,7 +1064,14 @@ export default function LoginPage() {
 
       {/* Bottom Footer */}
       <footer className="relative z-10 w-full py-3 px-4 text-center text-[11px] font-semibold text-slate-600 bg-white/60 backdrop-blur-xs border-t border-[#e8dfd0]/70">
-        © {t('login.copyrightYear')} {shopName}. All rights reserved. &nbsp;|&nbsp; Privacy Policy &nbsp;|&nbsp; Terms of Service &nbsp;|&nbsp; Help
+        © {t('login.copyrightYear')} {shopName}. All rights reserved. &nbsp;|&nbsp;{' '}
+        <Link href="/privacy-policy" className="hover:text-[#8c6b1c] underline-offset-2 hover:underline">
+          Privacy Policy
+        </Link>{' '}
+        &nbsp;|&nbsp; Terms of Service &nbsp;|&nbsp;{' '}
+        <Link href="/support" className="hover:text-[#8c6b1c] underline-offset-2 hover:underline">
+          Help &amp; Support
+        </Link>
       </footer>
     </div>
     <ForgotPasswordModal

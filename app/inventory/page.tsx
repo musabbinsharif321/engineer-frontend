@@ -601,30 +601,30 @@ export default function InventoryPage() {
 
   return (
     <Shell>
-      <div className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="space-y-4 md:space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900 font-bengali">{t('inventory.pageTitle')}</h2>
-            <p className="text-slate-500 font-bengali text-sm">{t('inventory.pageSubtitle')}</p>
+            <h2 className="text-xl md:text-2xl font-bold text-slate-900 font-bengali">{t('inventory.pageTitle')}</h2>
+            <p className="text-slate-500 font-bengali text-xs md:text-sm">{t('inventory.pageSubtitle')}</p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
             <Button
               onClick={() => setIsAddModalOpen(true)}
-              className="bg-orange-600 hover:bg-orange-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all py-2.5 px-4"
+              className="w-full sm:w-auto justify-center bg-orange-600 hover:bg-orange-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all h-10 sm:h-auto py-2.5 px-4"
             >
               <PlusCircle className="w-4 h-4" />
               {t('inventory.addProductBtn')}
             </Button>
             <Button
               onClick={() => printElement('stock-sheet-printable-wrapper')}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all py-2.5 px-4"
+              className="flex-1 sm:flex-initial justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all h-10 sm:h-auto py-2.5 px-3 sm:px-4"
             >
               <Printer className="w-4 h-4" />
               {t('inventory.printStockSheetBtn')}
             </Button>
             <Button
               onClick={() => openCostLogModal()}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all py-2.5 px-4"
+              className="flex-1 sm:flex-initial justify-center bg-indigo-600 hover:bg-indigo-700 text-white font-bengali font-bold text-xs gap-2 rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all h-10 sm:h-auto py-2.5 px-3 sm:px-4"
             >
               <History className="w-4 h-4" />
               {isWacEnabled ? t('inventory.costStockLogBtn') : t('inventory.stockLogBtn')}
@@ -633,7 +633,7 @@ export default function InventoryPage() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4">
           {[
             { label: t('inventory.totalProductsLabel'), value: t('inventory.totalProductsValue', { count: formatDigits(products.length) }), color: 'text-slate-800', bg: 'bg-white' },
             { 
@@ -645,91 +645,92 @@ export default function InventoryPage() {
             { label: t('inventory.stockAlertLabel'), value: t('inventory.itemsCount', { count: formatDigits(alertItems.length) }), color: 'text-rose-600', bg: 'bg-white' },
             { label: t('inventory.stockValueLabel'), value: formatMoney(totalStockValue, lang), color: 'text-orange-600', bg: 'bg-white' },
           ].map((s, i) => (
-            <Card key={i} className={cn("border-slate-200 shadow-sm rounded-lg", s.bg)}>
-              <CardContent className="p-4">
-                <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold font-bengali">{s.label}</p>
-                <p className={cn("text-xl font-black font-bengali mt-1", s.color)}>{s.value}</p>
+            <Card key={i} className={cn("border-slate-200 shadow-xs md:shadow-sm rounded-2xl md:rounded-lg", s.bg)}>
+              <CardContent className="p-3 md:p-4 min-w-0">
+                <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold font-bengali truncate">{s.label}</p>
+                <p className={cn("text-base md:text-xl font-black font-bengali mt-0.5 md:mt-1 truncate", s.color)}>{s.value}</p>
               </CardContent>
             </Card>
           ))}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 md:gap-6">
           {/* Main Table */}
-          <Card className="lg:col-span-3 border-slate-200 shadow-sm rounded-lg bg-white overflow-hidden">
-            <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-center gap-3 bg-slate-50/50">
+          <Card className="lg:col-span-3 border-0 md:border md:border-slate-200 shadow-none md:shadow-sm rounded-none md:rounded-lg bg-transparent md:bg-white overflow-visible md:overflow-hidden">
+            <div className="p-3 md:p-4 mb-2.5 md:mb-0 rounded-2xl md:rounded-none border md:border-0 md:border-b border-slate-200/80 md:border-slate-100 flex flex-col sm:flex-row items-center gap-2.5 md:gap-3 bg-white md:bg-slate-50/50 shadow-xs md:shadow-none">
               <div className="relative flex-1 w-full">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input placeholder={t('inventory.searchPlaceholder')} value={search} onChange={e => setSearch(e.target.value)} className="pl-9 bg-white border-slate-200 font-bengali rounded-lg" />
+                <Input placeholder={t('inventory.searchPlaceholder')} value={search} onChange={e => setSearch(e.target.value)} className="pl-9 h-10 md:h-9 bg-slate-50/80 md:bg-white border-slate-200 font-bengali rounded-xl md:rounded-lg" />
               </div>
-              <div className="flex gap-1 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 custom-scrollbar">
+              <div className="flex gap-1.5 md:gap-1 overflow-x-auto no-scrollbar w-full sm:w-auto pb-0.5 sm:pb-0">
                 {['all', ...displayCategories].map(cat => (
-                  <button key={cat} onClick={() => setFilterCat(cat)} className={cn("px-3 py-1.5 rounded-lg text-xs font-bold font-bengali transition-colors cursor-pointer whitespace-nowrap", filterCat === cat ? 'bg-orange-600 text-white' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50')}>
+                  <button key={cat} onClick={() => setFilterCat(cat)} className={cn("px-3.5 md:px-3 py-1.5 rounded-full md:rounded-lg text-xs font-bold font-bengali transition-colors cursor-pointer whitespace-nowrap", filterCat === cat ? 'bg-orange-600 text-white shadow-xs' : 'bg-slate-50 md:bg-white text-slate-600 md:text-slate-500 border border-slate-200 hover:bg-slate-100 md:hover:bg-slate-50')}>
                     {cat === 'all' ? t('inventory.allFilter') : td(cat)}
                   </button>
                 ))}
               </div>
             </div>
-            <CardContent className="p-0 overflow-x-auto custom-scrollbar">
+            <CardContent className="p-0 overflow-visible md:overflow-x-auto custom-scrollbar">
               {/* Mobile App Card View */}
-              <div className="md:hidden divide-y divide-slate-100 font-bengali">
+              <div className="md:hidden space-y-2.5 font-bengali">
                 {loading ? (
-                  <div className="py-14 text-center text-slate-400 font-bold">{t('inventory.loading')}</div>
+                  <div className="py-14 text-center text-slate-400 font-bold bg-white rounded-2xl border border-slate-200/80">{t('inventory.loading')}</div>
                 ) : filtered.length === 0 ? (
-                  <div className="py-14 text-center text-slate-400 font-bold">{t('inventory.noProducts')}</div>
+                  <div className="py-14 text-center text-slate-400 font-bold bg-white rounded-2xl border border-slate-200/80">{t('inventory.noProducts')}</div>
                 ) : filtered.map((product) => {
                   const stockInfo = formatDualStock(product.stock, product.unit, product.category, lang);
+                  const isLow = product.stock <= product.alertThreshold;
                   return (
                     <div
                       key={product.id}
                       onClick={() => setViewingProduct(product)}
                       className={cn(
-                        "p-3.5 active:bg-slate-50 transition-colors cursor-pointer space-y-2",
-                        product.needsPriceReview && "bg-amber-50/40"
+                        "rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden active:scale-[0.99] transition-all cursor-pointer border-l-4",
+                        isLow ? "border-l-rose-500" : product.needsPriceReview ? "border-l-amber-500 bg-amber-50/30" : "border-l-orange-400"
                       )}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="p-3.5 pb-2.5 flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-slate-900 text-sm">{product.name}</span>
-                            <span className={cn("px-1.5 py-0.5 rounded text-[10px] font-bold uppercase",
-                              product.category === 'রড' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
-                              product.category === 'রিং' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
-                              product.category === 'সিমেন্ট' ? 'bg-amber-50 text-amber-700 border border-amber-100' :
+                            <span className="font-black text-slate-900 text-[15px]">{product.name}</span>
+                            <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold uppercase",
+                              product.category === 'রড' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
+                              product.category === 'রিং' ? 'bg-purple-50 text-purple-700 border border-purple-200' :
+                              product.category === 'সিমেন্ট' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                               'bg-slate-100 text-slate-600'
                             )}>
                               {td(product.category)}
                             </span>
                           </div>
-                          {product.brand && <p className="text-[11px] text-slate-400 font-bold">{product.brand}</p>}
+                          {product.brand && <p className="text-[11px] text-slate-500 font-bold mt-0.5">{product.brand}</p>}
                         </div>
                         <div className="flex items-center gap-0.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <Button variant="ghost" size="sm" onClick={() => openEditProductModal(product)} className="h-8 w-8 p-0 text-blue-600 rounded-lg">
+                          <Button variant="ghost" size="sm" onClick={() => openEditProductModal(product)} className="h-9 w-9 p-0 text-blue-600 hover:bg-blue-50 rounded-xl">
                             <Edit3 className="w-4 h-4" />
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => setDeletingProduct(product)} className="h-8 w-8 p-0 text-rose-600 rounded-lg">
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => openCostLogModal(product.id)} className="h-8 w-8 p-0 text-indigo-600 rounded-lg">
+                          <Button variant="ghost" size="sm" onClick={() => openCostLogModal(product.id)} className="h-9 w-9 p-0 text-indigo-600 hover:bg-indigo-50 rounded-xl">
                             <History className="w-4 h-4" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => setDeletingProduct(product)} className="h-9 w-9 p-0 text-rose-600 hover:bg-rose-50 rounded-xl">
+                            <Trash2 className="w-4 h-4" />
                           </Button>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
-                        <div className="bg-slate-50 rounded-lg px-2 py-1.5">
-                          <span className="text-slate-400 block text-[10px]">{t('inventory.mobileStock')}</span>
-                          <span className={cn("font-black", product.stock <= product.alertThreshold ? 'text-rose-600' : 'text-slate-800')}>
-                            {stockInfo.main} {product.stock <= product.alertThreshold && '⚠'}
+                      <div className="bg-[#faf8f5] border-t border-slate-100 px-3.5 py-2.5 grid grid-cols-3 gap-2 text-[11px]">
+                        <div className="min-w-0">
+                          <span className="text-slate-400 font-bold block text-[10px]">{t('inventory.mobileStock')}</span>
+                          <span className={cn("font-black truncate block", isLow ? 'text-rose-600' : 'text-slate-900')}>
+                            {stockInfo.main} {isLow && '⚠'}
                           </span>
                         </div>
-                        <div className="bg-slate-50 rounded-lg px-2 py-1.5">
-                          <span className="text-slate-400 block text-[10px]">{t('inventory.mobileBuySell')}</span>
-                          <span className="font-bold text-slate-700">{formatMoney(product.buyPrice, lang)} / {formatMoney(product.sellPrice, lang)}</span>
+                        <div className="min-w-0">
+                          <span className="text-slate-400 font-bold block text-[10px]">{t('inventory.mobileBuySell')}</span>
+                          <span className="font-bold text-slate-700 truncate block">{formatMoney(product.buyPrice, lang)} / {formatMoney(product.sellPrice, lang)}</span>
                         </div>
-                        <div className="bg-slate-50 rounded-lg px-2 py-1.5 text-right">
-                          <span className="text-slate-400 block text-[10px]">{t('inventory.mobileTotalValue')}</span>
-                          <span className="font-black text-slate-900">{formatMoney(product.buyPrice * product.stock, lang)}</span>
+                        <div className="text-right min-w-0">
+                          <span className="text-slate-400 font-bold block text-[10px]">{t('inventory.mobileTotalValue')}</span>
+                          <span className="font-mono font-black text-slate-900 truncate block">{formatMoney(product.buyPrice * product.stock, lang)}</span>
                         </div>
                       </div>
                     </div>
@@ -935,7 +936,7 @@ export default function InventoryPage() {
 
       {/* View Product Details Modal */}
       <Dialog open={!!viewingProduct} onOpenChange={(open) => { if (!open) setViewingProduct(null); }}>
-        <DialogContent className="w-[95vw] max-w-md rounded-2xl p-6 font-bengali">
+        <DialogContent className="w-[95vw] max-w-md rounded-2xl p-4 sm:p-6 font-bengali">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <Package className="w-5 h-5 text-orange-600" />
@@ -1055,7 +1056,7 @@ export default function InventoryPage() {
 
       {/* Price Fix & Review Modal */}
       <Dialog open={!!fixingPriceProduct} onOpenChange={(open) => { if (!open) setFixingPriceProduct(null); }}>
-        <DialogContent className="w-[95vw] max-w-md rounded-2xl p-6 font-bengali">
+        <DialogContent className="w-[95vw] max-w-md rounded-2xl p-4 sm:p-6 font-bengali">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-amber-600" />
@@ -1139,7 +1140,7 @@ export default function InventoryPage() {
 
       {/* Add New Product Dialog */}
       <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-        <DialogContent className="w-[95vw] max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl p-6 font-bengali">
+        <DialogContent className="w-[95vw] max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl p-4 sm:p-6 font-bengali">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <PlusCircle className="w-5 h-5 text-orange-600" />
@@ -1288,7 +1289,7 @@ export default function InventoryPage() {
 
       {/* Edit Product Dialog */}
       <Dialog open={!!editingProduct} onOpenChange={(open) => { if (!open) setEditingProduct(null); }}>
-        <DialogContent className="w-[95vw] max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl p-6 font-bengali">
+        <DialogContent className="w-[95vw] max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl p-4 sm:p-6 font-bengali">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <Edit3 className="w-5 h-5 text-blue-600" />
@@ -1437,7 +1438,7 @@ export default function InventoryPage() {
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={!!deletingProduct} onOpenChange={(open) => { if (!open) setDeletingProduct(null); }}>
-        <DialogContent className="w-[95vw] max-w-sm rounded-2xl p-6 font-bengali">
+        <DialogContent className="w-[95vw] max-w-sm rounded-2xl p-4 sm:p-6 font-bengali">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900">
               {t('inventory.deleteModalTitle')}
@@ -1474,14 +1475,14 @@ export default function InventoryPage() {
       {/* Stock & Purchase Cost History Log Dialog */}
       <Dialog open={isCostLogOpen} onOpenChange={setIsCostLogOpen}>
         <DialogContent className="w-[95vw] max-w-5xl max-h-[90vh] flex flex-col p-0 rounded-2xl overflow-hidden font-bengali bg-slate-50">
-          <DialogHeader className="p-5 bg-white border-b border-slate-200 shrink-0">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl">
-                  <History className="w-6 h-6" />
+          <DialogHeader className="p-3.5 sm:p-5 bg-white border-b border-slate-200 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <div className="p-2 sm:p-2.5 bg-indigo-50 text-indigo-600 rounded-xl shrink-0">
+                  <History className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
-                <div>
-                  <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <div className="min-w-0">
+                  <DialogTitle className="text-base sm:text-xl font-bold text-slate-900 flex items-center gap-2">
                     {isWacEnabled ? t('inventory.costLogTitleWac') : t('inventory.costLogTitleManual')}
                   </DialogTitle>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -1507,14 +1508,14 @@ export default function InventoryPage() {
             </div>
 
             {/* Filter Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 mt-3 sm:mt-4 pt-3 border-t border-slate-100">
               {/* Product Selector */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 <label className="text-xs font-bold text-slate-600 whitespace-nowrap">{t('inventory.selectProductLabel')}</label>
                 <select
                   value={selectedLogProductId}
                   onChange={(e) => setSelectedLogProductId(e.target.value)}
-                  className="text-xs font-bold font-bengali bg-slate-100 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800"
+                  className="flex-1 sm:flex-initial min-w-0 text-xs font-bold font-bengali bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 sm:py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800"
                 >
                   <option value="all">{t('inventory.allProductsOption', { count: formatDigits(costLogs.length) })}</option>
                   {costLogs.map((p) => (
@@ -1531,7 +1532,7 @@ export default function InventoryPage() {
               </div>
 
               {/* Type Filter */}
-              <div className="flex items-center gap-1 overflow-x-auto">
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar w-full sm:w-auto">
                 {[
                   { id: 'all', label: t('inventory.filterAllTx') },
                   { id: 'purchase', label: t('inventory.filterPurchase') },

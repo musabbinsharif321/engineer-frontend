@@ -2084,7 +2084,50 @@ function ShellInner({ children }: { children: ReactNode }) {
                   </div>
                 ) : (
                   <div className="border border-slate-800 rounded-2xl overflow-hidden bg-slate-800/40">
-                    <div className="overflow-x-auto">
+                    {/* Mobile Hawlat Cards (< md) */}
+                    <div className={cn("md:hidden divide-y divide-slate-800/80", fontClass)}>
+                      {filteredHawlatItems.map((item) => (
+                        <div key={item.id} className="p-3.5 space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-100 text-sm truncate">{item.personName}</p>
+                              <p className="text-[11px] font-sans text-slate-400 mt-0.5">{fmtDate(item.date, 'dd/MM/yyyy')}</p>
+                            </div>
+                            <p className="font-black text-amber-400 text-sm whitespace-nowrap shrink-0">
+                              ৳ {fmtNum(item.amount, { minimumFractionDigits: 2 })}
+                            </p>
+                          </div>
+                          {item.note && (
+                            <p className="text-xs text-slate-400 leading-relaxed bg-slate-900/50 rounded-xl px-2.5 py-1.5">{item.note}</p>
+                          )}
+                          <div className="flex items-center justify-between gap-2 pt-1">
+                            {item.isSettled ? (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-xl">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                                {t('shell.settled')}
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => setSettlingHawlat(item)}
+                                className="px-3.5 py-2 text-xs font-bold bg-amber-500/20 active:bg-emerald-600 text-amber-300 active:text-white border border-amber-500/30 rounded-xl transition-all inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                {t('shell.settleBtn')}
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleDeleteHawlat(item)}
+                              title={t('shell.deleteTitle')}
+                              className="p-2 text-slate-400 hover:text-red-400 active:bg-red-500/15 rounded-xl transition-all cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Hawlat Table (>= md, unchanged) */}
+                    <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-left text-xs text-slate-300">
                         <thead className="bg-slate-800/80 text-slate-400 font-bold uppercase text-[10px] tracking-wider border-b border-slate-700/60">
                           <tr>
@@ -2167,7 +2210,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
                 onClick={(e) => e.stopPropagation()}
-                className="bg-slate-900 border border-slate-700/80 rounded-2xl p-6 max-w-sm w-full text-slate-100 shadow-2xl space-y-4"
+                className="bg-slate-900 border border-slate-700/80 rounded-2xl p-4 sm:p-6 max-w-sm w-full text-slate-100 shadow-2xl space-y-4"
               >
                 <div className="flex items-center gap-3">
                   <div className="p-3 bg-emerald-500/20 rounded-2xl border border-emerald-500/30">
@@ -2672,7 +2715,7 @@ function ShellInner({ children }: { children: ReactNode }) {
       <AnimatePresence>
         {settlingShipping && (
           <div className={cn("fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4", fontClass)}>
-            <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-6 max-w-sm w-full text-slate-100 shadow-2xl space-y-4">
+            <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-4 sm:p-6 max-w-sm w-full text-slate-100 shadow-2xl space-y-4">
               <div className="flex items-center gap-3">
                 <div className={cn(
                   "p-3 rounded-2xl border",
@@ -2771,7 +2814,7 @@ function ShellInner({ children }: { children: ReactNode }) {
       <AnimatePresence>
         {settlingLabor && (
           <div className={cn("fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4", fontClass)}>
-            <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-6 max-w-sm w-full text-slate-100 shadow-2xl space-y-4">
+            <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-4 sm:p-6 max-w-sm w-full text-slate-100 shadow-2xl space-y-4">
               <div className="flex items-center gap-3">
                 <div className={cn(
                   "p-3 rounded-2xl border",
